@@ -53,15 +53,17 @@ role="arn:aws:iam::$account:role/$NAME"
 
 # 20 seconds covers the events check, which opens no page after 10 s and
 # gives each page 6 s.
+# Lambda gives processing power with memory: at 256 MB the check took 7 to 10 s
+# (a Mac takes 1 to 2 s), too near the 10 s after which it opens no page.
 if aws_ lambda get-function --function-name "$NAME" >/dev/null 2>&1; then
   step "replace the code" aws_ lambda update-function-code --function-name "$NAME" --zip-file "fileb://$zip_file"
   step "wait for the code" aws_ lambda wait function-updated-v2 --function-name "$NAME"
   step "replace the settings" aws_ lambda update-function-configuration --function-name "$NAME" \
-    --runtime nodejs22.x --handler handler.handler --timeout 20 --memory-size 256 --role "$role"
+    --runtime nodejs22.x --handler handler.handler --timeout 20 --memory-size 1024 --role "$role"
   step "wait for the settings" aws_ lambda wait function-updated-v2 --function-name "$NAME"
 else
   step "create the function" aws_ lambda create-function --function-name "$NAME" --zip-file "fileb://$zip_file" \
-    --runtime nodejs22.x --handler handler.handler --timeout 20 --memory-size 256 --architectures arm64 --role "$role"
+    --runtime nodejs22.x --handler handler.handler --timeout 20 --memory-size 1024 --architectures arm64 --role "$role"
   step "wait for the function" aws_ lambda wait function-active-v2 --function-name "$NAME"
 fi
 
