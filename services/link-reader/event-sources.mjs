@@ -379,7 +379,7 @@ function asia() {
     })),
     // Koh Phangan's parties are the shows, so a night named only after its party is kept.
     { venue: "Waterfall Party", destination: "kohPhangan", area: "Ban Tai", url: "https://api.waterfallpartykohphangan.com/events", list: readWaterfall, parties: true },
-    { venue: "Half Moon Festival", destination: "kohPhangan", area: "Ban Tai", url: "https://www.halfmoonfestival.com/2026-dates", list: readHalfMoon, parties: true },
+    { venue: "Half Moon Festival", destination: "kohPhangan", area: "Ban Tai", url: "https://www.halfmoonfestival.com/2026-dates", also: ["https://www.halfmoonfestival.com/2027-dates"], list: readHalfMoon, parties: true },
     // Promoters: Zamna's festival at Yeden Gardens; Retox Sessions at Sphere Hall, ONYX, Baccarat and Mustache.
     { venue: "Zamna Phuket", places: asian("phuket"), url: "https://zamnafestival.com/events/zamna-phuket", list: readZamna },
     { venue: "Retox Sessions", places: asian("bangkok"), url: "https://retoxsessions.com/all-events/", list: readRetoxSessions, actName: actAlone },

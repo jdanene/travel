@@ -23,10 +23,6 @@ const MAX_LISTS_PER_SOURCE = 4;
 const START_PAGES_FOR_MS = 10_000;
 /** A name a club gives a night before it names the act. */
 const PLACEHOLDER = /^(?:(?:special|secret|mystery|surprise) guests?|tba|tbc|to be (?:announced|confirmed))$/i;
-/** A name in this many weeks at one club in the season is a series (a house night, a sunset session), not an act. An act
- * on three nights in a row is not a series: Fatboy Slim plays Carriageworks on 5, 6 and 7 March. */
-const SERIES_WEEKS = 3;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 
 /**
@@ -48,8 +44,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  *              own clock (eventTimes in parse.mjs; an end may be the next
  *              morning); a subtitle the club adds
  *              after the act is dropped (a source's actName). A night named "Special
- *              guest" or "TBA", or a name the club gives in three or more
- *              weeks of the season, or after itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
+ *              guest" or "TBA", or after the club itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
  *              is left out: it is not an act. A party that is itself the
  *              show ("Half Moon Festival", a source's parties) is kept.
  *   failed     [{ venue, reason }], one entry per source that failed, with
@@ -264,17 +259,11 @@ function nextPages(html, source) {
 function actsInSeason(found) {
   // A source whose names say more than the act gives the act alone (source.actName).
   found = found.map((item) => (item.source.actName ? { ...item, event: { ...item.event, name: item.source.actName(item.event.name, item.place.venue) } } : item));
-  const weeks = new Map();
-  for (const { place, event } of found) {
-    if (!inSeason(event.date)) continue;
-    const key = `${place.venue}|${event.name.toLowerCase()}`;
-    weeks.set(key, (weeks.get(key) ?? new Set()).add(Math.floor(Date.parse(event.date) / WEEK_MS)));
-  }
   const seen = new Set();
   const acts = [];
   for (const { source, place, event, link } of found) {
     const key = `${place.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || (!source.parties && isHouseNight(event.name, place.venue)) || weeks.get(key).size >= SERIES_WEEKS) continue;
+    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || (!source.parties && isHouseNight(event.name, place.venue))) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;

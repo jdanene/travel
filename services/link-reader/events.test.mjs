@@ -63,7 +63,7 @@ test("onSourceSite opens the source's own host over https and nothing else", () 
   assert.equal(onSourceSite(savaya, "https://whatsform.com/ek7dt5"), false);
 });
 
-test("checkEvents keeps acts in the window (from 25 Jan), with Savaya's doors time, leaves out series and placeholders, and survives a source that is down", async (t) => {
+test("checkEvents keeps acts in the window (from 25 Jan), with Savaya's doors time, leaves out house nights and placeholders, and survives a source that is down", async (t) => {
   const night = (name, date) => `<script type="application/ld+json">{"@type":"Event","name":"${name}","startDate":"${date}"}</script>`;
   const pages = {
     "https://www.savaya.com/event-calendar": page("savaya-calendar.html"),
@@ -115,7 +115,7 @@ test("checkEvents reads a list's next pages, and every month of a feed, when the
   assert.deepEqual(answer.failed, [{ venue: "Zumana Bali", reason: "unreadable" }]);
 });
 
-test("checkEvents reads CLUB SEEN: the weekly O BEACH IBIZA is a series, and an act loses its subtitle", async (t) => {
+test("checkEvents reads CLUB SEEN: O BEACH IBIZA on all three Sundays, and an act loses its subtitle", async (t) => {
   const extra = '<script type="application/ld+json">{"@type":"Event","name":"MAHMUT ORHAN | SEASON CLOSING 2027","startDate":"2027-02-26T14:00:00+07:00"}</script>';
   t.mock.method(globalThis, "fetch", async (url) =>
     url === "https://www.seenbeachclubsamui.com/events/" ? new Response(page("club-seen-events.html") + extra, { status: 200 }) : new Response("", { status: 404 }),
@@ -123,9 +123,12 @@ test("checkEvents reads CLUB SEEN: the weekly O BEACH IBIZA is a series, and an 
 
   const answer = await checkEvents([clubSeen]);
 
-  assert.deepEqual(answer.events, [
-    { destination: "kohSamui", venue: "CLUB SEEN", area: "Chaweng", date: "2027-02-26", artist: "MAHMUT ORHAN", link: "https://www.seenbeachclubsamui.com/events/", startTime: "14:00" },
+  assert.deepEqual(answer.events.map((event) => `${event.date} ${event.artist}`), [
+    "2027-01-31 O BEACH IBIZA", "2027-02-07 O BEACH IBIZA", "2027-02-14 O BEACH IBIZA", "2027-02-26 MAHMUT ORHAN",
   ]);
+  assert.deepEqual(answer.events[3], {
+    destination: "kohSamui", venue: "CLUB SEEN", area: "Chaweng", date: "2027-02-26", artist: "MAHMUT ORHAN", link: "https://www.seenbeachclubsamui.com/events/", startTime: "14:00",
+  });
   assert.deepEqual(answer.failed, []);
 });
 
@@ -303,14 +306,15 @@ test("checkEvents keeps a party named after itself, finds Yona by a title, and r
     [phuketNet.url]: page("phuket-net-events.html").replaceAll("12-12-2026", "12-02-2027"),
     [samui.url]: " ".repeat(600 * 1024) + page("samui-travel-hub-events.html"),
   };
-  t.mock.method(globalThis, "fetch", async (url) => new Response(pages[url], { status: 200 }));
+  t.mock.method(globalThis, "fetch", async (url) => new Response(pages[url] ?? "", { status: url in pages ? 200 : 404 }));
   const answer = await checkEvents([halfMoon, phuketNet, samui]);
   assert.deepEqual(answer.events.map((event) => `${event.date} ${event.venue}: ${event.artist}`), [
     "2027-02-12 Yona Beach Club: Afrodise",
     "2027-02-13 Half Moon Festival: Half Moon Festival",
     "2027-02-26 Stayfly: Awakenest Festival",
   ]);
-  assert.deepEqual(answer.failed, []);
+  // Half Moon's 2027 page is not there yet; its 2026 page still counts.
+  assert.deepEqual(answer.failed, [{ venue: "Half Moon Festival", reason: "unreadable" }]);
 });
 
 test("Asia's venues are found under the names the pages use", () => {
