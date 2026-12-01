@@ -165,6 +165,9 @@ describe("database rules", () => {
     const a = db("uid-a");
     await assertSucceeds(set(ref(a, paths.customPlace(T, "ph1")), place({ addedBy: "alice", description: "Sunset drinks", photo: "data:image/jpeg;base64,/9j/4AAQ" })));
     await assertFails(set(ref(a, paths.customPlace(T, "ph2")), place({ addedBy: "alice", photo: "data:image/jpeg;base64," + "A".repeat(80000) })));
+    // The note alone may change, by the friend who added the place and nobody else's device (owner, 1 Dec 2026).
+    await assertSucceeds(set(ref(a, `${paths.customPlace(T, "ph1")}/description`), "Must arrive 7am-7pm on Tuesday"));
+    await assertFails(set(ref(db("uid-c"), `${paths.customPlace(T, "ph1")}/description`), "Not mine"));
   });
 
   it("21. lets only an organizer write the invite title, of 1 to 60 characters", async () => {

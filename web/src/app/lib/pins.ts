@@ -2,8 +2,9 @@ import { placeWord } from "../../features/map/lib/places";
 import { venueKey } from "../../features/parties/lib/shows";
 import { idFromName } from "../../lib/ids";
 import { initials } from "../../lib/initials";
-import { weekdayDate } from "../../lib/format";
-import type { Pin } from "../../types/pin";
+import { nights, weekdayDate, weekdayRange } from "../../lib/format";
+import { every } from "../../features/parties/lib/detail";
+import type { Pin, PinEvent } from "../../types/pin";
 import type { Trip } from "../../types/trip";
 import { datesSettled } from "./modules";
 
@@ -30,13 +31,20 @@ import { datesSettled } from "./modules";
  *
  * Inputs: trip — the whole trip.
  * Output: the pins, stays first, then venues, then friends' places. A venue's card line is its own line (or
- * its area) and its next show this season, or "nothing announced yet".
+ * its area) and its next show this season, or "nothing announced yet"; it also carries its events this season
+ * with their tags, weekly nights first, then by date, so the map can list who plays there, search them and
+ * filter them. A stay carries its nights and its listing's link when it has them.
  * Examples (each is a test in pins.test.ts):
  *   Savaya with a show on 13 Feb, Klymax (big) with none, Mrs Sippy (small) with none → three pins:
  *     Savaya "Club on the cliffs · next show Sat 13 Feb", Klymax "Bali · nothing announced yet", Mrs Sippy "Bali · nothing announced yet"
  *   a stay option before the dates are confirmed    → no stay pin; after → a pin at its area's centre
+ *   Savaya's show on 13 Feb, tagged big             → its pin's events: [{ when "Sat 13 Feb", name "Peggy Gou", tags ["big"] }]
+ *   a stay from 15 to 21 Feb with an https listing  → when "Mon 15 – Sun 21 Feb · 6 nights", link its listing
  *   Kai adds "Sunset bar", Food                     → a place pin, line "Food · added by KA", even with no event anywhere
  */
+/** "6 nights", "1 night". */
+const nightsWord = (count: number) => (count === 1 ? "1 night" : `${count} nights`);
+
 export function pins(trip: Trip): Pin[] {
   const areas = trip.places?.areas ?? {};
   const venues = trip.places?.venues ?? {};
@@ -49,7 +57,17 @@ export function pins(trip: Trip): Pin[] {
       const centre = area ?? (option.destination ? destinations[option.destination] : undefined);
       if (centre?.lat === undefined || centre.lng === undefined) continue;
       const facts = [option.area, option.sleeps ? `sleeps ${option.sleeps}` : null].filter(Boolean).join(" · ");
-      stays.push({ id: `stay:${stayId}`, kind: "stay", destination: option.destination ?? area?.destination ?? "", name: option.name, lat: centre.lat, lng: centre.lng, line: facts });
+      stays.push({
+        id: `stay:${stayId}`,
+        kind: "stay",
+        destination: option.destination ?? area?.destination ?? "",
+        name: option.name,
+        lat: centre.lat,
+        lng: centre.lng,
+        line: facts,
+        ...(option.from && option.to ? { when: `${weekdayRange(option.from, option.to)} · ${nightsWord(nights(option.from, option.to))}` } : {}),
+        ...(/^https:\/\/\S+$/.test(option.url ?? "") ? { link: option.url } : {}),
+      });
     }
   }
 
@@ -60,13 +78,25 @@ export function pins(trip: Trip): Pin[] {
     if (!nextShow.has(key) || show.date < nextShow.get(key)!) nextShow.set(key, show.date);
   }
 
+  // Each venue's events this season, by venueKey(): weekly nights first, then by date, as the Events list has them.
+  const eventsAt = new Map<string, PinEvent[]>();
+  const inOrder = Object.entries(trip.parties?.shows ?? {}).sort(
+    ([, a], [, b]) => Number(!a.weekly) - Number(!b.weekly) || a.date.localeCompare(b.date) || a.artist.localeCompare(b.artist),
+  );
+  for (const [id, show] of inOrder) {
+    const key = venueKey(show.destination, show.venue);
+    const event = { id, when: show.weekly ? every(show.weekly) : weekdayDate(show.date), name: show.artist, tags: Object.keys(trip.parties?.showTags?.[id] ?? {}) };
+    eventsAt.set(key, [...(eventsAt.get(key) ?? []), event]);
+  }
+
   const places: Pin[] = Object.entries(venues).flatMap(([venueId, venue]) => {
     // A venue with no position is no use to the map.
     if (typeof venue.lat !== "number" || typeof venue.lng !== "number") return [];
-    const next = nextShow.get(venueKey(venue.destination, venue.name));
+    const key = venueKey(venue.destination, venue.name);
+    const next = nextShow.get(key);
     const where = venue.line ?? (venue.areaId ? areas[venue.areaId]?.name : undefined) ?? destinations[venue.destination]?.name ?? "";
     const when = next ? `next show ${weekdayDate(next)}` : "nothing announced yet";
-    return [{ id: `venue:${venueId}`, kind: "venue" as const, destination: venue.destination, name: venue.name, lat: venue.lat, lng: venue.lng, line: where ? `${where} · ${when}` : when }];
+    return [{ id: `venue:${venueId}`, kind: "venue" as const, destination: venue.destination, name: venue.name, lat: venue.lat, lng: venue.lng, line: where ? `${where} · ${when}` : when, events: eventsAt.get(key) ?? [] }];
   });
 
   const members = trip.crew?.members ?? {};

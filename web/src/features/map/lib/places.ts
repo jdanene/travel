@@ -20,3 +20,6 @@ export const PLACE_NAME_MAX = 60;
  * Examples (checked on screen): placeWord("beach") → "Beach"
  */
 export const placeWord = (kind: PlaceKind) => PLACE_KINDS.find((entry) => entry.kind === kind)?.word ?? "Other";
+
+/** The longest note on a friend's place that the rules accept (database.rules.json, places/custom/$placeId/description). */
+export const NOTE_MAX = 200;

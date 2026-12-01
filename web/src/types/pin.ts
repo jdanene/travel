@@ -4,6 +4,17 @@ import type { MemberId, PlaceKind } from "./trip";
  * One pin on the map. The app builds pins from the trip (app/lib/pins.ts);
  * the map feature draws them and knows nothing of stays or shows.
  */
+/** One event at a venue's pin, as the map's card lists it and its search finds it. */
+export interface PinEvent {
+  id: string;
+  /** "Sat 30 Jan", or "Every Sunday" for a weekly night. */
+  when: string;
+  /** Who is playing. */
+  name: string;
+  /** The event's tags ("big"), for the full-screen map's filter. */
+  tags: string[];
+}
+
 export interface Pin {
   /** Unique across kinds: "venue:savaya", "stay:<stayId>". */
   id: string;
@@ -17,7 +28,11 @@ export interface Pin {
   line: string;
   /** A friend's place only: what it is, for its icon. */
   icon?: PlaceKind;
-  /** A friend's place only: its optional https link. */
+  /** A venue only: its events this season, weekly nights first, then by date. */
+  events?: PinEvent[];
+  /** A stay only: its nights, "Mon 15 – Sun 21 Feb · 6 nights", when the friend gave them. */
+  when?: string;
+  /** A friend's place: its optional https link. A stay: its listing, when that is an https link. */
   link?: string;
   /** A friend's place only: its optional description and photo. */
   description?: string;

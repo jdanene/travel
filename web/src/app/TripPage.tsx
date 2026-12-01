@@ -367,6 +367,7 @@ function moduleSlots(
             memberId={crew.memberId}
             isOrganizer={crew.isOrganizer}
             focus={mapFocus.pin ?? undefined}
+            filters={tagChips(tripTags(trip))}
             onOpen={(pin) =>
               openModule(pin.kind === "stay" ? "stay" : "parties")
             }

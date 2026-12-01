@@ -28,6 +28,14 @@ describe("pins", () => {
     expect(pins({ dates: settled, places: { areas }, stay: { options: { s1: villa } } }).map((pin) => [pin.id, pin.lat])).toEqual([["stay:s1", -8.83]]);
   });
 
+  it("gives a club its events with their tags, and a stay its nights and its listing", () => {
+    const [savaya] = pins({ places: { venues }, parties: { shows: { s1: show }, showTags: { s1: { big: true } } } } as never);
+    expect(savaya.events).toEqual([{ id: "s1", when: "Sat 13 Feb", name: "Peggy Gou", tags: ["big"] }]);
+    const settled = { options, confirmed: { optionId: "o1", by: "jd", at: 1 } };
+    const [stay] = pins({ dates: settled, places: { areas }, stay: { options: { s1: { ...villa, from: "2027-02-15", to: "2027-02-21" } } } });
+    expect([stay.when, stay.link]).toEqual(["Mon 15 – Sun 21 Feb · 6 nights", "https://www.airbnb.com/rooms/1"]);
+  });
+
   it("pins a friend's place with no event anywhere", () => {
     const custom = { p1: { name: "Sunset bar", kind: "food" as const, destination: "bali", lat: -8.8, lng: 115.1, addedBy: "ka", at: 1 } };
     const found = pins({ crew: { members: { ka: { name: "Kai Adams" } } }, places: { custom } } as never);

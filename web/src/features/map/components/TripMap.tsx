@@ -1,15 +1,18 @@
 import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
 import { PlaceSearch } from "../../../components/PlaceSearch";
+import { buzz } from "../../../lib/buzz";
 import type { WriteResult } from "../../../lib/db";
 import { newPlaceId } from "../../../lib/ids";
 import { nearestDestination, type PlaceHit } from "../../../lib/placeSearch";
+import { usePlaceHits } from "../../../lib/usePlaceHits";
 import type { Pin } from "../../../types/pin";
 import type { MemberId, PlaceKind } from "../../../types/trip";
-import { addPlace, removePlace } from "../api/places";
+import { addPlace, notePlace, removePlace } from "../api/places";
 import { BASEMAP_SOURCE, BASEMAP_STYLE, softenBasemap } from "../lib/basemap";
 import { groupLabel, groupPins } from "../lib/fan";
 import { AddPlaceForm } from "./AddPlaceForm";
@@ -64,6 +67,8 @@ interface TripMapProps {
   onOpen: (pin: Pin) => void;
   /** A pin to open on: the map starts on its destination, centred on it, with its card open. */
   focus?: string;
+  /** The trip's event tags ("Big nights"), which the full-screen map filters by; none, no filter row. */
+  filters?: Array<{ tag: string; name: string }>;
 }
 
 /**
@@ -101,7 +106,25 @@ interface TripMapProps {
  * is back. When no tile has loaded after 8 seconds, or the device cannot draw
  * the map (no WebGL), a notice and a plain list of the pins replace the
  * map; the list opens the same cards (case 32).
+ *
+ * Full screen (owner, 1 Dec 2026: "expand the map and its full screen like
+ * google maps", "only things relevant to app"; design exception 58).
+ * "Expand", on the map's corner, opens the same map over the whole window;
+ * the arrow, Escape or the phone's Back brings the page back as it was. On
+ * top: a search for what the trip holds (a club, who is playing, a stay, a
+ * friend's place) and, for a member, places anywhere to add; then the
+ * destination chips, and a row that keeps only the clubs with an event of
+ * one tag ("Big nights"). The open card rises from the foot of the screen
+ * (a panel on the left on a desktop). "Add to map" asks for a tap on the
+ * map, for a place no search knows. The filter and the search are for full
+ * screen only and reset on leaving it.
+ *
+ * Pins regroup while the camera zooms, and only the pins that split or
+ * merge are redrawn ("as smooth as google map ... not clunky at all").
  * Examples (checked at 375 and 1650 px against the live trip):
+ *   "Expand" → the map fills the window; the arrow → the page, where it was
+ *   full screen, "hugel" → "Hugel · Sat 30 Jan · Savaya"; a tap flies to Savaya and opens its card with its nights
+ *   full screen, "Big nights" → only clubs with a Big night; "All" brings every pin back
  *   opens on Bali → "Bali", "Koh Phangan · N pins", …, "All · N pins"; Bali's pins, Savaya among them
  *   "All", or pinch out to Thailand and Bali → one count pin per destination, "N in Bali", "N in Koh Phangan"
  *   a tap on "N in Bali" → the camera fits Bali and the pins split
@@ -204,8 +227,19 @@ const around = (spots: Array<{ lat: number; lng: number }>) =>
 /** Whether pins sit on one spot (venues at their area's centre, every stay), so no zoom splits them. */
 const oneSpot = (spots: Pin[]) => spots.every((spot) => Math.abs(spot.lat - spots[0].lat) < 1e-4 && Math.abs(spot.lng - spots[0].lng) < 1e-4);
 
-export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onOpen, focus }: TripMapProps) {
-  const start = useRef(pins.find((pin) => pin.id === focus));
+/** Whether the device asks for reduced motion. */
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function TripMap({ tripId, destinations, pins: every, memberId, isOrganizer, onOpen, focus, filters = [] }: TripMapProps) {
+  const start = useRef(every.find((pin) => pin.id === focus));
+  const [full, setFull] = useState(false);
+  const [tag, setTag] = useState(ALL);
+  const [words, setWords] = useState("");
+  const shell = useRef<HTMLDialogElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const hitsId = useId();
+  // Full screen may keep only the clubs with an event of one tag; the page's own map holds every pin (exception 24).
+  const pins = useMemo(() => (full && tag !== ALL ? every.filter((pin) => pin.events?.some((event) => event.tags.includes(tag))) : every), [every, full, tag]);
   const [view, setView] = useState(start.current?.destination ?? destinations[0]?.id ?? "");
   const [selected, setSelected] = useState<string | null>(start.current?.id ?? null);
   const [group, setGroup] = useState<string[] | null>(null);
@@ -217,7 +251,10 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
   const [failure, setFailure] = useState<WriteResult | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
-  const markers = useRef<Marker[]>([]);
+  // The pins on the map, by what each stands for, so a redraw changes only those that split or merged.
+  const drawn = useRef(new Map<string, Marker>());
+  // What a pin's tap does now; a pin outlives the render that made it.
+  const acts = useRef({ open: (_pin: Pin) => {}, zoomInto: (_members: Pin[]) => {} });
   const framed = useRef(false);
   const aim = useRef<Marker | null>(null);
   const row = useRef<HTMLDivElement>(null);
@@ -267,8 +304,8 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
       resized.disconnect();
       map.current = null;
       framed.current = false;
-      for (const marker of markers.current) marker.remove();
-      markers.current = [];
+      for (const marker of drawn.current.values()) marker.remove();
+      drawn.current.clear();
       // Kept for the next opening, out of sight, so the Map opens at once every time.
       park().append(kept.el);
       parked = kept;
@@ -288,7 +325,7 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     if (spots.length === 0) return;
     const camera =
       spots.length > 1
-        ? current.cameraForBounds(around(spots), { padding: target === ALL ? { top: 48, bottom: 48, left: 88, right: 88 } : 56, maxZoom: 14 })
+        ? current.cameraForBounds(around(spots), { padding: room() ?? (target === ALL ? { top: 48, bottom: 48, left: 88, right: 88 } : 56), maxZoom: 14 })
         : { center: [spots[0].lng, spots[0].lat] as [number, number], zoom: inside.length ? 14 : 10 };
     if (camera) move(current, camera, duration);
   };
@@ -306,45 +343,145 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     move(map.current, { center: [target.lng, target.lat], zoom: 12 }, 0);
   }, [pins.length > 0]);
 
-  /** Draws every pin at the current zoom: a pin alone as itself, colliding pins as one count pin. */
+  /**
+   * Draws every pin at the current zoom: a pin alone as itself, colliding pins as one count pin. A pin already on
+   * the map stays as it is; only the pins that split, merged or went are added or taken away.
+   */
   const draw = useCallback(() => {
     const current = map.current;
     if (!current) return;
-    for (const marker of markers.current) marker.remove();
     const byId = new Map(ordered.map((pin) => [pin.id, pin]));
     const points = ordered.map((pin) => ({ id: pin.id, destination: pin.destination, ...current.project([pin.lng, pin.lat]) }));
-    markers.current = groupPins(points).map((found) => {
+    const kept = new Set<string>();
+    for (const found of groupPins(points)) {
       const members = found.ids.map((id) => byId.get(id)!);
       const first = members[0];
       const many = members.length > 1;
-      const names = members.map((pin) => pin.name);
-      const title = names.length > TITLE_NAMES ? `${names.slice(0, TITLE_NAMES).join(", ")} and ${names.length - TITLE_NAMES} more` : names.join(", ");
-      const element = pinElement({
-        glyph: glyph(many ? "other" : first.kind === "place" ? (first.icon ?? "other") : first.kind),
-        label: many ? groupLabel(members.map((pin) => pin.destination), totals, destinations) : pinLabel(first.name),
-        title,
-        many,
-        on: found.ids.includes(selected ?? ""),
-      });
-      element.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (many) zoomInto(members);
-        else open(first);
-      });
+      const label = many ? groupLabel(members.map((pin) => pin.destination), totals, destinations) : pinLabel(first.name);
+      const key = `${found.ids.join("|")}#${label}`;
+      kept.add(key);
       // A count pin sits at the middle of its pins.
-      return new maplibregl.Marker({ element, anchor: "center" }).setLngLat(many ? current.unproject([found.x, found.y]) : [first.lng, first.lat]).addTo(current);
-    });
-  }, [ordered, totals, destinations, selected, view]);
+      const at = many ? current.unproject([found.x, found.y]) : ([first.lng, first.lat] as [number, number]);
+      let marker = drawn.current.get(key);
+      if (!marker) {
+        const names = members.map((pin) => pin.name);
+        const title = names.length > TITLE_NAMES ? `${names.slice(0, TITLE_NAMES).join(", ")} and ${names.length - TITLE_NAMES} more` : names.join(", ");
+        const element = pinElement({ glyph: glyph(many ? "other" : first.kind === "place" ? (first.icon ?? "other") : first.kind), label, title, many });
+        element.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (many) acts.current.zoomInto(members);
+          else acts.current.open(first);
+        });
+        marker = new maplibregl.Marker({ element, anchor: "center" }).setLngLat(at).addTo(current);
+        drawn.current.set(key, marker);
+      } else if (many) marker.setLngLat(at);
+      markOpen(marker.getElement(), found.ids.includes(selected ?? ""));
+    }
+    for (const [key, marker] of drawn.current) {
+      if (kept.has(key)) continue;
+      marker.remove();
+      drawn.current.delete(key);
+    }
+  }, [ordered, totals, destinations, selected]);
 
   useEffect(() => {
     const current = map.current;
     if (!current) return;
     draw();
+    // While the camera zooms the pins regroup about ten times a second, so they split under the fingers, not after.
+    let last = 0;
+    const zooming = () => {
+      const now = performance.now();
+      if (now - last < 90) return;
+      last = now;
+      draw();
+    };
     current.on("moveend", draw);
+    current.on("zoom", zooming);
     return () => {
       current.off("moveend", draw);
+      current.off("zoom", zooming);
     };
   }, [draw]);
+
+  /** Goes to full screen or back, as one smooth change where the browser can morph the map. */
+  const show = useCallback((next: boolean) => {
+    const swap = () => flushSync(() => setFull(next));
+    const morph = (document as Document & { startViewTransition?: (change: () => void) => unknown }).startViewTransition;
+    if (morph && !still()) morph.call(document, swap);
+    else swap();
+  }, []);
+
+  const enter = () => {
+    buzz();
+    // The page keeps the map's room while the map is away, so it does not jump.
+    if (slot.current && shell.current) slot.current.style.minHeight = `${shell.current.offsetHeight}px`;
+    // The phone's Back leaves full screen.
+    window.history.pushState({ ...window.history.state, mapFull: true }, "");
+    show(true);
+  };
+  const leave = () => {
+    if (window.history.state?.mapFull) window.history.back();
+    else show(false);
+  };
+  useEffect(() => {
+    const back = () => show(false);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [show]);
+
+  // The same element is the map on the page and the map over the window: a dialog, open in place or open as a modal,
+  // so the browser keeps focus inside full screen, Escape leaves it, and nothing on the page can sit above it.
+  useLayoutEffect(() => {
+    const dialog = shell.current;
+    if (!dialog) return;
+    if (dialog.open) dialog.close();
+    if (full) {
+      dialog.showModal();
+      // The map itself takes focus, as a sheet with no title row does: a phone draws a ring on whatever button would.
+      dialog.focus();
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      dialog.setAttribute("open", "");
+      if (slot.current) slot.current.style.minHeight = "";
+      setTag(ALL);
+      setWords("");
+    }
+    map.current?.resize();
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
+  }, [full]);
+
+  // A pin the filter takes away closes its card.
+  useEffect(() => {
+    if (selected && !pins.some((pin) => pin.id === selected)) setSelected(null);
+  }, [pins, selected]);
+
+  // Full screen: a tap on the bare map closes the open card, as on any map.
+  useEffect(() => {
+    const current = map.current;
+    if (!current || !full || placing) return;
+    const bare = () => {
+      setSelected(null);
+      setGroup(null);
+    };
+    current.on("click", bare);
+    return () => {
+      current.off("click", bare);
+    };
+  }, [full, placing]);
+
+  /** Full screen: the room the search and the card take, which a framed view leaves clear. */
+  const room = () => {
+    if (!full) return null;
+    return window.matchMedia("(min-width: 900px)").matches ? { top: 140, bottom: 56, left: 460, right: 88 } : { top: 170, bottom: 72, left: 44, right: 44 };
+  };
+  /** Full screen: where an opened pin stands, clear of the card: right of the panel on a desktop, above the card on a phone. */
+  const aside = (): [number, number] => {
+    if (!full) return [0, 0];
+    return window.matchMedia("(min-width: 900px)").matches ? [200, 0] : [0, -Math.round(window.innerHeight * 0.14)];
+  };
 
   // On a phone the chips scroll sideways: keep the picked one in sight, as the Events chips do.
   useEffect(() => {
@@ -399,13 +536,24 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     setPicked({ name: hit.name, key: picked.key + 1 });
     placeAt(hit);
     const current = map.current;
-    if (current) move(current, { center: [hit.lng, hit.lat], zoom: Math.max(current.getZoom(), 15) }, 900);
+    if (current) move(current, { center: [hit.lng, hit.lat], zoom: Math.max(current.getZoom(), 15), offset: aside() }, 900);
+  };
+
+  /** Full screen: a place the search found, picked to add: adding starts with the pin already there. */
+  const addFound = (hit: PlaceHit) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    setSelected(null);
+    setGroup(null);
+    setFailure(null);
+    setWords("");
+    setPlacing(true);
+    pick(hit);
   };
 
   /** "Can't find it? Tap the map instead": the line above the map asks for the tap. */
   const tapInstead = () => {
     setTapping(true);
-    box.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    box.current?.scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "center" });
   };
 
   const report = (result: WriteResult) => setFailure(result.ok ? null : result);
@@ -417,6 +565,7 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
    * camera goes to the new pin.
    */
   const add = (place: { name: string; kind: PlaceKind; link?: string; description?: string; photo?: string }) => {
+    const aim = aside();
     if (!spot || !memberId) return;
     const id = newPlaceId();
     const home = nearestDestination(destinations, spot) ?? view;
@@ -426,7 +575,7 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     setSelected(`place:${id}`);
     if (home !== view) setView(home);
     const current = map.current;
-    if (current) move(current, { center: [spot.lng, spot.lat], zoom: Math.max(current.getZoom(), 15) }, 900);
+    if (current) move(current, { center: [spot.lng, spot.lat], zoom: Math.max(current.getZoom(), 15), offset: aim }, 900);
   };
 
   const remove = (pin: Pin) => {
@@ -445,7 +594,7 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     const far = pin.destination !== view;
     setView(pin.destination);
     const current = map.current;
-    if (current) move(current, { center: [pin.lng, pin.lat], zoom: Math.max(current.getZoom(), 14) }, far ? 1600 : 900);
+    if (current) move(current, { center: [pin.lng, pin.lat], zoom: Math.max(current.getZoom(), 14), offset: aside() }, far ? 1600 : 900);
   };
 
   /**
@@ -455,7 +604,7 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
   const zoomInto = (members: Pin[]) => {
     const current = map.current;
     if (!current) return;
-    const camera = oneSpot(members) ? undefined : current.cameraForBounds(around(members), { padding: 64, maxZoom: 16 });
+    const camera = oneSpot(members) ? undefined : current.cameraForBounds(around(members), { padding: room() ?? 64, maxZoom: 16 });
     if (!camera || (camera.zoom ?? 0) - current.getZoom() < 0.5) return setGroup(members.map((pin) => pin.id));
     setGroup(null);
     const home = members[0].destination;
@@ -471,6 +620,35 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     setGroup(null);
     frame(id, 1600);
   };
+  acts.current = { open, zoomInto };
+
+  // Full screen's search: what the trip holds first (a pin by its name, a club by who plays there).
+  const typed = words.trim().toLowerCase();
+  const found =
+    full && typed.length >= 2
+      ? [
+          ...every.filter((pin) => pin.name.toLowerCase().includes(typed)).map((pin) => ({ key: pin.id, pin, title: pin.name, line: pin.line })),
+          ...every.flatMap((pin) =>
+            (pin.events ?? []).filter((event) => event.name.toLowerCase().includes(typed)).map((event) => ({ key: event.id, pin, title: event.name, line: `${event.when} · ${pin.name}` })),
+          ),
+        ].slice(0, 8)
+      : [];
+  // Then, for a member, places anywhere, to add.
+  const world = usePlaceHits(full && memberId ? words : "", () => near(), destinations);
+  const goTo = (pin: Pin) => {
+    // The search is done: the phone's keyboard goes, so the card shows.
+    (document.activeElement as HTMLElement | null)?.blur();
+    setWords("");
+    setTag(ALL);
+    stopPlacing();
+    open(pin);
+  };
+  const shut = () => {
+    stopPlacing();
+    setSelected(null);
+    setGroup(null);
+  };
+
   const listed = group ? ordered.filter((pin) => group.includes(pin.id)) : [];
   const inView = count(view);
   const hint = !placing ? null : spot ? "Drag the pin to move it." : tapping ? "Tap the map where it is." : null;
@@ -480,56 +658,164 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
     return view ? { lat: view.lat, lng: view.lng } : { lat: centre?.lat ?? 0, lng: centre?.lng ?? 0 };
   };
 
+  const under = placing || chosen !== null || listed.length > 0 || tilesFailed || inView === 0;
+  const startAdding = () => {
+    setSelected(null);
+    setGroup(null);
+    setFailure(null);
+    setPlacing(true);
+    // Full screen has its search on top already, so "Add to map" there asks for the tap.
+    if (full) setTapping(true);
+  };
+
   return (
-    <>
-      <div ref={row} className="pills map-pills" role="group" aria-label="Destination">
-        {[...destinations, { id: ALL, name: "All" }].map((place) => (
-          <button key={place.id} type="button" className="pill" aria-pressed={place.id === view} onClick={() => choose(place.id)}>
-            {place.id === view ? place.name : `${place.name} · ${count(place.id)} ${count(place.id) === 1 ? "pin" : "pins"}`}
-          </button>
-        ))}
-      </div>
-      {tilesFailed && <Notice>No connection</Notice>}
-      {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
-      {placing && <PlaceSearch key={view} near={near} region={destinations} onPick={pick} onTapInstead={tapInstead} />}
-      {hint && (
-        <p className="map-hint" role="status">
-          {hint}
-        </p>
-      )}
-      <div className={`map-box${placing ? " placing" : ""}`} hidden={tilesFailed} role="region" aria-label={view === ALL ? "Map of the trip" : `Map of ${centre?.name ?? ""}`}>
-        {/* MapLibre owns this element's classes, so React sets none on it. */}
-        <div className="map-gl" ref={box} />
-      </div>
-      {inView === 0 && !placing && <p className="sub" style={{ marginTop: 10 }}>No pins yet.</p>}
-      {(tilesFailed || listed.length > 0) && (
-        <div className="pin-list">
-          {(tilesFailed ? ordered : listed).map((pin) => (
-            <button key={pin.id} type="button" aria-pressed={pin.id === selected} onClick={() => open(pin)}>
-              {pin.name}
-            </button>
-          ))}
+    <div className="map-slot" ref={slot}>
+      <dialog
+        ref={shell}
+        className={`map-shell${full ? " full" : ""}`}
+        aria-label="Map"
+        tabIndex={-1}
+        onCancel={(event) => {
+          // Escape: first out of the search, then out of full screen.
+          event.preventDefault();
+          if (words) setWords("");
+          else leave();
+        }}
+      >
+        <div className="map-head">
+          {full && (
+            <div className="map-search">
+              <button type="button" className="map-back" aria-label="Close full screen" onClick={leave}>
+                <Icon name="back" />
+              </button>
+              <label className="map-find">
+                <Icon name="search" size={18} />
+                <input
+                  type="search"
+                  value={words}
+                  onChange={(event) => setWords(event.target.value)}
+                  placeholder="Search the map"
+                  aria-label="Search the map"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  aria-controls={hitsId}
+                  aria-busy={world.state === "searching"}
+                />
+              </label>
+            </div>
+          )}
+          {full && (
+            <div className="map-hits" id={hitsId} aria-live="polite" hidden={typed.length < 2}>
+              {found.map(({ key, pin, title, line }) => (
+                <button key={key} type="button" onClick={() => goTo(pin)}>
+                  <b>{title}</b>
+                  {line && <span>{line}</span>}
+                </button>
+              ))}
+              {world.hits.length > 0 && (
+                <>
+                  <h3>Add a place</h3>
+                  {world.hits.map((hit) => (
+                    <button key={`${hit.name}|${hit.area ?? ""}|${hit.lat}`} type="button" className="map-hit-add" onClick={() => addFound(hit)}>
+                      <Icon name="plus" size={18} />
+                      <span>
+                        <b>{hit.name}</b>
+                        {hit.area && <span>{hit.area}</span>}
+                      </span>
+                    </button>
+                  ))}
+                  <p className="psearch-credit">Search by Photon · © OpenStreetMap</p>
+                </>
+              )}
+              {found.length === 0 && world.hits.length === 0 && world.state !== "searching" && (
+                <p className="map-none">{memberId ? "No match. Use \u201cAdd to map\u201d to put it there yourself." : "No match."}</p>
+              )}
+            </div>
+          )}
+          <div ref={row} className="pills map-pills" role="group" aria-label="Destination">
+            {[...destinations, { id: ALL, name: "All" }].map((place) => (
+              <button key={place.id} type="button" className="pill" aria-pressed={place.id === view} onClick={() => choose(place.id)}>
+                {place.id === view ? place.name : `${place.name} · ${count(place.id)} ${count(place.id) === 1 ? "pin" : "pins"}`}
+              </button>
+            ))}
+          </div>
+          {full && filters.length > 0 && (
+            <div className="pills map-pills" role="group" aria-label="Which events">
+              {[{ tag: ALL, name: "Everything" }, ...filters].map((chip) => (
+                <button key={chip.tag} type="button" className="pill" aria-pressed={chip.tag === tag} onClick={() => setTag(chip.tag)}>
+                  {chip.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-      {placing && spot && <AddPlaceForm key={picked.key} initialName={picked.name} onAdd={add} />}
-      {chosen && !placing && <PinCard pin={chosen} onOpen={onOpen} onRemove={removable(chosen) ? () => remove(chosen) : undefined} />}
-      {memberId && !tilesFailed && (
-        <button
-          type="button"
-          className="btn sec map-add"
-          onClick={() => {
-            if (placing) return stopPlacing();
-            setSelected(null);
-            setGroup(null);
-            setFailure(null);
-            setPlacing(true);
-          }}
-        >
-          {!placing && <Icon name="plus" />}
-          {placing ? "Cancel" : "Add to map"}
-        </button>
-      )}
-    </>
+        {tilesFailed && <Notice>No connection</Notice>}
+        {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+        {placing && !full && <PlaceSearch key={view} near={near} region={destinations} onPick={pick} onTapInstead={tapInstead} />}
+        {hint && !full && (
+          <p className="map-hint" role="status">
+            {hint}
+          </p>
+        )}
+        <div className={`map-box${placing ? " placing" : ""}`} hidden={tilesFailed} role="region" aria-label={view === ALL ? "Map of the trip" : `Map of ${centre?.name ?? ""}`}>
+          {/* MapLibre owns this element's classes, so React sets none on it. */}
+          <div className="map-gl" ref={box} />
+          {!full && (
+            <button type="button" className="map-float map-grow" onClick={enter}>
+              <Icon name="expand" size={18} />
+              Expand
+            </button>
+          )}
+          {full && memberId && !placing && (
+            <button type="button" className="map-float map-plus" onClick={startAdding}>
+              <Icon name="plus" size={18} />
+              Add to map
+            </button>
+          )}
+        </div>
+        <div className={`map-under${under ? "" : " empty"}`}>
+          {full && under && (
+            <button type="button" className="map-shut" aria-label="Close" onClick={shut}>
+              <Icon name="close" size={18} />
+            </button>
+          )}
+          {hint && full && (
+            <p className="map-hint" role="status">
+              {hint}
+            </p>
+          )}
+          {inView === 0 && !placing && <p className="sub" style={{ marginTop: 10 }}>No pins yet.</p>}
+          {(tilesFailed || listed.length > 0) && (
+            <div className="pin-list">
+              {(tilesFailed ? ordered : listed).map((pin) => (
+                <button key={pin.id} type="button" aria-pressed={pin.id === selected} onClick={() => open(pin)}>
+                  {pin.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {placing && spot && <AddPlaceForm key={picked.key} initialName={picked.name} onAdd={add} />}
+          {chosen && !placing && (
+            <PinCard
+              pin={chosen}
+              onOpen={(pin) => {
+                // Events and Stay are on the page, under full screen.
+                if (full) leave();
+                onOpen(pin);
+              }}
+              onRemove={removable(chosen) ? () => remove(chosen) : undefined}
+              onNote={removable(chosen) ? (note) => void notePlace(tripId, chosen.id.slice("place:".length), note).then(report) : undefined}
+            />
+          )}
+          {memberId && !tilesFailed && (!full || placing) && (
+            <button type="button" className="btn sec map-add" onClick={() => (placing ? stopPlacing() : startAdding())}>
+              {!placing && <Icon name="plus" />}
+              {placing ? "Cancel" : "Add to map"}
+            </button>
+          )}
+        </div>
+      </dialog>
+    </div>
   );
 }
 
@@ -537,13 +823,12 @@ export function TripMap({ tripId, destinations, pins, memberId, isOrganizer, onO
  * Moves the camera: a smooth flight, or a jump when the device asks for
  * reduced motion or the duration is 0.
  *
- * Inputs: map, the target centre and zoom, and the flight's length in ms.
+ * Inputs: map, the target centre and zoom (and, in full screen, how far from the middle it should stand), and the flight's length in ms.
  * Output: none; the map moves and fires "moveend", which redraws the pins.
  * Examples (checked on screen): Bali → Koh Phangan flies; with reduced motion it jumps.
  */
-function move(map: MapLibreMap, camera: maplibregl.CameraOptions, duration: number) {
-  const still = duration === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (still) map.jumpTo(camera);
+function move(map: MapLibreMap, camera: maplibregl.CameraOptions & { offset?: [number, number] }, duration: number) {
+  if (duration === 0 || still()) map.easeTo({ ...camera, duration: 0 });
   else map.flyTo({ ...camera, duration, essential: false, curve: 1.3 });
 }
 
@@ -553,19 +838,18 @@ function move(map: MapLibreMap, camera: maplibregl.CameraOptions, duration: numb
  * the accent. A button, so it takes focus and Enter.
  *
  * Inputs: the icon's SVG, the label, the full name(s) for the tooltip and screen
- * readers, whether it is a count pin, and whether it holds the open pin.
+ * readers, and whether it is a count pin. markOpen() fills the one that holds the open pin.
  * Output: the element MapLibre places; MapLibre owns its transform.
  * Examples (checked at 390 px): Savaya, closed → white pill, green note icon, "Savaya"
  */
-function pinElement({ glyph, label, title, many, on }: { glyph: string; label: string; title: string; many: boolean; on: boolean }) {
+function pinElement({ glyph, label, title, many }: { glyph: string; label: string; title: string; many: boolean }) {
   const element = document.createElement("div");
-  element.className = `mk-at${on ? " on" : ""}`;
+  element.className = "mk-at";
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `mk${on ? " on" : ""}${many ? " many" : ""}`;
+  button.className = `mk${many ? " many" : ""}`;
   button.title = title;
   button.setAttribute("aria-label", many ? `${label}: ${title}` : title);
-  if (on) button.setAttribute("aria-pressed", "true");
   const icon = document.createElement("i");
   icon.innerHTML = glyph;
   const text = document.createElement("span");
@@ -573,4 +857,18 @@ function pinElement({ glyph, label, title, many, on }: { glyph: string; label: s
   button.append(icon, text);
   element.append(button);
   return element;
+}
+
+/**
+ * Fills a pin that holds the open pin, or empties it again.
+ * Inputs: the pin's element from pinElement(), and whether it holds the open pin.
+ * Output: none.
+ * Examples (checked at 390 px): Savaya tapped → its pill fills with the accent; another pin tapped → it is white again
+ */
+function markOpen(element: HTMLElement, on: boolean) {
+  element.classList.toggle("on", on);
+  const button = element.firstElementChild;
+  button?.classList.toggle("on", on);
+  if (on) button?.setAttribute("aria-pressed", "true");
+  else button?.removeAttribute("aria-pressed");
 }
