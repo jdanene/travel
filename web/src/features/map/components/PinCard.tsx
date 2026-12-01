@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../../../components/Icon";
+import { SITE_NAME, VideoPlayer } from "../../../components/VideoPlayer";
+import { readMessage, type Video } from "../../../lib/players";
 import type { Pin } from "../../../types/pin";
 import { NOTE_MAX } from "../lib/places";
 
@@ -21,7 +23,12 @@ interface PinCardProps {
  * club"), and "See in Events". A stay: its name, its area, its nights
  * ("for what days"), "Open listing" when it has an https link, and "See in
  * Stay". A friend's place: its photo, name, note, "Food · added by KA", its
- * link and, for the friend who added it or an organizer, "Remove"; they
+ * link and, for the friend who added it or an organizer, "Remove". When the
+ * link is an Instagram or TikTok post, "Play Instagram video" opens the
+ * site's player in the card and starts it where the browser allows (owner,
+ * 1 Dec 2026: "if u click the link ike insta or twitter it expands auto
+ * plays if its another type of link it allows u to go to it"); "Open link"
+ * stays for every link. They
  * change the note by tapping it (or "Add a note"), and it saves when they
  * leave the field. Only the buttons and links act: the dates and names are
  * plain words.
@@ -36,14 +43,17 @@ interface PinCardProps {
  */
 export function PinCard({ pin, onOpen, onRemove, onNote }: PinCardProps) {
   if (pin.kind === "place") {
+    // An Instagram or TikTok link plays here; any other link only opens.
+    const video = pin.link ? readMessage(pin.link).video : null;
     return (
       <article className="pin-card" aria-label={pin.name}>
         {pin.photo && <img className="pin-photo" src={pin.photo} alt="" />}
         <span className="h2" style={{ display: "block" }}>
           {pin.name}
         </span>
-        {onNote ? <Note key={pin.id} note={pin.description ?? ""} onSave={onNote} /> : pin.description && <span className="pin-about">{pin.description}</span>}
+        {onNote ? <Note key={`note-${pin.id}`} note={pin.description ?? ""} onSave={onNote} /> : pin.description && <span className="pin-about">{pin.description}</span>}
         <span className="sub">{pin.line}</span>
+        {video && <PlaceVideo key={`video-${pin.id}`} video={video} />}
         {(pin.link || onRemove) && (
           <span className="pin-acts">
             {pin.link && (
@@ -91,6 +101,35 @@ export function PinCard({ pin, onOpen, onRemove, onNote }: PinCardProps) {
         )}
       </span>
     </article>
+  );
+}
+
+/**
+ * A place's Instagram or TikTok link, played in the card: one button, then
+ * the shared player in its place. A TikTok starts by itself once loaded
+ * where the browser allows; an Instagram post shows its own play button,
+ * since its player takes no command.
+ *
+ * Inputs: the video read from the place's link.
+ * Output: the button, or the player.
+ * Examples (checked on the emulator at 390 px): a reel's link → "Play Instagram video"; a tap → the reel's player in the card
+ */
+function PlaceVideo({ video }: { video: Video }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className="pin-go pin-play" onClick={() => setOpen(true)}>
+        <svg className="i" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+          <path d="M8 5.5v13l10.5-6.5z" />
+        </svg>
+        Play {SITE_NAME[video.site]} video
+      </button>
+    );
+  }
+  return (
+    <div className="vp-light pin-video">
+      <VideoPlayer video={video} autoPlay />
+    </div>
   );
 }
 

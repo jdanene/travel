@@ -2,7 +2,7 @@ import { parse } from "@twemoji/parser";
 import { Fragment, useState } from "react";
 import { emoteUrl, twemojiUrl } from "../lib/emoji";
 import { readLines, readMarks, type Line } from "../lib/marks";
-import { readMessage } from "../lib/players";
+import { readMessage } from "../../../lib/players";
 import { splitEmotes, type EmojiChoice } from "../lib/reactions";
 
 /**

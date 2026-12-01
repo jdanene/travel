@@ -1,7 +1,8 @@
 /**
- * Instagram and TikTok videos in the Feed (exception 36): which addresses
- * in a message's words play in place, and the player each one gets.
- * Nothing is stored; the Feed reads it from the words each time it draws.
+ * Instagram and TikTok videos (exception 36): which addresses in a
+ * message's words, or in a place's link, play in place, and the player
+ * each one gets. Shared by the Feed and the map (exception 58). Nothing is
+ * stored; it is read from the words each time they are drawn.
  */
 
 export type VideoSite = "instagram" | "tiktok";
