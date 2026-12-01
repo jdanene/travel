@@ -12,8 +12,10 @@
  * /trip/<id>/polls/… address with no file of its own, reads "Poll · Bali ·
  * Koh Phangan" with "Tap to vote", so a poll made after the deploy still
  * previews as a poll. Each poll that exists now gets its own file, whose
- * title is its question's first line (pollHeadline) and whose description
- * is its options.
+ * title is "Poll: " and its question's first line (pollHeadline) and whose
+ * description is its options. Every poll has the poll picture (POLL_IMAGE),
+ * never the trip's (owner, 1 Dec 2026: "the preview needs to say poll or
+ * something needs to look different").
  *
  * Usage, from the repo root, after the app is built and stamp-preview has
  * run, before the hosting deploy: node scripts/stamp-event-previews.mjs
@@ -59,6 +61,8 @@ const SITE = `https://${PROJECT}.web.app`;
 const STATE_FILE = "local/trip.state.json";
 const PAGE = "public/app/index.html";
 const POLL_PAGE = "public/app/poll.html";
+/** A poll's own picture, so its preview never looks like the trip's invitation (drawn from design/cover/poll.html). */
+const POLL_IMAGE = `${SITE}/og-poll.jpg`;
 /** A show's id as the page's route reads it (web/src/app/lib/route.ts). */
 const SHOW_ID = /^[A-Za-z0-9_-]{1,200}$/;
 /** A poll's id, the same way. */
@@ -135,7 +139,7 @@ else {
       }
       console.log(`stamp-event-previews: wrote the list's preview and ${written} event previews.`);
 
-      writeFileSync(POLL_PAGE, page(html, { title: `Poll · ${name}`, description: "Tap to vote", image: fallback }));
+      writeFileSync(POLL_PAGE, page(html, { title: `Poll · ${name}`, description: "Tap to vote", image: POLL_IMAGE }));
       const lines = read(`/trips/${tripId}/activity`);
       if (lines !== undefined) {
         const pollFolder = `public/trip/${tripId}/polls`;
@@ -143,7 +147,7 @@ else {
         let polls = 0;
         for (const [id, line] of Object.entries(lines ?? {})) {
           if (!POLL_ID.test(id) || line?.kind !== "poll" || typeof line.text !== "string" || !Array.isArray(line.options)) continue;
-          const one = page(html, { title: pollHeadline(line.text), description: line.options.join(" · "), image: fallback });
+          const one = page(html, { title: `Poll: ${pollHeadline(line.text)}`, description: line.options.join(" · "), image: POLL_IMAGE });
           mkdirSync(`${pollFolder}/${id}`, { recursive: true });
           writeFileSync(`${pollFolder}/${id}/index.html`, one);
           polls++;

@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- The poll link's preview picture, public/og-poll.jpg (1200 x 630, exception 49). To draw it again, from the repo root:
+     chrome=/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome
+     "$chrome" --headless --user-data-dir="$(mktemp -d)" --window-size=1200,630 - -hide-scrollbars - -virtual-time-budget=8000 - -screenshot=poll.png design/cover/poll.html
+     (write each "- -" as two hyphens), then: sips -s format jpeg -s formatOptions 88 poll.png -s format jpeg -o public/og-poll.jpg -->
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Yellowtail&display=block" rel="stylesheet">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #ffd23d; display: grid; place-items: center; }
+  .poll { transform: rotate(-3deg); text-align: center; }
+  .word { display: flex; align-items: center; justify-content: center; gap: 56px; }
+  .word b { font: 400 330px/1 Anton, sans-serif; letter-spacing: .01em; color: #fff; -webkit-text-stroke: 30px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000, 3px 4px 0 #000, 4px 5px 0 #000, 5px 6px 0 #000, 6px 7px 0 #000, 7px 8px 0 #000, 8px 9px 0 #000, 9px 11px 0 #000, 10px 12px 0 #000, 11px 13px 0 #000, 12px 14px 0 #000, 13px 15px 0 #000, 14px 17px 0 #000, 15px 18px 0 #000, 16px 19px 0 #000, 17px 20px 0 #000, 18px 21px 0 #000, 19px 22px 0 #000, 20px 24px 0 #000, 21px 25px 0 #000, 22px 26px 0 #000, 23px 27px 0 #000, 24px 28px 0 #000, 25px 30px 0 #000, 26px 31px 0 #000; }
+  /* The app's own poll mark (components/Icon.tsx, "poll"), drawn as the letters are. */
+  svg { width: 290px; height: 290px; overflow: visible; }
+  p { font: 400 92px/1 Yellowtail, cursive; color: #000; margin-top: 34px; }
+</style>
+<div class="poll">
+  <div class="word">
+    <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">
+      <path d="M5.8 21.1V11.1M12.8 21.1V5.1M19.8 21.1v-7" stroke="#000" stroke-width="6.4"/>
+      <path d="M5 20V10M12 20V4M19 20v-7" stroke="#000" stroke-width="6.4"/>
+      <path d="M5 20V10M12 20V4M19 20v-7" stroke="#ff3cac" stroke-width="3.9"/>
+    </svg>
+    <b>POLL</b>
+  </div>
+  <p>Tap to vote</p>
+</div>
