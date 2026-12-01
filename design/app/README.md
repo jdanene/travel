@@ -153,4 +153,6 @@ Content, order, words and icons come from the mocks. Use their words exactly: gr
 
     Nothing else counts. The venue, the style, how many dates an act plays, "sold out" and "not confirmed" neither make a Big night nor stop one. Calvin Harris's ten shows are ten Big nights. A show that is not confirmed still says so. A club is `big` when international DJs play there; that decides only whether the club shows under "Big nights" when it has no Big night of its own. A show the events check finds is a Big night when `services/link-reader/djs.json` names who plays: international DJs, and the festivals and party brands that book them. Adding a name there takes one line. A friend can still add or remove the tag on any show (item 23).
 
+55. **A poll, a message or a reply may hold 1,000 characters.** (Owner, 1 Dec 2026, when a third poll option did not fit in 500 and shared stages were shortened: "whoa dont be lazy dont say same as 2".) The limit was 500. A poll's option may hold 100, not 60, so it can carry both its name and its dates. They were only numbers, and cutting the owner's words to fit them was the wrong fix.
+
 Record a new exception here, in the same commit as the code that makes it.

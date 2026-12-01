@@ -53,7 +53,7 @@ export function editPoll(tripId: string, id: string, words: Required<Draft>): Pr
 /**
  * Adds a reply under any feed line (a message, a poll or an automatic update), under the member's own name:
  * words, or a GIF or sticker from KLIPY.
- * Inputs: the trip, the line's id, the member, and the reply: its text (1 to 500 characters, trimmed),
+ * Inputs: the trip, the line's id, the member, and the reply: its text (1 to 1,000 characters, trimmed),
  * or a picture on KLIPY's host with its size.
  * Output: the write result; "refused" for a picture off KLIPY's host or a line that is gone.
  * Examples (checked on the emulator with two profiles):

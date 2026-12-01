@@ -110,18 +110,18 @@ export function tally(options: string[], votes: Record<MemberId, number> | undef
 /** What a friend wrote in the message bar: a message, or a poll when options are given. */
 export interface Draft {
   text: string;
-  /** 2 to 4 options, each 1 to 60 characters; absent for a plain message. */
+  /** 2 to 4 options, each 1 to 100 characters; absent for a plain message. */
   options?: string[];
 }
 
 /** The longest post, poll question or reply, and the longest poll option (database.rules.json holds the same). */
-export const MAX_TEXT = 500;
-export const MAX_OPTION = 60;
+export const MAX_TEXT = 1000;
+export const MAX_OPTION = 100;
 
 /**
  * Says whether a draft can be sent, so the send button and the rules agree:
- * text of 1 to 500 characters after trimming, and for a poll 2 to 4
- * options of 1 to 60 characters (empty option fields are dropped first).
+ * text of 1 to 1,000 characters after trimming, and for a poll 2 to 4
+ * options of 1 to 100 characters (empty option fields are dropped first).
  *
  * Inputs: the draft as typed.
  * Output: the draft as it will be stored (trimmed, empty options dropped),
@@ -156,7 +156,7 @@ export interface PollProblems {
  * Examples (each is a test in lines.test.ts):
  *   "Villa or hotel?", ["Villa", "Hotel"] → no reasons
  *   "", ["Villa", ""]                     → "Write a question.", and "Write this option." for the second option
- *   a question of 501 characters          → "Make the question shorter."
+ *   a question of 1,001 characters         → "Make the question shorter."
  */
 export function checkPoll({ text, options }: Required<Draft>): PollProblems {
   return {

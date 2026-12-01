@@ -141,7 +141,7 @@ Paths live in one file, `web/src/lib/paths.ts`. The rules file repeats them; the
     custom    { {placeId}: { name, kind: "event"|"food"|"beach"|"activity"|"other", destination, lat, lng, link?, addedBy, at } }   a friend's place ("Add to map"); inside the destination's box; the adder or an organizer removes it; no edits
   activity    { {id}: { kind, by?, at, text?, ref?, options? } }   the Activity list (design exception 25); id from push(); create-only.
               kind: joined, reply-changed, dates-added, dates-confirmed, dates-changed, stay-added, stay-confirmed, event-added,
-              event-in, link-added, place-added, event-found (the events check; no by), post (text 1-500), poll (text and 2-4 options of 1-60).
+              event-in, link-added, place-added, event-found (the events check; no by), post (text 1-1000), poll (text and 2-4 options of 1-100).
               Each action writes its line in its own multi-path write (web/src/lib/activity.ts). The author or an organizer deletes a post or a poll.
   activityVotes   { {id}: { {memberId}: optionIndex } }      a member's vote on a poll; it can change
   activityReplies { {id}: { {replyId}: { by, at, text } } }  replies under a post or a poll; create-only

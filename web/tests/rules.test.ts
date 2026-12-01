@@ -229,7 +229,7 @@ describe("database rules", () => {
     await assertSucceeds(set(ref(a, paths.activityEntry(T, "p1")), { kind: "post", by: "alice", at: 1, text: "Anyone flying from London?" }));
     await assertFails(set(ref(a, paths.activityEntry(T, "p2")), { kind: "post", by: "bob", at: 1, text: "Hi" }));
     await assertFails(set(ref(a, paths.activityEntry(T, "p3")), { kind: "post", by: "alice", at: 1 }));
-    await assertFails(set(ref(a, paths.activityEntry(T, "p4")), { kind: "post", by: "alice", at: 1, text: "x".repeat(501) }));
+    await assertFails(set(ref(a, paths.activityEntry(T, "p4")), { kind: "post", by: "alice", at: 1, text: "x".repeat(1001) }));
     await assertFails(set(ref(db("uid-x"), paths.activityEntry(T, "p5")), { kind: "event-found", at: 1, text: "Zamna" }));
     await assertSucceeds(set(ref(a, paths.activityEntry(T, "f1")), { kind: "event-found", at: 1, text: "Zamna at Phuket, 29 Jan" }));
   });
@@ -239,7 +239,7 @@ describe("database rules", () => {
     await assertFails(set(ref(a, paths.activityEntry(T, "p1")), { kind: "post", by: "alice", at: 2, text: "Edited" }));
     await assertFails(set(ref(a, `${paths.activityEntry(T, "p1")}/text`), "Edited"));
     await assertFails(set(ref(a, paths.activityEntry(T, "q2")), { kind: "poll", by: "alice", at: 1, text: "Villa?", options: ["Yes"] }));
-    await assertFails(set(ref(a, paths.activityEntry(T, "q3")), { kind: "poll", by: "alice", at: 1, text: "Villa?", options: ["Yes", "x".repeat(61)] }));
+    await assertFails(set(ref(a, paths.activityEntry(T, "q3")), { kind: "poll", by: "alice", at: 1, text: "Villa?", options: ["Yes", "x".repeat(101)] }));
     await assertSucceeds(set(ref(a, paths.activityEntry(T, "q1")), { kind: "poll", by: "alice", at: 1, text: "Villa or hotel?", options: ["Villa", "Hotel"] }));
   });
 

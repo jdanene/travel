@@ -86,7 +86,7 @@ describe("checkPoll", () => {
   });
 
   it("asks for a shorter question past the limit", () => {
-    expect(checkPoll({ text: "x".repeat(501), options: ["Villa", "Hotel"] }).text).toBe("Make the question shorter.");
+    expect(checkPoll({ text: "x".repeat(1001), options: ["Villa", "Hotel"] }).text).toBe("Make the question shorter.");
   });
 });
 
