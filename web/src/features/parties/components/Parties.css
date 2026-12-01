@@ -35,19 +35,18 @@
 .parties-filter .pill { font-variant-numeric: tabular-nums; }
 
 .place { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; margin: 1.125rem 0 0.125rem; }
-/* A city is a button like the app's others (owner, 1 Dec 2026: "tactile and dynamic just like the buttons"): the black
-   outline, and the reply circles' press, in and out on one smooth curve. The whole button is the target. */
-.city { margin-top: 0.5rem; }
-.city-head { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 3rem; padding: 0.375rem 0.75rem 0.375rem 1rem; border: 2.5px solid var(--edge); border-radius: 1rem; background: #fff; color: var(--ink); text-align: left;
+/* A city is a soft grey row with no outline (owner, 1 Dec 2026: "i dont like the outline of the cities ... make it look
+   sleeker"), which still gives way under the finger on the reply circles' curve. The whole row is the target. */
+.city { margin-top: 0.375rem; }
+.city-head { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 3rem; padding: 0.375rem 0.75rem 0.375rem 1rem; border: 0; border-radius: 0.875rem; background: var(--soft); color: var(--ink); text-align: left;
   transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .city-name { flex: 1; min-width: 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .city-head .sub { flex: none; font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.city-head svg.i { flex: none; transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
-.city-head[aria-expanded="true"] { background: var(--soft); }
+.city-head svg.i { flex: none; color: var(--mut); transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .city-head[aria-expanded="true"] svg.i { transform: rotate(90deg); }
 /* "Expand all" is the filters' own pill, over the chevrons it works, with the cities' press. */
 .pill.cities-all { position: relative; display: flex; width: fit-content; margin: 0.875rem 0 -0.5rem auto; transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); touch-action: manipulation; }
-@media (hover: hover) { .pill.cities-all:hover, .city-head:hover { background: var(--soft); } }
+@media (hover: hover) { .pill.cities-all:hover { background: var(--soft); } .city-head:hover { background: var(--line); } }
 .city-head:active { transform: scale(0.97); background: var(--line); }
 .pill.cities-all::before { content: ""; position: absolute; inset: -0.5rem; } /* A target at least 44 px tall. */
 .pill.cities-all:active { transform: scale(0.93); background: var(--line); }
