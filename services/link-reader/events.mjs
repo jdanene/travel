@@ -5,7 +5,7 @@
 // stores nothing: the app writes what it returns (the function has no
 // database access).
 
-import { fetchPage } from "./fetch-page.mjs";
+import { MAX_EVENT_PAGE_BYTES, fetchPage } from "./fetch-page.mjs";
 import { SOURCES, onSourceSite } from "./event-sources.mjs";
 import { clean, dayOf, decodeEntities, eventImage, eventTimes, ogImage } from "./parse.mjs";
 
@@ -50,7 +50,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  *              after the act is dropped (a source's actName). A night named "Special
  *              guest" or "TBA", or a name the club gives in three or more
  *              weeks of the season, or after itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
- *              is left out: it is not an act.
+ *              is left out: it is not an act. A party that is itself the
+ *              show ("Half Moon Festival", a source's parties) is kept.
  *   failed     [{ venue, reason }], one entry per source that failed, with
  *              the reader's reasons ("not_allowed", "unreadable",
  *              "timeout"). "unreadable" also means the page lists no event
@@ -80,7 +81,7 @@ export async function checkEvents(sources = SOURCES) {
   };
 
   const open = (source, url) =>
-    Date.now() > stopAt ? { ok: false, reason: "timeout" } : fetchPage(url, (next) => onSourceSite(source, next));
+    Date.now() > stopAt ? { ok: false, reason: "timeout" } : fetchPage(url, (next) => onSourceSite(source, next), false, MAX_EVENT_PAGE_BYTES);
 
   // First the sources' own pages, then the event pages they link to.
   const pages = [];
@@ -230,14 +231,16 @@ export function placeNamed(places, names) {
 }
 
 // The links on a source's page to its one-event pages: on its own host,
-// asked for over https, each once.
+// asked for over https, each once. A source whose page is a JSON feed (feed)
+// gives them as its "link" values, where each slash may be written "\/".
 function eventLinks(html, pageUrl, source) {
   if (!source.eventPages) return [];
   const links = new Set();
-  for (const [, href] of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["']/gi)) {
+  const link = source.feed ? /"link":"([^"]+)"/g : /<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["']/gi;
+  for (const [, href] of html.matchAll(link)) {
     let url;
     try {
-      url = new URL(decodeEntities(href), pageUrl);
+      url = new URL(decodeEntities(href).replaceAll("\\/", "/"), pageUrl);
     } catch {
       continue;
     }
@@ -269,9 +272,9 @@ function actsInSeason(found) {
   }
   const seen = new Set();
   const acts = [];
-  for (const { place, event, link } of found) {
+  for (const { source, place, event, link } of found) {
     const key = `${place.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, place.venue) || weeks.get(key).size >= SERIES_WEEKS) continue;
+    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || (!source.parties && isHouseNight(event.name, place.venue)) || weeks.get(key).size >= SERIES_WEEKS) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;

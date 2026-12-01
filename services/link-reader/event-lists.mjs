@@ -359,6 +359,237 @@ function at(found, place) {
   return found && { ...found, place };
 }
 
+// ---- Asia, added 1 Dec 2026 ----
+
+/**
+ * Baligasm's page for one month of Bali events ("/events/february-2027"):
+ * each card links to /event/<slug> and gives the name, the club, the month
+ * and day ("FEB", "14"), and the weekday and hour ("Sun · 1 PM"). The year
+ * comes from the page's address. Its pictures are not taken.
+ *
+ * Output: as above; place is the club. A month with nothing yet gives [].
+ * Examples (fixtures/baligasm-january-2027.html; each is a test in event-lists.test.mjs):
+ *   → among them { name: "JUNO", date: "2027-01-26", link: "https://baligasm.com/event/desa-kitsune-juno-jan-2027", startTime: "20:00", place: "Desa Kitsuné" }
+ *   "Nothing is listed for March 2027 yet." → []
+ *   any other page                          → null
+ */
+export function readBaligasm(html, pageUrl) {
+  const year = new URL(pageUrl).pathname.match(/-(\d{4})$/)?.[1];
+  const nights = [...html.matchAll(/<a\b[^>]*\bhref="(\/event\/[^"#?]+)"[^>]*>\s*<article\b([\s\S]*?)<\/article>/g)].map(([, path, card]) => {
+    const [, month, day] = card.match(/<span[^>]*>([A-Z]{3})<\/span>\s*<span[^>]*>(\d{1,2})<\/span>/) ?? [];
+    const [, hour, minutes = ":00", half] = card.replace(/<!--.*?-->/g, "").match(/>[A-Z][a-z]{2}\s*·\s*(\d{1,2})(:\d{2})? ([AP]M)</) ?? [];
+    const name = card.match(/<h3[^>]*>([^<]+)</)?.[1];
+    const club = words(card.match(/<span class="font-medium truncate">([^<]*)</)?.[1]);
+    return at(night(name, dayOf(`${day} ${month} ${year}`), path, pageUrl, undefined, hour ? eventTimes(`${hour}${minutes} ${half}`) : {}), club);
+  });
+  return found(nights) ?? (/>Nothing is listed for /.test(html) ? [] : null);
+}
+
+/**
+ * Phuket.net's events: each has a title, a link, its first day
+ * ("16-12-2026"), its hours and its place. All of them are in the page;
+ * "Load more" only shows them. Its nightlife page leaves out XANA's. Its
+ * pictures are not taken.
+ *
+ * Output: as above; place is the event's place and what its title names,
+ *   because a Yona night's place can be the pier its boat leaves from.
+ * Examples (fixtures/phuket-net-events.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "Afrodise at Yona Beach Club", date: "2026-12-12", …, place: ["Patong Boat Pier, Patong", "Afrodise", "Yona Beach Club"] },
+ *      { name: "Carly Wilford at Armania Phuket", date: "2026-12-16", …, startTime: "22:00", endTime: "04:00", … }]
+ *   any other page → null
+ */
+export function readPhuketNet(html, pageUrl) {
+  return found(html.split(/<li>\s*<div id="post-/).slice(1).map((item) => {
+    const [, link, title] = item.match(/class="tribe-event-url" href="([^"]+)" title='([^']*)'/) ?? [];
+    const [, day, month, year] = item.match(/class="start-date"[^>]*>\s*(\d{2})-(\d{2})-(\d{4})/) ?? [];
+    const place = words(item.match(/VENUE : <\/span>([^<]*)/)?.[1]);
+    const [from, to] = words(item.match(/TIME : <\/span>([^<]*)/)?.[1]).split(" - ");
+    return at(night(title, dayOf(`${year}-${month}-${day}`), link, pageUrl, undefined, eventTimes(from, to)), [place, ...pieces(title)]);
+  }));
+}
+
+/**
+ * The events page of Retox Sessions, a Bangkok promoter at Sphere Hall,
+ * ONYX, Baccarat and Mustache: each event has a title, the day and the place.
+ *
+ * Output: as above; place is the event's place.
+ * Examples (fixtures/retox-sessions-events.html; each is a test in event-lists.test.mjs):
+ *   → among them { name: "Retox Sessions presents Baby J at Sphere Hall", date: "2026-05-27",
+ *     link: "https://retoxsessions.com/events/…", place: "Sphere Hall (5th Floor Emsphere)" }
+ *   any other page → null
+ */
+export function readRetoxSessions(html, pageUrl) {
+  const post = /events-post_title">\s*<a href="([^"]+)">([^<]+)<\/a>(?:(?!events-post_title)[\s\S])*?class="post_date">([^<]+)<(?:(?!events-post_title)[\s\S])*?class='post_location'>\s*<span>([^<]*)</g;
+  return found([...html.matchAll(post)].map(([, link, title, day, place]) => at(night(title, dayOf(day), link, pageUrl), words(place))));
+}
+
+/**
+ * Mixmag Asia's event posts for Thailand: "Bangkok: Bar Temp. presents
+ * Lazberry", then the day. A post whose second line is not one day, such
+ * as a feature or three days in a row, is skipped.
+ *
+ * Output: as above, the name without its city; place is what the title names.
+ * Examples (fixtures/mixmag-asia-thailand.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "Bar Temp. presents Lazberry", date: "2026-08-02", link: "https://mixmag.asia/read/…", place: ["Bar Temp.", "Lazberry"] }]
+ *     (not "Salon Kiku 2nd Anniversary", "September 17, 18 & 19, 2026")
+ *   any other page → null
+ */
+export function readMixmagAsia(html, pageUrl) {
+  const posts = [...html.matchAll(/<a href="(\/read\/[^"]+)" class="story-block__clickable">[\s\S]*?story-block__title">([\s\S]*?)<\/h3>[\s\S]*?story-block__excerpt">([\s\S]*?)<\/div>/g)];
+  return found(posts.map(([, path, title, when]) => {
+    const name = words(title).replace(/^[A-Z][a-z]+: /, "");
+    return at(night(name, /^[A-Z][a-z]+day, /.test(words(when)) ? dayOf(words(when)) : null, path, pageUrl), pieces(name));
+  }));
+}
+
+/**
+ * One night's page at Barfunk, the group that runs Armania: its heading
+ * names the act, and the day is under "Event details" ("18. December 2026").
+ * Its events page takes 7 to 14 seconds, so the check opens the nights the
+ * site's feed lists instead (a source's feed and showsOn).
+ *
+ * Examples (fixtures/barfunk-david-penn.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "DAVID PENN at Armania Phuket", date: "2026-12-18" }]
+ *   a page with no such day → null
+ */
+export function readBarfunkNight(html) {
+  const name = html.match(/<h1 class="c-post__title[^"]*">([^<]+)</)?.[1];
+  const [, day, month] = html.match(/class="c-post__meta">\s*(\d{1,2})\. ([A-Z][a-z]+ \d{4})/) ?? [];
+  return found([night(name, dayOf(`${day} ${month}`))]);
+}
+
+/**
+ * Zamna's page for its Phuket festival: a heading, then its facts, "Date"
+ * ("Jan 29, 2027"), "Time" and "Venue". A festival of two days is listed
+ * on its first.
+ *
+ * Output: as above; place is the venue.
+ * Examples (fixtures/zamna-phuket.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "Zamna Phuket", date: "2027-01-29", startTime: "16:00", place: "Yeden Gardens" }]
+ *   a page with no date → null
+ */
+export function readZamna(html) {
+  const fact = (label) => words(html.match(new RegExp(`<dt>${label}</dt>\\s*<dd>([^<]+)<`))?.[1]);
+  const name = html.match(/<h1\b[^>]*>([^<]+)</)?.[1];
+  return found([at(night(name, dayOf(fact("Date")), undefined, undefined, undefined, eventTimes(fact("Time"))), fact("Venue"))]);
+}
+
+/**
+ * Zouk's own cards, one per night, each linked to
+ * /<room>/event/EVE…<YYYYMMDD>/<slug>/ with its name and flyer. Its Event
+ * data holds only the next ten nights and no time; the cards go on to the
+ * end of what is announced (37 nights on 1 Dec 2026, KASKADE among them).
+ *
+ * Examples (fixtures/zouk-cards.html; each is a test in event-lists.test.mjs):
+ *   → among them { name: "KASKADE", date: "2026-12-18", link: "https://zoukgroup.com/singapore/zouk/event/EVE109748600020261218/kaskade/", image: "https://venueeventartist.com/…png" }
+ *   a card whose address ends in no real day → skipped
+ *   any other page                           → null
+ */
+export function readZouk(html, pageUrl) {
+  return found([...html.matchAll(/<a href="([^"]*\/event\/EVE\d+\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, link, card]) => {
+    const [, year, month, day] = link.match(/(\d{4})(\d{2})(\d{2})\/[^/]*\/?$/) ?? [];
+    const name = card.match(/class="uwsname">\s*<span>([^<]+)</)?.[1];
+    return night(name, dayOf(`${year}-${month}-${day}`), link, pageUrl, eventImage(card.match(/<img\b[^>]*\bsrc="([^"]+)"/)?.[1], pageUrl));
+  }));
+}
+
+/**
+ * The Half Moon Festival's own dates page: each coming party has a title
+ * with its one or two days ("16th DEC:Harmony beach (3pm till midnight) //
+ * 17th DEC: Halfmoon magic forest …"), and is listed on its first. It
+ * writes no year; the year is the one that puts the day in the next 11
+ * months. Only the next parties are listed (two on 1 Dec 2026).
+ *
+ * Inputs: now, in milliseconds, for the year.
+ * Examples (fixtures/half-moon-dates.html, read on 1 Dec 2026; each is a test in event-lists.test.mjs):
+ *   → "Half Moon Festival" on 2026-12-02 and 2026-12-16 (not on the 3rd or the 17th)
+ *   "13th FEB:Harmony beach" → 2027-02-13
+ *   any other page → null
+ */
+export function readHalfMoon(html, pageUrl, now) {
+  const titles = new Set(textLines(html).map((line) => line.match(/^(\d{1,2})(?:st|nd|rd|th) ([A-Za-z]{3,9}):/)?.slice(1).join(" ")).filter(Boolean));
+  return found([...titles].map((title) => {
+    const from = new Date(now - 31 * 86_400_000).toISOString().slice(0, 10);
+    const days = [0, 1].map((more) => dayOf(`${title} ${new Date(now).getUTCFullYear() + more}`));
+    return night("Half Moon Festival", days.find((day) => day && day >= from));
+  }));
+}
+
+/**
+ * Koh Samui Travel Hub's calendar, which covers Koh Phangan's parties too:
+ * each entry has a title, a place and its dates ("26 February 2027 to 28
+ * February 2027"; the first day counts). An entry with no day is skipped.
+ *
+ * Output: as above; place is what the entry's place and title name.
+ * Examples (fixtures/samui-travel-hub-events.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "Jungle Experience Koh Phangan", date: "2026-11-23", …, place: ["Jungle Experience Venue, Baan Tai, Koh Phangan", …] },
+ *      { name: "Awakenest Festival", date: "2027-02-26", link: "https://www.kohsamuitravelhub.com/events/awakenest-festival/",
+ *        place: ["Awakenest", "Stayfly, Koh Phangan, Surat Thani", "Awakenest Festival"] }]
+ *     (not the one dated "TBA")
+ *   any other page → null
+ */
+export function readSamuiTravelHub(html, pageUrl) {
+  const entry = /class="entry-title[^"]*">\s*<a href="([^"]+)">([^<]+)<\/a><\/h2>\s*<span class="hp-category-location">([\s\S]*?)<\/span><br>\s*<strong>([^<]*)</g;
+  return found([...html.matchAll(entry)].map(([, link, title, place, when]) => at(night(title, dayOf(when), link, pageUrl), [...pieces(place), ...pieces(title)])));
+}
+
+/**
+ * Waterfall Party's events feed, the JSON its events page loads. The act
+ * follows "Waterfall Festival –"; a night with only its date there keeps
+ * "Waterfall Festival". The feed's clock is UTC, so the day is read seven
+ * hours on, and no time is given.
+ *
+ * Examples (fixtures/waterfall-events.json; each is a test in event-lists.test.mjs):
+ *   → among them { name: "Noel Holler & VIMA", date: "2026-12-09", link: "https://waterfallpartykohphangan.com/events/…",
+ *     image: "https://api.waterfallpartykohphangan.com/…" } and { name: "Waterfall Festival", date: "2027-01-20", … }
+ *   "2027-02-10T18:00:00.000Z" (1 am on the 11th on the island) → "2027-02-11"
+ *   "[]"     → []
+ *   "<html>" → null
+ */
+export function readWaterfall(text, pageUrl) {
+  return feed(text)?.filter((item) => item?.status === "PUBLISHED").map((item) => {
+    const start = Date.parse(item.date);
+    const act = words(item.title).replace(/^Waterfall Festival\s*[–-]\s*/, "");
+    const name = /^[A-Z][a-z]+ \d{1,2}(?:, \d{4})?$/.test(act) ? "Waterfall Festival" : act;
+    const link = item.slug && `https://waterfallpartykohphangan.com/events/${encodeURIComponent(item.slug)}`;
+    return night(name, start ? new Date(start + 7 * 3_600_000).toISOString().slice(0, 10) : null, link, pageUrl, eventImage(item.heroImageUrl, pageUrl));
+  }).filter(Boolean) ?? null;
+}
+
+/**
+ * Goabase's list of psytrance parties in Thailand, a public JSON feed it
+ * offers for reuse with a link back, which each show's link is. A name
+ * often carries its place ("Sola Luna at Waterfall"). The hours are the
+ * party's own clock (Goabase writes a German offset). Its pictures are not taken.
+ *
+ * Output: as above; place is what the name holds. A feed with no party gives [].
+ * Examples (fixtures/goabase-thailand.json; each is a test in event-lists.test.mjs):
+ *   → among them { name: "Sola Luna at Waterfall", date: "2027-01-06", link: "https://www.goabase.net/party/sola-luna-at-waterfall/118718",
+ *     startTime: "21:00", endTime: "13:00", place: ["Sola Luna", "Waterfall"] }
+ *   '{"partylist":[]}' → []
+ *   "<html>"           → null
+ */
+export function readGoabase(text, pageUrl) {
+  return feed(text, "partylist")?.map((item) =>
+    at(
+      night(item?.nameParty, dayOf(String(item?.dateStart ?? "")), item?.urlPartyHtml, pageUrl, undefined, eventTimes(item?.dateStart, item?.dateEnd)),
+      pieces(item?.nameParty),
+    ),
+  ).filter(Boolean) ?? null;
+}
+
+// The words of a piece of a page or a feed, without its tags; "" for none.
+function words(html) {
+  return clean(decodeEntities(String(html ?? "")).replace(/<[^>]+>/g, "")) ?? "";
+}
+
+// The parts of a name or a place, any of which may be the venue: "Afrodise at Yona Beach Club" gives "Afrodise" and
+// "Yona Beach Club".
+function pieces(text) {
+  return words(text).split(/\s+(?:at|@|presents|[-–|])\s+/i).filter(Boolean);
+}
+// ---- end of Asia, added 1 Dec 2026 ----
+
 // ---- Shared by the readers ----
 
 // The list in a JSON answer (at key, when given), or null for anything else.

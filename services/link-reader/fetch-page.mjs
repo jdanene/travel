@@ -1,9 +1,12 @@
 // The one way the link reader opens a page: https only, a fixed browser
 // user agent, at most three redirects that each stay where the caller
-// allows, 6 seconds and 512 KB. The pasted-link read and the events check
+// allows, 6 seconds and a size limit: 512 KB, or 1 MB for the events check
+// (a listings page can start its list past 512 KB). The pasted-link read and the events check
 // both use it. It never retries.
 
 const MAX_BYTES = 512 * 1024;
+/** The events check's limit: Koh Samui Travel Hub's list starts 535 KB into its page. */
+export const MAX_EVENT_PAGE_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const DEADLINE_MS = 6000;
 // The sites answer a browser; a bare client gets a different page or none.
@@ -21,8 +24,9 @@ const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Appl
  *     hop is asked, and a "no" ends the fetch.
  *   asPhone, true to ask as an iPhone (Instagram's embed page holds the
  *     post's account and caption only then; checked 26 Nov 2026).
+ *   maxBytes, how much of the body to read; 512 KB when left out.
  *
- * Output: { ok: true, text, url, cut } with the first 512 KB of the body as
+ * Output: { ok: true, text, url, cut } with the first maxBytes of the body as
  *   text, the address after redirects, and cut true when the body was
  *   longer. { ok: false, reason } otherwise: "not_allowed" (a redirect the
  *   caller refuses, or a fourth one), "unreadable" (an error status or a
@@ -32,7 +36,7 @@ const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Appl
  *   fetchPage("https://www.airbnb.com/rooms/1", sameSite)  → { ok: true, text: "<!doctype html>…", url: "https://www.airbnb.com/rooms/1", cut: false }
  *   a redirect to https://evil.example/                     → { ok: false, reason: "not_allowed" }, the target never opened
  */
-export async function fetchPage(address, allows, asPhone = false) {
+export async function fetchPage(address, allows, asPhone = false, maxBytes = MAX_BYTES) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), DEADLINE_MS);
   try {
@@ -54,7 +58,7 @@ export async function fetchPage(address, allows, asPhone = false) {
       await response.body?.cancel();
       return { ok: false, reason: "unreadable" };
     }
-    const { text, cut } = await firstBytes(response, MAX_BYTES);
+    const { text, cut } = await firstBytes(response, maxBytes);
     return { ok: true, text, url, cut };
   } catch {
     return { ok: false, reason: abort.signal.aborted ? "timeout" : "unreadable" };

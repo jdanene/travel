@@ -198,6 +198,8 @@ test("actAlone takes the presenter, country, tour, city, venue and date off a na
   assert.equal(actAlone("CAKE // Perth // An Evening With // The Ice Cream Factory // 18+"), "CAKE");
   assert.equal(actAlone("Intercell x Novel at White Bay Power Station", "White Bay Power Station"), "Intercell x Novel");
   assert.equal(actAlone("Charlie Sparks - Elektra"), "Charlie Sparks - Elektra");
+  assert.equal(actAlone("Baby J (Sunset Set)", "Savaya"), "Baby J");
+  assert.equal(actAlone("Retox Sessions proudly presents LATMUN at Baccarat", "Baccarat"), "LATMUN");
   assert.equal(actAlone("Sydney"), "Sydney");
 });
 
@@ -269,3 +271,59 @@ test("eventTimes keeps a night past midnight and drops the clubs' placeholders",
   assert.deepEqual(eventTimes("2027-02-05T12:00:00+07:00", "2027-02-07T23:00:00+07:00"), { startTime: "12:00" });
   assert.deepEqual(eventTimes("10:00 pm"), { startTime: "22:00" });
 });
+
+// ---- Asia, added 1 Dec 2026 ----
+
+test("checkEvents opens the nights a JSON feed links to, on the source's own site only", async (t) => {
+  const armania = SOURCES.find((source) => source.feed);
+  const night = "https://www.barfunkphuket.com/events/david-penn-at-armania-phuket-2/";
+  const links = [night, "https://www.barfunkphuket.com/menu/", "https://evil.example/events/x/"];
+  const pages = {
+    [armania.url]: JSON.stringify(links.map((link) => ({ link }))).replaceAll("/", "\\/"),
+    [night]: page("barfunk-david-penn.html").replace("18. December 2026", "18. February 2027"),
+  };
+  const opened = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    opened.push(url);
+    return new Response(pages[url], { status: 200 });
+  });
+  const answer = await checkEvents([armania]);
+  assert.deepEqual(opened, [armania.url, night]);
+  assert.deepEqual(answer.events, [{ destination: "phuket", venue: "Armania Phuket", area: "Patong", date: "2027-02-18", artist: "DAVID PENN", link: night }]);
+  assert.deepEqual(answer.failed, []);
+});
+
+test("checkEvents keeps a party named after itself, finds Yona by a title, and reads a list that starts past 512 KB", async (t) => {
+  t.mock.method(Date, "now", () => Date.UTC(2026, 11, 1, 12)); // Half Moon's titles have no year.
+  const halfMoon = SOURCES.find((source) => source.venue === "Half Moon Festival");
+  const phuketNet = SOURCES.find((source) => source.venue === "Phuket.net");
+  const samui = SOURCES.find((source) => source.venue === "Koh Samui Travel Hub");
+  const pages = {
+    [halfMoon.url]: page("half-moon-dates.html").replace("2nd DEC", "13th FEB"),
+    [phuketNet.url]: page("phuket-net-events.html").replaceAll("12-12-2026", "12-02-2027"),
+    [samui.url]: " ".repeat(600 * 1024) + page("samui-travel-hub-events.html"),
+  };
+  t.mock.method(globalThis, "fetch", async (url) => new Response(pages[url], { status: 200 }));
+  const answer = await checkEvents([halfMoon, phuketNet, samui]);
+  assert.deepEqual(answer.events.map((event) => `${event.date} ${event.venue}: ${event.artist}`), [
+    "2027-02-12 Yona Beach Club: Afrodise",
+    "2027-02-13 Half Moon Festival: Half Moon Festival",
+    "2027-02-26 Stayfly: Awakenest Festival",
+  ]);
+  assert.deepEqual(answer.failed, []);
+});
+
+test("Asia's venues are found under the names the pages use", () => {
+  const names = {
+    "Baligasm (january)": ["Savaya Bali: Savaya", "Desa Kitsune: Desa Kitsuné", "El Kabron Bali: El Kabron", "Cafe del Mar Bali: Café del Mar Bali"],
+    "Techno Airlines (bangkok 2027-01)": ["Æther BKK: AETHER", "Onyx Bangkok: ONYX Bangkok", "Baccarat Bangkok: Baccarat", "Bar Temp.: Bar Temp."],
+    "Phuket.net": ["Illuzion, Patong: Illuzion Phuket", "Xana Beach, Bangtao: XANA Beach Club", "Café del Mar Phuket, Kamala: Café del Mar Phuket"],
+    "Goabase": ["Waterfall: Waterfall Party"],
+  };
+  for (const [source, pairs] of Object.entries(names)) {
+    const { places } = SOURCES.find(({ venue }) => venue === source);
+    for (const pair of pairs) assert.equal(placeNamed(places, pair.split(": ")[0])?.venue, pair.split(": ")[1]);
+    assert.equal(placeNamed(places, "Culture Cafe"), undefined);
+  }
+});
+// ---- end of Asia, added 1 Dec 2026 ----
