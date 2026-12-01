@@ -16,7 +16,7 @@
  * which an organizer sets in the "Invite" sheet, stays; absent, the page and
  * the link preview use the default), crew/expected, places/areas,
  * places/venues (each with its `big` flag, its `photoUrl`, `website` and `instagram` from data/places.json, plan D18;
- * seed-parties turns it into the events' "big" tag, D19),
+ * seed-parties uses it only for a show with no `big` of its own, D19),
  * its own organizer key (the keys organizers add on the page stay)
  * and the admin list (tripSecrets/{tripId}/admins, from the
  * file's `admins`),

@@ -11,7 +11,8 @@
    "source": "https://baligasm.com/event/desa-kitsune-juno-jan-2027",
    "link": "https://baligasm.com/event/desa-kitsune-juno-jan-2027",
    "verified": false,
-   "about": "Juno plays Desa Kitsuné's Tuesday garden night from 8 pm; the venue's own page still says Special Guest."
+   "about": "Juno plays Desa Kitsuné's Tuesday garden night from 8 pm; the venue's own page still says Special Guest.",
+   "big": true
   },
   {
    "date": "2027-01-26",
@@ -23,7 +24,8 @@
    "link": "https://desakitsune.com/events?tab=all&page=3",
    "verified": false,
    "about": "Desa Kitsuné's Tuesday garden party with a guest DJ; the venue lists dates to 26 January.",
-   "weekly": "tue"
+   "weekly": "tue",
+   "big": false
   },
   {
    "date": "2027-01-29",
@@ -35,7 +37,8 @@
    "link": "https://desakitsune.com/events?tab=all&page=3",
    "verified": false,
    "about": "Desa Kitsuné's Friday garden party with a guest DJ; the venue lists dates to 29 January.",
-   "weekly": "fri"
+   "weekly": "fri",
+   "big": false
   },
   {
    "date": "2027-01-25",
@@ -47,7 +50,8 @@
    "link": "https://www.elkabron.com/events/Sunset-Party-January-25",
    "verified": true,
    "about": "El Kabron's Monday sunset party on the Uluwatu cliff, with DJs and live sax, violin and trumpet.",
-   "weekly": "mon"
+   "weekly": "mon",
+   "big": false
   },
   {
    "date": "2027-01-27",
@@ -59,7 +63,8 @@
    "link": "https://www.elkabron.com/events/Pool-Party-January-27",
    "verified": true,
    "about": "El Kabron's Wednesday pool party: DJs from 11 am, live acts from 3 pm, dancing past sunset.",
-   "weekly": "wed"
+   "weekly": "wed",
+   "big": false
   },
   {
    "date": "2027-01-28",
@@ -71,7 +76,8 @@
    "link": "https://www.elkabron.com/events/Afro-Sunset-Party-January-28",
    "verified": true,
    "about": "El Kabron's Thursday afro house party with drums, sax and violin from 3 pm.",
-   "weekly": "thu"
+   "weekly": "thu",
+   "big": false
   },
   {
    "date": "2027-01-29",
@@ -83,7 +89,8 @@
    "link": "https://www.elkabron.com/events/White-Sunset-Parties-January-29",
    "verified": true,
    "about": "El Kabron's Friday white-dress-code sunset party, live acts from 3 pm.",
-   "weekly": "fri"
+   "weekly": "fri",
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -95,7 +102,8 @@
    "link": "https://www.elkabron.com/events/Saturday-Party-January-30",
    "verified": true,
    "about": "El Kabron's Saturday sunset party, DJs from 11 am and live acts from 3 pm.",
-   "weekly": "sat"
+   "weekly": "sat",
+   "big": false
   },
   {
    "date": "2027-02-07",
@@ -107,7 +115,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.elkabron.com/sunday-party",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -119,7 +128,8 @@
    "link": "https://www.mrssippybali.com/whats-on",
    "verified": false,
    "about": "A Saturday hip hop pool party at Mrs Sippy, 1 to 7 pm.",
-   "weekly": "sat"
+   "weekly": "sat",
+   "big": false
   },
   {
    "date": "2027-02-06",
@@ -131,7 +141,8 @@
    "area": "Seminyak",
    "place": "Bali",
    "source": "https://www.mrssippybali.com/whats-on",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-01-25",
@@ -143,7 +154,8 @@
    "link": "https://www.savaya.com/event-calendar/january-25-2027",
    "verified": true,
    "about": "Savaya's Monday sunset set from the Cube; closed on 8 March for Nyepi.",
-   "weekly": "mon"
+   "weekly": "mon",
+   "big": false
   },
   {
    "date": "2027-01-26",
@@ -155,7 +167,8 @@
    "link": "https://www.savaya.com/event-calendar/january-26-2027",
    "verified": true,
    "about": "Savaya's Tuesday club day on the Uluwatu cliffs with resident DJs.",
-   "weekly": "tue"
+   "weekly": "tue",
+   "big": false
   },
   {
    "date": "2027-01-27",
@@ -167,7 +180,8 @@
    "link": "https://www.savaya.com/event-calendar/january-27-2027",
    "verified": true,
    "about": "Savaya's Wednesday club day on the Uluwatu cliffs with resident DJs.",
-   "weekly": "wed"
+   "weekly": "wed",
+   "big": false
   },
   {
    "date": "2027-01-28",
@@ -179,7 +193,8 @@
    "link": "https://www.savaya.com/event-calendar/january-28-2027",
    "verified": true,
    "about": "Savaya's Thursday sunset set from the Cube.",
-   "weekly": "thu"
+   "weekly": "thu",
+   "big": false
   },
   {
    "date": "2027-01-29",
@@ -191,7 +206,8 @@
    "link": "https://www.savaya.com/event-calendar/january-29-2027",
    "verified": true,
    "about": "Savaya's Friday club night on the Uluwatu cliffs with resident DJs.",
-   "weekly": "fri"
+   "weekly": "fri",
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -202,7 +218,8 @@
    "source": "https://www.savaya.com/event-calendar/january-30-2027",
    "link": "https://www.savaya.com/event-calendar/january-30-2027",
    "verified": true,
-   "about": "Hugel headlines Savaya's Law of the Jungle Saturday on the Uluwatu cliffs, with DJs from 3 pm."
+   "about": "Hugel headlines Savaya's Law of the Jungle Saturday on the Uluwatu cliffs, with DJs from 3 pm.",
+   "big": true
   },
   {
    "date": "2027-01-31",
@@ -213,7 +230,8 @@
    "source": "https://www.savaya.com/event-calendar/january-31-2027",
    "link": "https://www.savaya.com/event-calendar/january-31-2027",
    "verified": true,
-   "about": "Brunello plays the Law of the Jungle Sunday sunset session at Savaya, from 1 pm."
+   "about": "Brunello plays the Law of the Jungle Sunday sunset session at Savaya, from 1 pm.",
+   "big": true
   },
   {
    "date": "2027-02-13",
@@ -223,7 +241,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/february-13-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-02-14",
@@ -232,7 +251,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/february-14-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-02-20",
@@ -242,7 +262,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/february-20-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-02-27",
@@ -252,7 +273,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/february-27-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-02-28",
@@ -262,7 +284,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/february-28-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-03-13",
@@ -272,7 +295,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.savaya.com/event-calendar/march-13-2027",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-02-07",
@@ -284,7 +308,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.singlefinbali.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -296,7 +321,8 @@
    "link": "https://www.ulucliffhouse.com/whats-on",
    "verified": false,
    "about": "Ulu Cliffhouse's Saturday electronic music showcase on the Ocean Deck; ticketed.",
-   "weekly": "sat"
+   "weekly": "sat",
+   "big": false
   },
   {
    "date": "2027-02-06",
@@ -308,7 +334,8 @@
    "area": "Uluwatu",
    "place": "Bali",
    "source": "https://www.ulucliffhouse.com/whats-on",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-06",
@@ -320,7 +347,8 @@
    "area": "Haad Yuan",
    "place": "Koh Phangan",
    "source": "https://phangan.events/events/eden-garden-saturday/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-22",
@@ -331,7 +359,8 @@
    "area": "Haad Rin",
    "place": "Koh Phangan",
    "source": "https://fullmoonparty-thailand.com/schedules/",
-   "verified": true
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-01-31",
@@ -342,7 +371,8 @@
    "source": "https://fullmoonparty.guide/half-moon-party",
    "link": "https://fullmoonparty.guide/half-moon-party",
    "verified": false,
-   "about": "A two-day party: Harmony Beach Club in the afternoon, then the Magic Forest jungle stages to sunrise on 1 February."
+   "about": "A two-day party: Harmony Beach Club in the afternoon, then the Magic Forest jungle stages to sunrise on 1 February.",
+   "big": false
   },
   {
    "date": "2027-02-01",
@@ -353,7 +383,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://www.halfmoonfestival.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-13",
@@ -364,7 +395,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://www.halfmoonfestival.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-28",
@@ -375,7 +407,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://www.halfmoonfestival.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-03-14",
@@ -386,7 +419,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://www.halfmoonfestival.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-03-29",
@@ -397,7 +431,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://www.halfmoonfestival.com/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-11",
@@ -408,7 +443,8 @@
    "area": "Ban Tai",
    "place": "Koh Phangan",
    "source": "https://phangan.events/events/modem-teaser-party-thailand-2027/",
-   "verified": false
+   "verified": false,
+   "big": true
   },
   {
    "date": "2027-02-25",
@@ -419,7 +455,8 @@
    "area": "Koh Phangan",
    "place": "Koh Phangan",
    "source": "https://phangan.events/events/atman-begins-teaser-party-at-lost-jungle/",
-   "verified": false
+   "verified": false,
+   "big": true
   },
   {
    "date": "2027-02-26",
@@ -430,18 +467,21 @@
    "source": "https://www.awakenestfestival.com/festival/2027/programme",
    "link": "https://www.awakenestfestival.com/festival/2027/programme",
    "verified": true,
-   "about": "Three evenings of music, sound healing and workshops, 26 to 28 February, on the Medicine Stage at Stayfly."
+   "about": "Three evenings of music, sound healing and workshops, 26 to 28 February, on the Medicine Stage at Stayfly.",
+   "big": false
   },
   {
-   "date": "2027-01-26",
+   "date": "2027-01-27",
    "artist": "O Beach Ibiza",
    "venue": "Barra Cuda Beach Club",
    "area": "Patong",
    "place": "Phuket",
-   "source": "https://welcometoibiza.com/agenda-ibiza/fiestas/o-beach-tours-regresa-a-tailandia/",
-   "link": "https://welcometoibiza.com/agenda-ibiza/fiestas/o-beach-tours-regresa-a-tailandia/",
-   "verified": false,
-   "about": "O Beach Ibiza brings its pool party to Barra Cuda on Patong Beach, the eighth of nine Phuket dates."
+   "source": "https://megatix.in.th/events/o-beach-ibiza-x-barra-cuda-phuket",
+   "link": "https://megatix.in.th/events/o-beach-ibiza-x-barra-cuda-phuket",
+   "verified": true,
+   "about": "O Beach Ibiza brings its pool party to Barra Cuda on Patong Beach, the eighth of nine Phuket dates.",
+   "big": true,
+   "note": "Barra Cuda's own ticket page gives 27 Jan; a listings site had 26 Jan."
   },
   {
    "date": "2027-02-03",
@@ -452,7 +492,8 @@
    "source": "https://welcometoibiza.com/agenda-ibiza/fiestas/o-beach-tours-regresa-a-tailandia/",
    "link": "https://welcometoibiza.com/agenda-ibiza/fiestas/o-beach-tours-regresa-a-tailandia/",
    "verified": false,
-   "about": "The last of O Beach Ibiza's nine winter parties at Barra Cuda on Patong Beach."
+   "about": "The last of O Beach Ibiza's nine winter parties at Barra Cuda on Patong Beach.",
+   "big": true
   },
   {
    "date": "2027-01-27",
@@ -463,7 +504,8 @@
    "source": "https://phuket.cafedelmar.com/events/adam-ten-jan2027",
    "link": "https://phuket.cafedelmar.com/events/adam-ten-jan2027",
    "verified": true,
-   "about": "Adam Ten debuts on the Temple Stage from 11 am, with the Clubroom after-party included."
+   "about": "Adam Ten debuts on the Temple Stage from 11 am, with the Clubroom after-party included.",
+   "big": true
   },
   {
    "date": "2027-01-31",
@@ -475,7 +517,8 @@
    "link": "https://phuket.cafedelmar.com/events/zoo-del-mar-29-nov-2026",
    "verified": false,
    "about": "A Sunday pool party with DJs and live acts from 1 pm to 7 pm, held every Sunday.",
-   "weekly": "sun"
+   "weekly": "sun",
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -486,7 +529,8 @@
    "source": "https://defected.com/events",
    "link": "https://defected.com/events",
    "verified": false,
-   "about": "Defected brings a house night to Illuzion as part of its winter Saturday residency."
+   "about": "Defected brings a house night to Illuzion as part of its winter Saturday residency.",
+   "big": true
   },
   {
    "date": "2027-02-20",
@@ -497,18 +541,20 @@
    "area": "Patong",
    "place": "Phuket",
    "source": "https://phangan.events/events/defected-phuket-3/",
-   "verified": false
+   "verified": false,
+   "big": true
   },
   {
-   "date": "2027-03-13",
+   "date": "2027-03-20",
    "artist": "Defected",
    "about": "The London house label's party night, the last of its winter run of Saturdays at Illuzion.",
-   "note": "Date from DJ Mag's residency news (15 Nov 2026: 26 Dec, 30 Jan, 20 Feb, 13 Mar); no DJs named; not on Illuzion's own calendar yet",
+   "note": "Illuzion's own ticket page lists 26 Dec, 30 Jan, 20 Feb and 20 Mar; DJ Mag's news (15 Nov 2026) had 13 Mar. No DJs named.",
    "venue": "Illuzion Phuket",
    "area": "Patong",
    "place": "Phuket",
-   "source": "https://djmag.com/news/defected-announces-illuzion-phuket-winter-residency",
-   "verified": false
+   "source": "https://megatix.in.th/events/defected-phuket-illuzion-phuket-26-dec-2026-to-20-mar-2027",
+   "verified": true,
+   "big": true
   },
   {
    "date": "2027-01-29",
@@ -520,7 +566,8 @@
    "link": "https://www.ticketmelon.com/zamna/phuket",
    "verified": true,
    "about": "Zamna's first Phuket festival opens at 4 pm in Yeden Gardens; lineup not yet announced.",
-   "photoUrl": "https://travel-ca8f9-media.s3.us-east-2.amazonaws.com/public/site/zamna-phuket-2027.jpg"
+   "photoUrl": "https://travel-ca8f9-media.s3.us-east-2.amazonaws.com/public/site/zamna-phuket-2027.jpg",
+   "big": true
   },
   {
    "date": "2027-01-30",
@@ -532,7 +579,8 @@
    "link": "https://www.ticketmelon.com/zamna/phuket",
    "verified": true,
    "about": "The second day of Zamna Phuket runs until midnight; lineup not yet announced.",
-   "photoUrl": "https://travel-ca8f9-media.s3.us-east-2.amazonaws.com/public/site/zamna-phuket-2027.jpg"
+   "photoUrl": "https://travel-ca8f9-media.s3.us-east-2.amazonaws.com/public/site/zamna-phuket-2027.jpg",
+   "big": true
   },
   {
    "date": "2027-01-27",
@@ -544,7 +592,8 @@
    "link": "https://sg.celavi.com/events/ladies-night",
    "verified": false,
    "about": "A Wednesday party from 10 pm in the rooftop club lounge, held every Wednesday.",
-   "weekly": "wed"
+   "weekly": "wed",
+   "big": false
   },
   {
    "date": "2027-01-28",
@@ -556,7 +605,8 @@
    "link": "https://sg.celavi.com/events/groove-room",
    "verified": false,
    "about": "A hip hop and R&B night in the club lounge from 10 pm, held every Thursday.",
-   "weekly": "thu"
+   "weekly": "thu",
+   "big": false
   },
   {
    "date": "2027-01-29",
@@ -568,7 +618,8 @@
    "link": "https://sg.celavi.com/events/higher",
    "verified": false,
    "about": "A Friday club night in the rooftop lounge from 10 pm, held every Friday.",
-   "weekly": "fri"
+   "weekly": "fri",
+   "big": false
   },
   {
    "date": "2027-01-31",
@@ -580,7 +631,8 @@
    "link": "https://sg.celavi.com/events/soul-kiss",
    "verified": false,
    "about": "Resident DJs play the open-air club lounge from 10 pm every Sunday.",
-   "weekly": "sun"
+   "weekly": "sun",
+   "big": false
   },
   {
    "date": "2027-02-06",
@@ -592,7 +644,8 @@
    "area": "Marina Bay",
    "place": "Singapore",
    "source": "https://sg.celavi.com/events/elevate",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-02-03",
@@ -604,7 +657,8 @@
    "area": "Clarke Quay",
    "place": "Singapore",
    "source": "https://zoukgroup.com/singapore/zouk/event/EVE109748600020261202/tgiw/",
-   "verified": false
+   "verified": false,
+   "big": false
   },
   {
    "date": "2027-01-30",
@@ -618,7 +672,7 @@
    "startTime": "16:30",
    "endTime": "22:00",
    "photoUrl": "https://www.moshtix.com.au/uploads/c2145a16-2c45-4dd5-bc3b-ab13f3197c27x600x600",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-01-30",
@@ -631,7 +685,8 @@
    "about": "Benny Benassi and Fedde Le Grand play an open-air afternoon at Ivy, from 2 to 8 pm.",
    "startTime": "14:00",
    "endTime": "20:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/f6ebb370-3ca9-498d-b32a-bfec33b12206x600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/f6ebb370-3ca9-498d-b32a-bfec33b12206x600x600",
+   "big": true
   },
   {
    "date": "2027-02-06",
@@ -644,7 +699,7 @@
    "verified": true,
    "about": "Chicago electronic duo DRAMA play their live show, House Music for Lovers, at the Roundhouse.",
    "startTime": "19:00",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-06",
@@ -668,7 +723,7 @@
    "source": "https://www.linesapp.co/event/the-soundgarden-feat-nick-warren-sydney-2027-02-07-cafe-del-mar-sydney",
    "verified": false,
    "about": "British progressive house DJ Nick Warren plays a party of his label, The Soundgarden.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-10",
@@ -680,7 +735,8 @@
    "verified": true,
    "about": "German DJ and singer horsegiirL plays the Roundhouse.",
    "startTime": "19:30",
-   "endTime": "22:30"
+   "endTime": "22:30",
+   "big": true
   },
   {
    "date": "2027-02-13",
@@ -694,7 +750,7 @@
    "startTime": "15:00",
    "endTime": "21:00",
    "photoUrl": "https://www.moshtix.com.au/uploads/7046c07b-a886-4cce-b6a3-28a4d8f17147x600x600",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-19",
@@ -708,7 +764,8 @@
    "about": "Manchester house DJ Josh Baker plays the Roundhouse; the ticket page says it is sold out.",
    "startTime": "21:00",
    "endTime": "01:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/266afd45-46ae-489b-9bc0-d6d47e6a56e3x600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/266afd45-46ae-489b-9bc0-d6d47e6a56e3x600x600",
+   "big": true
   },
   {
    "date": "2027-02-20",
@@ -720,7 +777,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-21",
@@ -733,7 +791,8 @@
    "about": "Israeli progressive house producer Guy J plays an extended open-air set at Ivy.",
    "startTime": "15:00",
    "endTime": "22:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/c7de2be8-c6eb-4f09-bcad-b2d5205034ccx600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/c7de2be8-c6eb-4f09-bcad-b2d5205034ccx600x600",
+   "big": true
   },
   {
    "date": "2027-02-21",
@@ -745,7 +804,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-22",
@@ -757,7 +817,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour. The promoter says every show is sold out, but still links to tickets for this one.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-24",
@@ -769,7 +830,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-26",
@@ -796,7 +858,7 @@
    "about": "German techno DJ Cloudy plays the Roundhouse.",
    "startTime": "19:00",
    "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6b08d423f41360b761f83ca4_Cloudy_Sydney_Roundhouse_4x5_1080x1350.png",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-26",
@@ -808,7 +870,7 @@
    "source": "https://ra.co/events/2578836",
    "verified": false,
    "about": "Hard techno festival with Alex Farell, NEGITIV and OMAKS.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-28",
@@ -820,7 +882,7 @@
    "source": "https://ra.co/events/2544141",
    "verified": false,
    "about": "Kenny Dope of Masters At Work plays the Soul of Sydney open-air party at the Greenwood Hotel.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-03-03",
@@ -832,7 +894,7 @@
    "source": "https://www.linesapp.co/event/underworld-sydney-2027-03-03-hordern-pavilion-sydney",
    "verified": false,
    "about": "British electronic group Underworld play live.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-03-05",
@@ -843,7 +905,8 @@
    "place": "Sydney",
    "source": "https://www.fatboyslim.net/2026/09/09/australia-tour-march-2027/",
    "verified": true,
-   "about": "Fatboy Slim plays night 1 of three at Carriageworks; his own site says it is sold out."
+   "about": "Fatboy Slim plays night 1 of three at Carriageworks; his own site says it is sold out.",
+   "big": true
   },
   {
    "date": "2027-03-05",
@@ -869,7 +932,8 @@
    "place": "Sydney",
    "source": "https://www.fatboyslim.net/2026/09/09/australia-tour-march-2027/",
    "verified": true,
-   "about": "Fatboy Slim plays night 2 of three at Carriageworks; his own site says it is sold out."
+   "about": "Fatboy Slim plays night 2 of three at Carriageworks; his own site says it is sold out.",
+   "big": true
   },
   {
    "date": "2027-03-06",
@@ -882,7 +946,8 @@
    "about": "British house duo Gorgon City bring their Enter The Realm show, with Azzecca and Scrappa.",
    "startTime": "14:00",
    "endTime": "22:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/ac8f2f4e-bf44-4da1-9128-b9c84e643778x600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/ac8f2f4e-bf44-4da1-9128-b9c84e643778x600x600",
+   "big": true
   },
   {
    "date": "2027-03-06",
@@ -922,7 +987,8 @@
    "place": "Sydney",
    "source": "https://www.fatboyslim.net/2026/09/09/australia-tour-march-2027/",
    "verified": true,
-   "about": "Fatboy Slim plays night 3 of three at Carriageworks; his own site says it is sold out."
+   "about": "Fatboy Slim plays night 3 of three at Carriageworks; his own site says it is sold out.",
+   "big": true
   },
   {
    "date": "2027-03-13",
@@ -949,7 +1015,7 @@
    "source": "https://www.linesapp.co/event/one-hit-pres-mark-farina-usa-2027-03-20-cafe-del-mar-sydney",
    "verified": false,
    "about": "American house DJ Mark Farina plays an afternoon party.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-01-29",
@@ -962,7 +1028,8 @@
    "about": "Faster Horses plays a headline show at The Timber Yard.",
    "startTime": "19:00",
    "endTime": "23:00",
-   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6b0cd90e1adc137b6ef35013_HF_mel_socials_1920x1080%20(1).jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6b0cd90e1adc137b6ef35013_HF_mel_socials_1920x1080%20(1).jpg",
+   "big": true
   },
   {
    "date": "2027-01-30",
@@ -972,7 +1039,8 @@
    "place": "Melbourne",
    "source": "https://novel.com.au/events/smalltown-with-fadi-mohem-marron",
    "verified": true,
-   "about": "The smalltown techno party in a warehouse; Fadi Mohem and MARRØN each play three hours."
+   "about": "The smalltown techno party in a warehouse; Fadi Mohem and MARRØN each play three hours.",
+   "big": true
   },
   {
    "date": "2027-02-06",
@@ -986,7 +1054,7 @@
    "startTime": "16:00",
    "endTime": "22:00",
    "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6ab4a6af57bdb5636952c4dc_CHICANE.png",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-07",
@@ -998,7 +1066,7 @@
    "source": "https://thepartae.com/dreamstate-australia-reveals-final-lineup-for-2027/",
    "verified": false,
    "about": "A one-day trance and techno festival; the press names Tiësto and Indira Paganotto on the bill.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-13",
@@ -1011,7 +1079,7 @@
    "about": "Australian party DJ Hot Dub Time Machine plays an outdoor show on the bay.",
    "startTime": "16:00",
    "endTime": "23:00",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-14",
@@ -1024,7 +1092,8 @@
    "about": "Manchester house DJ Josh Baker plays an outdoor show on the bay.",
    "startTime": "16:00",
    "endTime": "22:00",
-   "photoUrl": "https://media.megatix.com.au/e/76859/wWlS4OxDhHy3yahsmjN5JP2Su8IWNXyWOFkHZjy9.jpg"
+   "photoUrl": "https://media.megatix.com.au/e/76859/wWlS4OxDhHy3yahsmjN5JP2Su8IWNXyWOFkHZjy9.jpg",
+   "big": true
   },
   {
    "date": "2027-02-17",
@@ -1037,7 +1106,8 @@
    "about": "German DJ and singer horsegiirL plays The Timber Yard.",
    "startTime": "19:30",
    "endTime": "23:00",
-   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6aeaae03131aed6ff279a161_HG%20-%20MEL%20-%20SQUARE%20(1).png"
+   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6aeaae03131aed6ff279a161_HG%20-%20MEL%20-%20SQUARE%20(1).png",
+   "big": true
   },
   {
    "date": "2027-02-20",
@@ -1049,7 +1119,8 @@
    "source": "https://www.thetimberyard.com.au/events/upcoming-events",
    "verified": true,
    "about": "British techno DJ Charlie Sparks brings his ELEKTRA party to The Timber Yard.",
-   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6adacb7f23a7a226ae7c60ac_HRD_Tempo-27_MEL-Announce_FB%20(1).png"
+   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6adacb7f23a7a226ae7c60ac_HRD_Tempo-27_MEL-Announce_FB%20(1).png",
+   "big": true
   },
   {
    "date": "2027-02-20",
@@ -1060,7 +1131,8 @@
    "place": "Melbourne",
    "source": "https://untitledgroup.com.au/events-tours/orkestrated",
    "verified": true,
-   "about": "Melbourne duo Orkestrated play a headline show; the promoter's page says it is sold out."
+   "about": "Melbourne duo Orkestrated play a headline show; the promoter's page says it is sold out.",
+   "big": false
   },
   {
    "date": "2027-02-25",
@@ -1072,7 +1144,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-26",
@@ -1084,7 +1157,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-26",
@@ -1109,7 +1183,8 @@
    "verified": true,
    "about": "Hard techno festival with OGUZ, NEGITIV and Unicorn on K.",
    "startTime": "15:00",
-   "endTime": "23:00"
+   "endTime": "23:00",
+   "big": true
   },
   {
    "date": "2027-02-27",
@@ -1121,7 +1196,8 @@
    "verified": true,
    "about": "French melodic house producer Sébastien Léger plays a three-hour set.",
    "startTime": "20:00",
-   "endTime": "03:00"
+   "endTime": "03:00",
+   "big": true
   },
   {
    "date": "2027-02-27",
@@ -1146,7 +1222,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-03-05",
@@ -1159,7 +1236,8 @@
    "about": "British house duo Gorgon City bring their Enter The Realm show, with Azzecca and Scrappa.",
    "startTime": "19:00",
    "endTime": "23:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/dcb06d75-8664-487c-8ef5-26d92cb3bfbfx600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/dcb06d75-8664-487c-8ef5-26d92cb3bfbfx600x600",
+   "big": true
   },
   {
    "date": "2027-03-06",
@@ -1172,7 +1250,8 @@
    "about": "British electronic group Underworld play live at PICA.",
    "startTime": "19:00",
    "endTime": "23:30",
-   "photoUrl": "https://www.moshtix.com.au/uploads/a36acfe8-63ec-4952-9281-70d6aab444bbx600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/a36acfe8-63ec-4952-9281-70d6aab444bbx600x600",
+   "big": true
   },
   {
    "date": "2027-03-07",
@@ -1185,7 +1264,8 @@
    "about": "Kenny Dope of Masters At Work plays Northcote Theatre.",
    "startTime": "19:30",
    "endTime": "01:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/7e3e0017-4dff-4aad-bcaf-da493dda1e0bx600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/7e3e0017-4dff-4aad-bcaf-da493dda1e0bx600x600",
+   "big": true
   },
   {
    "date": "2027-03-07",
@@ -1212,7 +1292,8 @@
    "about": "Sasha and John Digweed play The Timber Yard on their first Australian tour together in eight years.",
    "startTime": "17:00",
    "endTime": "23:00",
-   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6ab4a9841859cfc75a2d8c60_Screenshot%202026-09-24%20at%202.37.37%E2%80%AFpm.png"
+   "photoUrl": "https://cdn.prod.website-files.com/68873dbe1edcf2430c7ed187/6ab4a9841859cfc75a2d8c60_Screenshot%202026-09-24%20at%202.37.37%E2%80%AFpm.png",
+   "big": true
   },
   {
    "date": "2027-03-12",
@@ -1262,7 +1343,7 @@
    "source": "https://www.linesapp.co/event/solara-ft-tinlicker-kevin-de-vries-more-2027-03-14-point-ormond-reserve-melbourne",
    "verified": false,
    "about": "Melodic house and techno festival with Tinlicker and Kevin de Vries.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-01-25",
@@ -1273,7 +1354,8 @@
    "source": "https://www.eventbrite.com.au/e/fish56octagon-tickets-1993593929108",
    "verified": true,
    "about": "British DJ Fish56Octagon plays the Ice Cream Factory.",
-   "startTime": "18:00"
+   "startTime": "18:00",
+   "big": true
   },
   {
    "date": "2027-01-31",
@@ -1285,7 +1367,7 @@
    "source": "https://linktr.ee/portbeachbrewery",
    "verified": true,
    "about": "An open-air party at the brewery; its ticket link names no acts.",
-   "big": false
+   "big": true
   },
   {
    "date": "2027-02-13",
@@ -1296,7 +1378,8 @@
    "place": "Perth",
    "source": "https://linktr.ee/portbeachbrewery",
    "verified": true,
-   "about": "A party of The Soundgarden, Nick Warren's label; no acts are named yet."
+   "about": "A party of The Soundgarden, Nick Warren's label; no acts are named yet.",
+   "big": true
   },
   {
    "date": "2027-02-17",
@@ -1308,7 +1391,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-18",
@@ -1320,7 +1404,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-27",
@@ -1332,7 +1417,8 @@
    "verified": true,
    "about": "Carl Cox and Eric Powell bring their Mobile Disco to the Ice Cream Factory.",
    "startTime": "17:00",
-   "endTime": "23:00"
+   "endTime": "23:00",
+   "big": true
   },
   {
    "date": "2027-02-28",
@@ -1366,7 +1452,8 @@
    "place": "Perth",
    "source": "https://linktr.ee/portbeachbrewery",
    "verified": true,
-   "about": "Kenny Dope of Masters At Work plays Port Beach Brewery."
+   "about": "Kenny Dope of Masters At Work plays Port Beach Brewery.",
+   "big": true
   },
   {
    "date": "2027-03-06",
@@ -1376,7 +1463,8 @@
    "place": "Perth",
    "source": "https://linktr.ee/portbeachbrewery",
    "verified": true,
-   "about": "British trance names Chicane and Paul Oakenfold share a 30-year anniversary show."
+   "about": "British trance names Chicane and Paul Oakenfold share a 30-year anniversary show.",
+   "big": true
   },
   {
    "date": "2027-03-07",
@@ -1399,7 +1487,8 @@
    "place": "Perth",
    "source": "https://linktr.ee/portbeachbrewery",
    "verified": true,
-   "about": "Glitterbox, the disco and house party; the ticket link names no acts yet."
+   "about": "Glitterbox, the disco and house party; the ticket link names no acts yet.",
+   "big": true
   },
   {
    "date": "2027-01-30",
@@ -1413,7 +1502,8 @@
    "about": "British DJ Fish56Octagon plays an afternoon on the OASIS party boat.",
    "startTime": "12:30",
    "endTime": "17:30",
-   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/10/httpscdnevbuccomimages119641895924447334982611original20261023-035308.avif"
+   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/10/httpscdnevbuccomimages119641895924447334982611original20261023-035308.avif",
+   "big": true
   },
   {
    "date": "2027-01-31",
@@ -1426,7 +1516,8 @@
    "about": "British trance and house DJ Ben Hemsley plays an afternoon on the OASIS party boat.",
    "startTime": "14:30",
    "endTime": "18:30",
-   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/10/httpscdnevbuccomimages119616062024447334982611original20261020-045819.avif"
+   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/10/httpscdnevbuccomimages119616062024447334982611original20261020-045819.avif",
+   "big": true
   },
   {
    "date": "2027-02-12",
@@ -1439,7 +1530,8 @@
    "about": "British progressive house DJ Nick Warren plays a three-hour set on the OASIS party boat.",
    "startTime": "19:00",
    "endTime": "23:30",
-   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119800690129989539544281original20261115-075709.avif"
+   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119800690129989539544281original20261115-075709.avif",
+   "big": true
   },
   {
    "date": "2027-02-19",
@@ -1451,7 +1543,8 @@
    "source": "https://untitledgroup.com.au/events-tours/calvinharris",
    "verified": true,
    "about": "Calvin Harris plays outdoors on his first Australian headline tour; the promoter says every show is sold out.",
-   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg"
+   "photoUrl": "https://cdn.prod.website-files.com/67fde5f522ff29c81ff1a7f3/6abb82283969c5085e027bd3_CH_nat_socials_2027_1080x1350.jpg",
+   "big": true
   },
   {
    "date": "2027-02-27",
@@ -1463,7 +1556,8 @@
    "verified": true,
    "about": "Kenny Dope of Masters At Work plays Felons Barrel Hall, by the river at Howard Smith Wharves.",
    "startTime": "19:00",
-   "photoUrl": "https://www.moshtix.com.au/uploads/b6fdddc1-0d8d-4651-b4fe-67de0f96918fx600x600"
+   "photoUrl": "https://www.moshtix.com.au/uploads/b6fdddc1-0d8d-4651-b4fe-67de0f96918fx600x600",
+   "big": true
   },
   {
    "date": "2027-03-02",
@@ -1541,7 +1635,8 @@
    "about": "British trance DJ Paul Oakenfold marks 30 years of Perfecto Records on the OASIS party boat.",
    "startTime": "19:00",
    "endTime": "23:30",
-   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119864571630134760403941original20261124-223503.jpeg"
+   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119864571630134760403941original20261124-223503.jpeg",
+   "big": true
   },
   {
    "date": "2027-03-27",
@@ -1554,7 +1649,47 @@
    "verified": true,
    "about": "Bass music festival with Wilkinson, Bou and NGHTMRE, on Easter Saturday.",
    "startTime": "15:00",
-   "endTime": "23:00"
+   "endTime": "23:00",
+   "big": true
+  },
+  {
+   "date": "2027-01-31",
+   "artist": "O Beach Ibiza",
+   "venue": "CLUB SEEN",
+   "area": "Chaweng",
+   "place": "Koh Samui",
+   "source": "https://www.seenbeachclubsamui.com/events/",
+   "verified": true,
+   "startTime": "12:00",
+   "endTime": "23:00",
+   "about": "The Ibiza day party on tour, every Sunday at CLUB SEEN on Chaweng Beach.",
+   "big": true
+  },
+  {
+   "date": "2027-02-07",
+   "artist": "O Beach Ibiza",
+   "venue": "CLUB SEEN",
+   "area": "Chaweng",
+   "place": "Koh Samui",
+   "source": "https://www.seenbeachclubsamui.com/events/",
+   "verified": true,
+   "startTime": "12:00",
+   "endTime": "23:00",
+   "about": "The Ibiza day party on tour, every Sunday at CLUB SEEN on Chaweng Beach.",
+   "big": true
+  },
+  {
+   "date": "2027-02-14",
+   "artist": "O Beach Ibiza",
+   "venue": "CLUB SEEN",
+   "area": "Chaweng",
+   "place": "Koh Samui",
+   "source": "https://www.seenbeachclubsamui.com/events/",
+   "verified": true,
+   "startTime": "12:00",
+   "endTime": "23:00",
+   "about": "The Ibiza day party on tour, every Sunday at CLUB SEEN on Chaweng Beach.",
+   "big": true
   }
  ],
  "not_announced": [

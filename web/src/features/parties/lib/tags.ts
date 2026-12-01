@@ -11,7 +11,7 @@ import { byPlaceVenueDate, venueKey, type DestinationGroup, type KnownVenue } fr
  * friend's own event wherever it is.
  */
 
-/** The tag the seed gives each event at a venue data/places.json marks `big`. */
+/** The Big nights tag. Who plays makes an event a Big night, not its venue (design exception 54). */
 export const BIG = "big";
 
 /** What the Events list shows: one tag's slug, or "all". */

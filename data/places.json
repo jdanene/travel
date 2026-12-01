@@ -1,5 +1,5 @@
 {
- "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one of the owner's big nights (owner, 24 Nov 2026); the Events list and the map show those by default. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. A Bangkok club is \"big\" by the evidence in design/app/README.md, exception 50. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok). Australia's centres, areas and venues were read on 1 Dec 2026. The centre of Darling Harbour is Cockle Bay Wharf, because OpenStreetMap maps Darling Harbour itself as the water. Riviera Beach Club sits at its old name, Riva. Four more sit at the place that holds them: Port Beach Brewery (the Railway Hotel, by one guide), Selina's (The Coogee Bay Hotel), Felons Barrel Hall (Howard Smith Wharves) and The Wool Store (Goldsborough Mort Wool Store). Roundhouse, whose building OpenStreetMap does not name, and OASIS, a boat with no fixed mooring, sit at their area's centre. An Australian club is \"big\" by the evidence in design/app/README.md, exception 51. Ivy's Instagram is the one its promoters name on their ticket pages. Port Beach Brewery has no working site, so its website is its Linktree, which links its Instagram. Ivy, Carriageworks, Home The Venue, Revolver Upstairs, PICA, Port Beach Brewery and Ice Cream Factory have no picture, because no photograph of the venue was found that could be used. The venues that only host one of the season's shows were not searched for pictures.",
+ "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one where international DJs play (design/app/README.md, exception 54), judged on last season's and this season's line-ups. Potato Head is judged on its September 2026 night and its New Year's Eve. Haad Rin Beach keeps it for the Full Moon Party, a special case. It puts the venue under \"Big nights\" when it has no Big night of its own. Every listed show has its own \"big\"; the venue's is only the default for a future show without one. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok). Australia's centres, areas and venues were read on 1 Dec 2026. The centre of Darling Harbour is Cockle Bay Wharf, because OpenStreetMap maps Darling Harbour itself as the water. Riviera Beach Club sits at its old name, Riva. Four more sit at the place that holds them: Port Beach Brewery (the Railway Hotel, by one guide), Selina's (The Coogee Bay Hotel), Felons Barrel Hall (Howard Smith Wharves) and The Wool Store (Goldsborough Mort Wool Store). Roundhouse, whose building OpenStreetMap does not name, and OASIS, a boat with no fixed mooring, sit at their area's centre. Ivy's Instagram is the one its promoters name on their ticket pages. Port Beach Brewery has no working site, so its website is its Linktree, which links its Instagram. Ivy, Carriageworks, Home The Venue, Revolver Upstairs, PICA, Port Beach Brewery and Ice Cream Factory have no picture, because no photograph of the venue was found that could be used. The venues that only host one of the season's shows were not searched for pictures.",
  "destinations": {
   "bali": {
    "country": "Indonesia",
@@ -429,7 +429,8 @@
    "line": "Pool club on the cliff",
    "photoUrl": "https://images.squarespace-cdn.com/content/v1/6a3b4988b2721d3f0e4bdcbd/0ab3a49b-950e-4fd3-9c42-24c165d82b39/ulucliffhouse_1784110313_3941725251876226838_5404708135.jpg",
    "website": "https://www.ulucliffhouse.com/",
-   "instagram": "https://www.instagram.com/ulucliffhouse/"
+   "instagram": "https://www.instagram.com/ulucliffhouse/",
+   "big": true
   },
   "el-kabron": {
    "name": "El Kabron",
@@ -490,7 +491,8 @@
    "line": "Beach club with a large pool",
    "photoUrl": "https://cafedelmarbali.co.id/pulpies/images/data/seo.webp",
    "website": "https://cafedelmarbali.co.id/",
-   "instagram": "https://www.instagram.com/cafedelmarbali/"
+   "instagram": "https://www.instagram.com/cafedelmarbali/",
+   "big": true
   },
   "finns-beach-club": {
    "name": "FINNS Beach Club",
@@ -511,6 +513,7 @@
    "lat": -8.65458,
    "lng": 115.12481,
    "line": "Driftwood beach club",
+   "big": true,
    "photoUrl": "https://labrisa-bali.com/wp-content/uploads/2025/04/LB-Venue-JM050325-7-scaled.jpg",
    "website": "https://labrisa-bali.com/",
    "instagram": "https://www.instagram.com/labrisabali/"
@@ -575,6 +578,7 @@
    "lat": 9.71454,
    "lng": 100.02814,
    "line": "Jungle festival every two weeks",
+   "big": true,
    "photoUrl": "https://static.wixstatic.com/media/94d41a_edc6224f537a4e45831f13bc5cbb3017~mv2.jpg/v1/fill/w_1280,h_670,al_c/94d41a_edc6224f537a4e45831f13bc5cbb3017~mv2.jpg",
    "website": "https://www.halfmoonfestival.com/",
    "instagram": "https://www.instagram.com/halfmoon.festival/"
@@ -585,7 +589,8 @@
    "areaId": "ban-tai",
    "lat": 9.70014,
    "lng": 100.03473,
-   "onMap": false
+   "onMap": false,
+   "big": true
   },
   "jungle-experience": {
    "name": "Jungle Experience",
@@ -594,6 +599,7 @@
    "lat": 9.71299,
    "lng": 100.03276,
    "line": "Jungle party with two stages",
+   "big": true,
    "photoUrl": "https://jungle-experience.com/wp-content/uploads/2024/06/JE-05.24_WEB_016.jpg",
    "website": "https://jungle-experience.com/",
    "instagram": "https://www.instagram.com/jungleexperiencekohphangan/"
@@ -605,6 +611,7 @@
    "lat": 9.70588,
    "lng": 100.04692,
    "line": "All-night party by a waterfall",
+   "big": true,
    "photoUrl": "https://waterfallpartykohphangan.com/assets/gallery-1-DQbKHlQg.jpg",
    "website": "https://waterfallpartykohphangan.com/",
    "instagram": "https://www.instagram.com/waterfallfestivalphangan/"
@@ -614,7 +621,8 @@
    "destination": "kohPhangan",
    "lat": 9.73495,
    "lng": 100.03057,
-   "onMap": false
+   "onMap": false,
+   "big": true
   },
   "cafe-del-mar-phuket": {
    "name": "Café del Mar Phuket",
@@ -747,6 +755,7 @@
    "lat": 7.89495,
    "lng": 98.2988,
    "line": "Beach club on Patong Beach (pin is approximate)",
+   "big": true,
    "photoUrl": "https://barracuda-r2.tumwebsme.com/cms/DAY_001_FINAL_HIGHRESRecovered-copy-1024x702.webp",
    "website": "https://www.barracudaphuket.com/",
    "instagram": "https://www.instagram.com/barracudaphuket/"
@@ -836,6 +845,7 @@
    "lng": 100.52813,
    "onMap": false,
    "line": "House and techno club on Decho Road",
+   "big": true,
    "photoUrl": "https://mustachebangkok.com/wp-content/uploads/2026/08/mustache-full.jpg",
    "website": "https://mustachebangkok.com/",
    "instagram": "https://www.instagram.com/mustache_bangkok/"
@@ -857,6 +867,7 @@
    "lat": 13.74436,
    "lng": 100.55629,
    "line": "Nightclub in the Aloft hotel on Sukhumvit Soi 11",
+   "big": true,
    "photoUrl": "https://levels-1fc69.kxcdn.com/wp-content/uploads/2022/03/new-overlay.jpg",
    "website": "https://www.levelsclub.com/",
    "instagram": "https://www.instagram.com/levelsbangkok/"
@@ -868,6 +879,7 @@
    "lat": 13.75135,
    "lng": 100.57096,
    "line": "Giant club shut since Feb 2026; next show 23 Jan 2027",
+   "big": true,
    "website": "https://fvture.co/",
    "instagram": "https://www.instagram.com/fvture.bkk/"
   },
@@ -879,6 +891,7 @@
    "lng": 100.50895,
    "onMap": false,
    "line": "Small house club at the edge of Chinatown",
+   "big": true,
    "instagram": "https://www.instagram.com/bartemp.bkk/"
   },
   "ivy": {
@@ -935,7 +948,8 @@
    "lat": -33.87085,
    "lng": 151.20229,
    "onMap": false,
-   "line": "Large nightclub on Cockle Bay Wharf"
+   "line": "Large nightclub on Cockle Bay Wharf",
+   "big": true
   },
   "white-bay-power-station": {
    "name": "White Bay Power Station",
@@ -944,6 +958,7 @@
    "lat": -33.86695,
    "lng": 151.17637,
    "line": "Old power station used for festivals",
+   "big": true,
    "website": "https://www.whitebaypowerstation.com/",
    "instagram": "https://www.instagram.com/whitebaypowerstation/"
   },
@@ -953,7 +968,8 @@
    "areaId": "moore-park",
    "lat": -33.89406,
    "lng": 151.22424,
-   "line": "Concert hall at Moore Park"
+   "line": "Concert hall at Moore Park",
+   "big": true
   },
   "sydney-showground": {
    "name": "Sydney Showground",
@@ -962,6 +978,7 @@
    "lat": -33.84341,
    "lng": 151.06687,
    "line": "Festival grounds at Olympic Park",
+   "big": true,
    "website": "https://www.sydneyshowground.com.au/"
   },
   "the-domain": {
@@ -970,7 +987,8 @@
    "areaId": "sydney-cbd",
    "lat": -33.86804,
    "lng": 151.21532,
-   "line": "City park used for large concerts"
+   "line": "City park used for large concerts",
+   "big": true
   },
   "selina-s": {
    "name": "Selina's",
@@ -978,7 +996,8 @@
    "areaId": "coogee",
    "lat": -33.92116,
    "lng": 151.25624,
-   "line": "Music room in the Coogee Bay Hotel"
+   "line": "Music room in the Coogee Bay Hotel",
+   "big": true
   },
   "cafe-del-mar-sydney": {
    "name": "Café del Mar Sydney",
@@ -987,7 +1006,8 @@
    "lat": -33.87085,
    "lng": 151.20229,
    "onMap": false,
-   "line": "Rooftop restaurant and bar at Cockle Bay"
+   "line": "Rooftop restaurant and bar at Cockle Bay",
+   "big": true
   },
   "the-timber-yard": {
    "name": "The Timber Yard",
@@ -1039,7 +1059,8 @@
    "areaId": "west-footscray",
    "lat": -37.8013,
    "lng": 144.8698,
-   "line": "1940s wool warehouse with large dance shows"
+   "line": "1940s wool warehouse with large dance shows",
+   "big": true
   },
   "flemington-racecourse": {
    "name": "Flemington Racecourse",
@@ -1047,7 +1068,8 @@
    "areaId": "flemington",
    "lat": -37.78925,
    "lng": 144.91277,
-   "line": "Racecourse used for festivals and large concerts"
+   "line": "Racecourse used for festivals and large concerts",
+   "big": true
   },
   "point-ormond-reserve": {
    "name": "Point Ormond Reserve",
@@ -1055,7 +1077,8 @@
    "areaId": "elwood",
    "lat": -37.88141,
    "lng": 144.97642,
-   "line": "Park beside Elwood Beach"
+   "line": "Park beside Elwood Beach",
+   "big": true
   },
   "royal-botanic-gardens-melbourne": {
    "name": "Royal Botanic Gardens Melbourne",
@@ -1064,6 +1087,7 @@
    "lat": -37.82946,
    "lng": 144.98132,
    "line": "Gardens with summer concerts on the lawn",
+   "big": true,
    "website": "https://liveatthegardens.com.au/"
   },
   "chasers": {
@@ -1072,7 +1096,8 @@
    "areaId": "south-yarra",
    "lat": -37.84591,
    "lng": 144.99451,
-   "line": "Nightclub on Chapel Street"
+   "line": "Nightclub on Chapel Street",
+   "big": true
   },
   "the-underpass": {
    "name": "The Underpass",
@@ -1081,7 +1106,8 @@
    "lat": -37.80875,
    "lng": 144.92384,
    "onMap": false,
-   "line": "Open-air venue under an elevated freeway"
+   "line": "Open-air venue under an elevated freeway",
+   "big": true
   },
   "northcote-theatre": {
    "name": "Northcote Theatre",
@@ -1089,7 +1115,8 @@
    "areaId": "northcote",
    "lat": -37.77371,
    "lng": 144.99827,
-   "line": "Theatre for standing shows on High Street"
+   "line": "Theatre for standing shows on High Street",
+   "big": true
   },
   "preston-warehouse": {
    "name": "Preston Warehouse",
@@ -1098,7 +1125,8 @@
    "lat": -37.74187,
    "lng": 145.00782,
    "onMap": false,
-   "line": "Warehouse used for Novel's smalltown parties"
+   "line": "Warehouse used for Novel's smalltown parties",
+   "big": true
   },
   "the-third-day": {
    "name": "The Third Day",
@@ -1106,7 +1134,8 @@
    "areaId": "north-melbourne",
    "lat": -37.79503,
    "lng": 144.93664,
-   "line": "Event hall on Macaulay Road"
+   "line": "Event hall on Macaulay Road",
+   "big": true
   },
   "port-beach-brewery": {
    "name": "Port Beach Brewery",
@@ -1138,6 +1167,7 @@
    "lat": -31.95025,
    "lng": 115.86248,
    "line": "LGBTQ+ pub and club with an outdoor courtyard",
+   "big": true,
    "photoUrl": "https://thecourt.com.au/wp-content/uploads/2025/02/A7405220-1290x570.jpg",
    "website": "https://thecourt.com.au/",
    "instagram": "https://www.instagram.com/thecourtperth/"
@@ -1148,7 +1178,8 @@
    "areaId": "east-perth",
    "lat": -31.96261,
    "lng": 115.87727,
-   "line": "City park used for festivals"
+   "line": "City park used for festivals",
+   "big": true
   },
   "langley-park": {
    "name": "Langley Park",
@@ -1156,7 +1187,8 @@
    "areaId": "east-perth",
    "lat": -31.96178,
    "lng": 115.86993,
-   "line": "Riverside park used for large concerts"
+   "line": "Riverside park used for large concerts",
+   "big": true
   },
   "esplanade-park": {
    "name": "Esplanade Park",
@@ -1164,7 +1196,8 @@
    "areaId": "fremantle",
    "lat": -32.05805,
    "lng": 115.74488,
-   "line": "Park in Fremantle used for outdoor concerts"
+   "line": "Park in Fremantle used for outdoor concerts",
+   "big": true
   },
   "summa-house": {
    "name": "Summa House",
@@ -1187,6 +1220,7 @@
    "lng": 153.02582,
    "onMap": false,
    "line": "Party boat on the Brisbane River",
+   "big": true,
    "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2023/05/Home-_Hero-jpg.webp",
    "website": "https://oasiscruising.com.au/",
    "instagram": "https://www.instagram.com/oasisbrisbane/"
@@ -1199,6 +1233,7 @@
    "lng": 153.06423,
    "onMap": false,
    "line": "Riverside warehouse with a courtyard",
+   "big": true,
    "photoUrl": "https://superordinary.com.au/deck/hero.jpg",
    "website": "https://superordinary.com.au/",
    "instagram": "https://www.instagram.com/superordinarybne/"
@@ -1210,7 +1245,8 @@
    "lat": -27.43192,
    "lng": 153.08987,
    "onMap": false,
-   "line": "Riverside site under Brisbane's Gateway Bridge"
+   "line": "Riverside site under Brisbane's Gateway Bridge",
+   "big": true
   },
   "south-bank-cultural-forecourt": {
    "name": "South Bank Cultural Forecourt",
@@ -1218,7 +1254,8 @@
    "areaId": "south-bank",
    "lat": -27.47427,
    "lng": 153.02022,
-   "line": "Riverside square used for outdoor concerts"
+   "line": "Riverside square used for outdoor concerts",
+   "big": true
   },
   "felons-barrel-hall": {
    "name": "Felons Barrel Hall",
@@ -1226,7 +1263,8 @@
    "areaId": "fortitude-valley",
    "lat": -27.46313,
    "lng": 153.03824,
-   "line": "Brewery hall at Howard Smith Wharves"
+   "line": "Brewery hall at Howard Smith Wharves",
+   "big": true
   },
   "fortitude-music-hall": {
    "name": "Fortitude Music Hall",
@@ -1235,6 +1273,7 @@
    "lat": -27.4579,
    "lng": 153.03472,
    "line": "Concert hall on Brunswick Street",
+   "big": true,
    "website": "https://www.thefortitude.com.au/"
   },
   "brisbane-showgrounds": {
@@ -1243,7 +1282,8 @@
    "areaId": "bowen-hills",
    "lat": -27.44997,
    "lng": 153.03295,
-   "line": "Showgrounds used for large concerts"
+   "line": "Showgrounds used for large concerts",
+   "big": true
   }
  }
 }

@@ -29,13 +29,13 @@
  *
  * Starting tags (plan D19): a Big night gets the "big" tag
  * (parties/showTags/{showId}/big) once, when it has no tags and the seed
- * has never tagged it. A show's own `big` decides: true is a Big night at
- * any venue, and false is not one even at a Big venue. A show without it
- * is a Big night when data/places.json marks its venue `big` (design
- * exception 51). Examples (dry-checked on the two data files):
- *   CHRIS STASSY, big true, at Hordern Pavilion (not Big) → tagged
- *   RuPaul, big false, at the Greenwood Hotel (Big)       → not tagged
- *   Guy J, no big, at Ivy (Big)                           → tagged
+ * has never tagged it. Who plays makes a show a Big night (design
+ * exception 54), and its own `big` says so: every listed show has one. The
+ * venue's `big` in data/places.json is only the default for a future show
+ * without its own. Examples (dry-checked on the data files):
+ *   RuPaul, big true, at the Greenwood Hotel     → tagged
+ *   Savaya Friday, big false, at Savaya (big)    → not tagged
+ *   a future show with no big, at Savaya (big)   → tagged
  * parties/tagSeeded/{showId} records each tag the seed gave. So a tag a
  * friend took off stays off on every later run, and friends' own events
  * start with no tags. Both are read before the write; a read that fails
