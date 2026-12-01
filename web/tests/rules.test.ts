@@ -230,6 +230,9 @@ describe("database rules", () => {
     await assertFails(set(ref(a, paths.activityEntry(T, "p2")), { kind: "post", by: "bob", at: 1, text: "Hi" }));
     await assertFails(set(ref(a, paths.activityEntry(T, "p3")), { kind: "post", by: "alice", at: 1 }));
     await assertFails(set(ref(a, paths.activityEntry(T, "p4")), { kind: "post", by: "alice", at: 1, text: "x".repeat(1001) }));
+    const styled = (length: number) => ({ kind: "poll", by: "alice", at: 1, text: "x".repeat(length), options: ["Villa", "Hotel"] });
+    await assertSucceeds(set(ref(a, paths.activityEntry(T, "p6")), styled(2000)));
+    await assertFails(set(ref(a, paths.activityEntry(T, "p7")), styled(2001)));
     await assertFails(set(ref(db("uid-x"), paths.activityEntry(T, "p5")), { kind: "event-found", at: 1, text: "Zamna" }));
     await assertSucceeds(set(ref(a, paths.activityEntry(T, "f1")), { kind: "event-found", at: 1, text: "Zamna at Phuket, 29 Jan" }));
   });

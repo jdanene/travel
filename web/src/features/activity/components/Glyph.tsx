@@ -1,6 +1,7 @@
 import { parse } from "@twemoji/parser";
 import { Fragment, useState } from "react";
 import { emoteUrl, twemojiUrl } from "../lib/emoji";
+import { readLines, readMarks, type Line } from "../lib/marks";
 import { readMessage } from "../lib/players";
 import { splitEmotes, type EmojiChoice } from "../lib/reactions";
 
@@ -50,6 +51,67 @@ const JUMBO = 27;
  *   "so good 🔥 https://www.tiktok.com/@club/video/7391831906586807598" → the words, the flame, then "tiktok.com/@club/video/73918319…" as a link; not large
  */
 export function RichText({ text, className }: { text: string; className: string }) {
+  const pieces = drawnPieces(text);
+  const glyphs = pieces.filter((piece) => piece.glyph).length;
+  const jumbo = glyphs > 0 && glyphs <= JUMBO && pieces.every((piece) => piece.glyph || piece.blank);
+  return (
+    <p className={`${className}${jumbo ? " jumbo" : ""}`}>
+      {pieces.map((piece) => (
+        <Fragment key={piece.key}>{piece.node}</Fragment>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * A poll's question: the same words, emoji and links as RichText, with the
+ * bold, italic, underline and bullets its author gave it (marks.ts).
+ * Nothing else is bold. A question with none of them is a RichText.
+ *
+ * Inputs: the stored question. Output: its lines, with bullets in a list.
+ * Examples (checked on screen):
+ *   "<b>Option 1</b>\n• Bali 🌴" → "Option 1" in bold, then a bullet with Twemoji's palm
+ *   "Villa or hotel?"            → the words, in normal weight
+ */
+export function QuestionText({ text, className }: { text: string; className: string }) {
+  const lines = readLines(text);
+  if (!lines.some((line) => line.bullet) && readMarks(text).every((run) => !run.bold && !run.italic && !run.underline)) return <RichText text={text} className={className} />;
+  const blocks: Line[][] = [];
+  for (const line of lines) {
+    if (line.bullet && blocks.at(-1)?.[0].bullet) blocks.at(-1)!.push(line);
+    else blocks.push([line]);
+  }
+  return (
+    <div className={className}>
+      {blocks.map((block, at) =>
+        block[0].bullet ? (
+          <ul key={at}>
+            {block.map((line, row) => (
+              <li key={row}>{drawnLine(line)}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={at}>{drawnLine(block[0])}</p>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** One line's pieces, each in its styles; a blank line keeps its height. */
+function drawnLine(line: Line): React.ReactNode {
+  if (line.runs.length === 0) return <br />;
+  return line.runs.map((run, at) => {
+    let words: React.ReactNode = drawnPieces(run.text).map((piece) => <Fragment key={piece.key}>{piece.node}</Fragment>);
+    if (run.underline) words = <u>{words}</u>;
+    if (run.italic) words = <i>{words}</i>;
+    if (run.bold) words = <b>{words}</b>;
+    return <Fragment key={at}>{words}</Fragment>;
+  });
+}
+
+/** Splits words into what RichText and QuestionText draw: text, links, emoji and emotes. */
+function drawnPieces(text: string): DrawnPiece[] {
   const pieces: DrawnPiece[] = [];
   readMessage(text).pieces.forEach((part, index) => {
     if (part.kind === "link") {
@@ -67,21 +129,13 @@ export function RichText({ text, className }: { text: string; className: string 
     }
     emojiPieces(part.text, `${index}`, pieces);
   });
-  const glyphs = pieces.filter((piece) => piece.glyph).length;
-  const jumbo = glyphs > 0 && glyphs <= JUMBO && pieces.every((piece) => piece.glyph || piece.blank);
-  return (
-    <p className={`${className}${jumbo ? " jumbo" : ""}`}>
-      {pieces.map((piece) => (
-        <Fragment key={piece.key}>{piece.node}</Fragment>
-      ))}
-    </p>
-  );
+  return pieces;
 }
 
 type DrawnPiece = { key: string; node: React.ReactNode; glyph: boolean; blank: boolean };
 
 /**
- * Splits plain words into text, emoji and emote pieces for RichText.
+ * Splits plain words into text, emoji and emote pieces for drawnPieces.
  * Inputs: the words; a key prefix unique in the message; the list to add to.
  * Output: nothing; the pieces are pushed in order.
  * Examples (checked on screen through RichText): "hi 🔥" → "hi ", then the flame

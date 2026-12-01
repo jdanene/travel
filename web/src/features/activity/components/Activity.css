@@ -132,13 +132,16 @@ button.row-main:active { background: var(--soft); }
 
 /* A poll keeps a quiet box, in the card's own thin grey. */
 .fp-poll { margin-top: 0.25rem; max-width: 32rem; border: 1px solid var(--outline); border-radius: 0.75rem; padding: 0.5rem 0.625rem 0.375rem; }
-.fp-q { font-size: 0.9375rem; font-weight: 700; line-height: 1.35; margin-bottom: 0.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Only what its author made bold is bold (owner, 1 Dec 2026: "looks liek currently u bold everything"), here and in the options. */
+.fp-q { font-size: 0.9375rem; line-height: 1.4; margin-bottom: 0.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fp-q b, .qf b { font-weight: 700; }
+.fp-q ul, .qf-words ul { list-style: disc; padding-left: 1.25rem; }
 .po { position: relative; display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; border: 1px solid var(--outline); border-radius: 0.5rem; padding: 0.375rem 0.625rem; margin-top: 0.375rem; overflow: hidden; text-align: left; font-size: 0.875rem; }
 .po .bar { position: absolute; inset: 0; background: rgba(244, 241, 234, 0.1); transform-origin: left; transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); }
 .po.mine { border-color: var(--mine-rim); }
 .po.mine .bar { background: rgba(244, 241, 234, 0.2); }
 .po > *:not(.bar) { position: relative; }
-.po .lb { flex: 1; min-width: 0; font-weight: 700; display: inline-flex; gap: 0.3125rem; align-items: center; overflow-wrap: anywhere; }
+.po .lb { flex: 1; min-width: 0; display: inline-flex; gap: 0.3125rem; align-items: center; overflow-wrap: anywhere; }
 .po .lb svg.i { stroke-width: 2.4; }
 .po .avs .av { width: 1.375rem; height: 1.375rem; font-size: 0.5rem; }
 .po b { min-width: 0.875rem; text-align: right; }
@@ -163,8 +166,9 @@ button.row-main:active { background: var(--soft); }
 .poll-page .fp-poll { max-width: none; margin: 0; padding: 0; border: 0; }
 .poll-page .fp-q { margin-bottom: 0.75rem; }
 .poll-page .po { min-height: 3rem; }
-/* "Edit poll": the question grows with its words where the browser can. */
-.poll-edit textarea { display: block; width: 100%; min-height: 7.5rem; max-height: 40dvh; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: max(16px, 1rem); line-height: 1.45; resize: vertical; field-sizing: content; }
+/* "Edit poll": the question grows with its words, then scrolls. */
+.poll-edit .qf-words { min-height: 7.5rem; max-height: 40dvh; line-height: 1.45; }
+.poll-edit .qf-tools { margin-left: -0.875rem; }
 .poll-edit input { font-size: max(16px, 1rem); }
 .poll-edit .btn { margin-top: 0.875rem; }
 
@@ -242,6 +246,31 @@ button.row-main:active { background: var(--soft); }
 .msg-field textarea { resize: none; border: 0; outline: 0; background: transparent; color: var(--on-page); overflow-y: auto; min-height: 0; caret-color: var(--on-page); }
 .msg-field textarea::placeholder { color: var(--mut); opacity: 0.85; }
 .msg-field textarea:focus-visible { outline: none; }
+/* Out of sight, not hidden: it must still take the focus. */
+.msg-field.away { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+
+/* A poll's question: B, I, U and bullets right over the words they change, each 44 px tall. One that is on at the
+   cursor is filled and brighter, so it shows by more than colour. 16 px words, so iOS does not zoom. */
+.qf { flex: 1; min-width: 0; }
+.qf-tools { display: flex; }
+.qf-tools button { flex: 0 1 2.75rem; min-width: 0; height: 2.75rem; display: grid; place-items: center; position: relative; color: var(--mut); font-size: 1rem; }
+.qf-tools button::before { content: ""; position: absolute; inset: 0.25rem; border-radius: 0.5rem; }
+.qf-tools button > * { position: relative; }
+.qf-tools button > i { font-family: Georgia, serif; }
+.qf-tools button[aria-pressed="true"] { color: var(--ink); }
+.qf-tools button[aria-pressed="true"]::before { background: rgba(0, 0, 0, 0.08); }
+.qf-words { font-size: max(16px, 1rem); line-height: 1.375; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; outline: 0; cursor: text; }
+/* The field or bar around it shows the focus. */
+.qf-words:focus-visible { outline: none; }
+.qf-words.empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--mut); pointer-events: none; }
+.msg-bar .qf-words { padding: 0.125rem 0.375rem 0.5rem; max-height: calc(5 * 1.375em + 0.625rem); color: var(--on-page); caret-color: var(--on-page); }
+.msg-bar .qf-tools { margin-left: -0.5rem; }
+.msg-bar .qf-tools button[aria-pressed="true"] { color: var(--on-page); }
+.msg-bar .qf-tools button[aria-pressed="true"]::before { background: rgba(244, 241, 234, 0.2); }
+@media (hover: hover) {
+  .qf-tools button:hover { color: var(--ink); }
+  .msg-bar .qf-tools button:hover { color: var(--on-page); }
+}
 /* Send appears only when there is something to send. */
 .msg-send { display: none; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; place-items: center; background: #f4f1ea; color: #111; }
 .msg-bar.ready .msg-send { display: grid; animation: send-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }

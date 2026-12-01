@@ -195,7 +195,8 @@
             "kind": { ".validate": "newData.isString() && newData.val().matches(/^(joined|reply-changed|dates-added|dates-confirmed|dates-changed|stay-added|stay-confirmed|event-added|event-in|link-added|place-added|event-found|post|poll)$/)" },
             "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "at": { ".validate": "newData.isNumber()" },
-            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000" },
+            /* 1,000 characters; a poll's question has room for its <b>, <i> and <u> as well. */
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && (newData.val().length <= 1000 || (newData.parent().child('kind').val() === 'poll' && newData.val().length <= 2000))" },
             "ref": { ".validate": "newData.isString() && newData.val().length <= 200" },
             "options": {
               "$i": { ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" }

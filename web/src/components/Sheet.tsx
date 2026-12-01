@@ -45,7 +45,7 @@ export function Sheet({ open, title, onClose, focusFirst = true, titleHidden = f
       // The browser focuses the first button (Close); the friend came to type, so the first field takes focus.
       // A sheet with no title row takes focus itself: iOS Safari draws a focus ring on whatever button it would focus.
       if (titleHidden) dialog.focus();
-      else if (focusFirst) dialog.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea, select")?.focus();
+      else if (focusFirst) dialog.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea, select, [contenteditable=true]")?.focus();
     }
     if (!open && dialog.open) dialog.close();
   }, [open, focusFirst, titleHidden]);

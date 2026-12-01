@@ -7,10 +7,12 @@ import { ShareButton } from "../../../components/ShareButton";
 import type { WriteResult } from "../../../lib/db";
 import { pollLink } from "../../../lib/share";
 import type { ActivityEntry, MemberId } from "../../../types/trip";
-import { checkPoll, MAX_OPTION, MAX_TEXT, pollHeadline, tally, type Draft, type PollProblems } from "../lib/lines";
+import { checkPoll, MAX_OPTION, pollHeadline, tally, type Draft, type PollProblems } from "../lib/lines";
+import { tidyQuestion } from "../lib/marks";
 import { pickedEmotes, plainEmotes, withEmoteTokens } from "../lib/reactions";
 import type { Viewer } from "./Entries";
-import { RichText } from "./Glyph";
+import { QuestionText } from "./Glyph";
+import { QuestionField } from "./QuestionField";
 
 interface PollBoxProps {
   tripId: string;
@@ -53,7 +55,7 @@ export function PollBox({ tripId, id, entry, votes, viewer, sending = false, onV
   if (!viewer)
     return (
       <div className="fp-poll">
-        <RichText className="fp-q" text={question} />
+        <QuestionText className="fp-q" text={question} />
         <ul className="po-plain">
           {poll.options.map((option, index) => (
             <li key={index}>{option.label}</li>
@@ -67,7 +69,7 @@ export function PollBox({ tripId, id, entry, votes, viewer, sending = false, onV
   const named = (member: MemberId) => ({ id: member, name: viewer.names[member] ?? member });
   return (
     <div className="fp-poll">
-      <RichText className="fp-q" text={question} />
+      <QuestionText className="fp-q" text={question} />
       {poll.options.map((option, index) => (
         <button key={index} type="button" className={`po${mine === index ? " mine" : ""}`} aria-pressed={mine === index} onClick={() => mine !== index && onVote(index)}>
           <span className="bar" style={{ transform: `scaleX(${option.share})` }} />
@@ -107,9 +109,9 @@ export function PollBox({ tripId, id, entry, votes, viewer, sending = false, onV
 }
 
 /**
- * "Edit poll", in the shared sheet: the question and each option's words,
- * filled in. Options are not added or removed, so every vote stays on its
- * option; once somebody voted, the sheet says so. A missing word is named
+ * "Edit poll", in the shared sheet: the question with its formatting
+ * (QuestionField) and each option's words, filled in. Options are not
+ * added or removed, so every vote stays on its option; once somebody voted, the sheet says so. A missing word is named
  * under its field; a save that fails keeps what was typed.
  *
  * Inputs: the poll, how many voted, what closing and saving do.
@@ -128,7 +130,7 @@ function EditPoll({ entry, voted, onClose, onSave }: { entry: ActivityEntry; vot
 
   const save = async () => {
     // An emote reads ":name:" in the field, as in the message bar; the stored question gets its picture back.
-    const words = { text: withEmoteTokens(text, pickedEmotes(entry.text ?? "")).trim(), options: options.map((option) => option.trim()) };
+    const words = { text: tidyQuestion(withEmoteTokens(text, pickedEmotes(entry.text ?? ""))), options: options.map((option) => option.trim()) };
     const found = checkPoll(words);
     setProblems(found);
     setFailed(false);
@@ -150,10 +152,10 @@ function EditPoll({ entry, voted, onClose, onSave }: { entry: ActivityEntry; vot
           if (!saving) void save();
         }}
       >
-        <label className="field">
+        <div className="field">
           <small>Question</small>
-          <textarea rows={5} value={text} maxLength={MAX_TEXT} onChange={(event) => setText(event.target.value)} aria-invalid={!!problems.text} />
-        </label>
+          <QuestionField label="Question" value={text} onChange={setText} invalid={!!problems.text} onSubmit={() => !saving && void save()} />
+        </div>
         {problems.text && (
           <p className="field-error" role="alert">
             {problems.text}

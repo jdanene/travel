@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import type { WriteResult } from "../../../lib/db";
 import type { KlipyItem } from "../lib/klipy";
 import { MAX_OPTION, MAX_TEXT, readyDraft, type Draft } from "../lib/lines";
+import { plainMarks, writeMarks } from "../lib/marks";
 import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
 import { MessagePicker } from "./Pickers";
+import { QuestionField, type QuestionHandle } from "./QuestionField";
 
 /** The line the bar is answering: its id, and who or what it answers ("KA", or an automatic line's words). */
 export interface ReplyTarget {
@@ -36,14 +39,17 @@ const FIRST_OPTIONS = 3;
  * round emoji button, and the send arrow, which appears only once there is
  * something to send. "+" opens the extras; the one extra is Poll, which
  * turns the message into a question with 2 to 4 options shown above the
- * bar. The emoji button opens the Emoji | GIFs | Stickers panel: an emoji
+ * bar. The question has its own field in the bar, which can be formatted
+ * (QuestionField); there Enter starts a line or a bullet, and Ctrl+Enter or
+ * ⌘Enter posts. The emoji button opens the Emoji | GIFs | Stickers panel: an emoji
  * goes in at the cursor (an emote shows as ":name:" and is stored as
  * Discord's <:name:id>), a GIF or sticker sends at once.
  *
  * It is the Feed's only text box. In reply mode a thin strip over the
  * field says "Replying to KA" with an × to leave; "+" and Poll are hidden;
  * whatever is sent, words or a GIF, goes into that line's thread. Words
- * typed stay in the bar when reply mode starts or ends.
+ * typed stay in the bar when reply mode starts or ends; a poll being
+ * written waits, hidden, until it does.
  *
  * Sending clears the bar at once and keeps the keyboard up; the line shows
  * in the list straight away (the caller marks it "Sending…"). A failed send
@@ -56,7 +62,7 @@ const FIRST_OPTIONS = 3;
  * Output: the bar.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   type "Hi" → the send arrow scales in; Enter on a laptop → the bar clears, the line lands at the foot of the feed
- *   "+", then "Poll" → three option fields slide in above the bar; the field reads "Ask a question"
+ *   "+", then "Poll" → three option fields slide in above the bar; the field reads "Ask a question", with B, I, U and bullets over it
  *   replyTo KA's line → "Replying to KA ×" over the field, no "+"; send → the reply lands in KA's thread
  *   😀, then 🔥 → "🔥" at the cursor; the panel stays for more
  */
@@ -69,6 +75,9 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   // Where the cursor was when the field lost focus to the emoji panel.
   const caret = useRef<[number, number] | null>(null);
   const [options, setOptions] = useState<string[] | null>(null);
+  // A poll's question, with its formatting (marks.ts). The message's words wait in text meanwhile.
+  const [question, setQuestion] = useState("");
+  const questionField = useRef<QuestionHandle>(null);
   const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ownField = useRef<HTMLTextAreaElement | null>(null);
@@ -76,7 +85,10 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const form = useRef<HTMLFormElement>(null);
   // A reply is words or a GIF, never a poll: in reply mode the poll fields wait, hidden.
   const polling = options !== null && !replyTo;
-  const draft = readyDraft({ text: withEmoteTokens(text, emotes.current), options: polling ? options : undefined });
+  const draft = readyDraft({ text: withEmoteTokens(polling ? question : text, emotes.current), options: polling ? options : undefined });
+  // What is typed now, for a failed send to see when it comes back.
+  const typed = useRef("");
+  typed.current = polling ? question : text;
   useAboveKeyboard(form, field);
 
   // The menu shuts on Escape and on a tap anywhere else.
@@ -97,19 +109,25 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     if (!draft) return;
-    const kept = { text, options, emotes: emotes.current };
-    setText("");
+    const kept = { text, question, options, emotes: emotes.current };
     emotes.current = {};
-    if (polling) setOptions(null);
+    if (polling) {
+      // The question's field goes; the message field takes the focus first, so a phone's keyboard stays up.
+      field.current?.focus({ preventScroll: true });
+      setQuestion("");
+      setOptions(null);
+    } else setText("");
     setMenu(false);
     setError(null);
     void onSend(draft).then((result) => {
       if (result.ok) return;
       // Bring the words back only into an empty bar, so nothing typed since is lost.
-      if (field.current && field.current.value === "") {
-        setText(kept.text);
+      if (field.current && typed.current === "") {
         emotes.current = kept.emotes;
-        setOptions(kept.options);
+        if (polling) {
+          setQuestion(kept.question);
+          setOptions(kept.options);
+        } else setText(kept.text);
       }
       setError(result.reason === "refused" ? "Not sent: only friends on the trip can post." : "Not sent: no connection. Try again.");
     });
@@ -117,6 +135,11 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
 
   // Puts an emoji (or an emote's ":name:") in at the cursor, and keeps the cursor after it.
   const insert = (choice: EmojiChoice) => {
+    if (polling) {
+      if (choice.kind === "emote") emotes.current[choice.emote.name] = choice.emote.id;
+      questionField.current?.insert(choice.kind === "emote" ? `:${choice.emote.name}: ` : emojiText(choice.char), choice.kind === "emote");
+      return;
+    }
     const input = field.current;
     const [start, end] = caret.current ?? [text.length, text.length];
     let piece: string;
@@ -125,7 +148,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
       piece = `:${choice.emote.name}:`;
       if (start > 0 && !/\s$/.test(text.slice(0, start))) piece = ` ${piece}`;
       piece += " ";
-    } else piece = [...choice.char].length === 1 && choice.char.codePointAt(0)! < 0x1f000 ? `${choice.char}\ufe0f` : choice.char;
+    } else piece = emojiText(choice.char);
     if (text.length - (end - start) + piece.length > MAX_TEXT) return;
     const next = text.slice(0, start) + piece + text.slice(end);
     setText(next);
@@ -137,6 +160,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   // Back to the field, the cursor where the last emoji went in. At once, inside the tap: iOS raises the keyboard
   // only for a focus made during the tap itself, never for one in a later frame.
   const backToField = () => {
+    if (polling) return questionField.current?.focus();
     field.current?.focus({ preventScroll: true });
     if (caret.current) field.current?.setSelectionRange(caret.current[0], caret.current[1]);
   };
@@ -158,9 +182,21 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   };
 
   const startPoll = () => {
-    setOptions(Array(FIRST_OPTIONS).fill(""));
-    setMenu(false);
-    field.current?.focus({ preventScroll: true });
+    // Drawn at once, so the question's field is there to focus inside the tap (iOS raises the keyboard only then).
+    flushSync(() => {
+      setQuestion(writeMarks([{ text, bold: false, italic: false, underline: false }]));
+      setText("");
+      setOptions(Array(FIRST_OPTIONS).fill(""));
+      setMenu(false);
+    });
+    questionField.current?.focus();
+  };
+
+  // Back to a message, which has no formatting: the words stay.
+  const endPoll = () => {
+    setText([text, plainMarks(question)].filter(Boolean).join("\n"));
+    setQuestion("");
+    setOptions(null);
   };
 
   // Taps on the round buttons keep the field focused, so the keyboard stays up as on an iPhone.
@@ -178,7 +214,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
                   <b id="msg-poll-title">Poll</b>
                   <span>2 to 4 options. Everyone sees the votes and who voted.</span>
                 </p>
-                <button type="button" className="msg-poll-off" aria-label="Make it a message" onClick={() => setOptions(null)}>
+                <button type="button" className="msg-poll-off" aria-label="Make it a message" onClick={endPoll}>
                   <Icon name="close" size={18} />
                 </button>
                 {options.map((option, index) => (
@@ -234,14 +270,29 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             </div>
           </div>
         )}
-        <label className="msg-field" data-value={text}>
+        {polling && (
+          <QuestionField
+            ref={questionField}
+            label="Question"
+            placeholder="Ask a question"
+            value={question}
+            onChange={(words) => {
+              setQuestion(words);
+              if (error) setError(null);
+            }}
+            onSubmit={send}
+          />
+        )}
+        {/* While a question is written the message field stays, out of sight, so "Reply" on a line can still focus it inside its tap. */}
+        <label className={`msg-field${polling ? " away" : ""}`} data-value={text} aria-hidden={polling}>
           <textarea
             ref={field}
             rows={1}
+            tabIndex={polling ? -1 : 0}
             value={text}
             maxLength={MAX_TEXT}
-            placeholder={polling ? "Ask a question" : replyTo ? "Reply" : placeholder}
-            aria-label={polling ? "Question" : replyTo ? `Reply to ${replyTo.label}` : placeholder}
+            placeholder={replyTo ? "Reply" : placeholder}
+            aria-label={replyTo ? `Reply to ${replyTo.label}` : placeholder}
             enterKeyHint={window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "send" : "enter"}
             onChange={(event) => {
               setText(event.target.value);
@@ -304,6 +355,11 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
       )}
     </form>
   );
+}
+
+/** An emoji as typed into a field: an old one-part symbol asks for its colour form. */
+function emojiText(char: string): string {
+  return [...char].length === 1 && char.codePointAt(0)! < 0x1f000 ? `${char}\ufe0f` : char;
 }
 
 /** Wait this long after the visible part of the page last changed before fitting the bar (the keyboard's own animation). */

@@ -86,14 +86,14 @@ describe("checkPoll", () => {
   });
 
   it("asks for a shorter question past the limit", () => {
-    expect(checkPoll({ text: "x".repeat(1001), options: ["Villa", "Hotel"] }).text).toBe("Make the question shorter.");
+    expect(checkPoll({ text: "x".repeat(2001), options: ["Villa", "Hotel"] }).text).toBe("Make the question shorter.");
   });
 });
 
 // The header examples of pollHeadline().
 describe("pollHeadline", () => {
   it("keeps the first line", () => {
-    expect(pollHeadline("Villa or hotel?\n\nBoth sleep 8")).toBe("Villa or hotel?");
+    expect(pollHeadline("<b>Villa</b> or hotel?\n\nBoth sleep 8")).toBe("Villa or hotel?");
     expect(pollHeadline("")).toBe("Poll");
   });
 

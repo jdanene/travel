@@ -1,4 +1,5 @@
 import type { ActivityEntry, MemberId } from "../../../types/trip";
+import { BULLET, plainMarks, tidyQuestion } from "./marks";
 
 /**
  * The Activity list's pure rules: what each line says, how a poll counts,
@@ -116,11 +117,14 @@ export interface Draft {
 
 /** The longest post, poll question or reply, and the longest poll option (database.rules.json holds the same). */
 export const MAX_TEXT = 1000;
+/** A poll's question as stored: MAX_TEXT characters, and room for its styles (marks.ts). */
+export const MAX_QUESTION = 2000;
 export const MAX_OPTION = 100;
 
 /**
  * Says whether a draft can be sent, so the send button and the rules agree:
- * text of 1 to 1,000 characters after trimming, and for a poll 2 to 4
+ * text of 1 to 1,000 characters after trimming, and for a poll a question
+ * of up to 2,000 with its styles, and 2 to 4
  * options of 1 to 100 characters (empty option fields are dropped first).
  *
  * Inputs: the draft as typed.
@@ -132,8 +136,8 @@ export const MAX_OPTION = 100;
  *   { text: "Villa?", options: ["Villa", ""] }              → null   (one option)
  */
 export function readyDraft(draft: Draft): Draft | null {
-  const text = draft.text.trim();
-  if (text.length < 1 || text.length > MAX_TEXT) return null;
+  const text = draft.options ? tidyQuestion(draft.text) : draft.text.trim();
+  if (text.length < 1 || text.length > (draft.options ? MAX_QUESTION : MAX_TEXT)) return null;
   if (!draft.options) return { text };
   const options = draft.options.map((option) => option.trim()).filter(Boolean);
   if (options.length < 2 || options.length > 4 || options.some((option) => option.length > MAX_OPTION)) return null;
@@ -160,7 +164,7 @@ export interface PollProblems {
  */
 export function checkPoll({ text, options }: Required<Draft>): PollProblems {
   return {
-    text: text === "" ? "Write a question." : text.length > MAX_TEXT ? "Make the question shorter." : undefined,
+    text: text === "" ? "Write a question." : text.length > MAX_QUESTION ? "Make the question shorter." : undefined,
     options: options.map((option) => (option === "" ? "Write this option." : option.length > MAX_OPTION ? "Make this option shorter." : undefined)),
   };
 }
@@ -171,17 +175,18 @@ const HEADLINE_MAX = 90;
 /**
  * Says a poll in one line, for the share sheet and the link's preview
  * (scripts/stamp-event-previews.mjs): the question's first line, shortened
- * at a word, with an emote as its ":name:".
+ * at a word, with an emote as its ":name:" and no styles or bullet.
  *
  * Inputs: the question as stored.
  * Output: the line; "Poll" for a question with no words.
  * Examples (each is a test in lines.test.ts):
- *   "Villa or hotel?\n\nBoth sleep 8" → "Villa or hotel?"
+ *   "<b>Villa</b> or hotel?\n\nBoth sleep 8" → "Villa or hotel?"
  *   a first line of 120 letters in words → at most 90, ending in "…"
  *   "" → "Poll"
  */
 export function pollHeadline(question: string): string {
-  const line = question.replace(/<(:[^:>]+:)[^>]*>/g, "$1").split("\n").map((part) => part.trim()).find(Boolean) ?? "Poll";
+  const words = plainMarks(question).replace(/<(:[^:>]+:)[^>]*>/g, "$1");
+  const line = words.split("\n").map((part) => part.replace(BULLET, "").trim()).find(Boolean) ?? "Poll";
   if (line.length <= HEADLINE_MAX) return line;
   return `${line.slice(0, HEADLINE_MAX - 1).replace(/\s+\S*$/, "")}…`;
 }
