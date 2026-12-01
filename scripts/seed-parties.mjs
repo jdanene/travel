@@ -11,8 +11,10 @@
  * (showId in web/src/features/parties/lib/shows.ts), so a second run
  * rewrites the same records and adds none (case 23). The seed never
  * deletes: a show that left the file stays (case 24), and friends' shows
- * and "in" marks are never touched. A seeded show the organizer edited or
- * removed comes back as the file has it on the next run.
+ * and "in" marks are never touched. A seeded show the organizer edited
+ * comes back as the file has it on the next run. One removed in the app
+ * (parties/removed/{showId}) stays removed, tags included: the seed leaves
+ * out that id until someone adds the show again by hand.
  *
  * Field map: place becomes destination (matched by name against the
  * destinations of local/trip.json); source becomes link when it is an
@@ -38,8 +40,9 @@
  *   a future show with no big, at Savaya (big)   → tagged
  * parties/tagSeeded/{showId} records each tag the seed gave. So a tag a
  * friend took off stays off on every later run, and friends' own events
- * start with no tags. Both are read before the write; a read that fails
- * stops the run, so a doubtful run never tags over anyone's edits.
+ * start with no tags. Both are read before the write, as are the removed
+ * ids; a read that fails stops the run, so a doubtful run never undoes
+ * anyone's edits.
  *
  * Both files are checked before anything is written. A missing file, a file
  * that is not JSON, or a show with a missing or wrong field stops the script
@@ -127,6 +130,10 @@ function readLineup(path, { inSeason }) {
 const thisYear = readLineup(THIS_YEAR, { inSeason: true });
 const lastYear = readLineup(LAST_YEAR, { inSeason: false });
 
+// A show removed in the app stays removed: it gets no record and no tag below.
+const removed = [...keysOf(`/trips/${tripId}/parties/removed`)].filter((id) => thisYear.records[id]);
+for (const id of removed) delete thisYear.records[id];
+
 const update = {};
 for (const [id, { area, weekly, about, link, verified, photoUrl, times, big: _big, ...show }] of Object.entries(thisYear.records)) {
   update[`trips/${tripId}/parties/shows/${id}`] = {
@@ -197,4 +204,4 @@ try {
 
 const shows = Object.keys(thisYear.records).length;
 const before = Object.keys(lastYear.records).length;
-console.log(`seed-parties: wrote ${shows} shows and ${before} last-year shows, and tagged ${bigTagged} Big nights${emulator ? " in the emulator" : ""}.`);
+console.log(`seed-parties: wrote ${shows} shows and ${before} last-year shows, and tagged ${bigTagged} Big nights${removed.length ? `; left out ${removed.length} removed in the app` : ""}${emulator ? " in the emulator" : ""}.`);

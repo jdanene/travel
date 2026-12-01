@@ -3,7 +3,7 @@ import { activityLine } from "../lib/activity";
 import { write, writeIf } from "../lib/db";
 import { dayMonth } from "../lib/format";
 import { showLine } from "../features/parties/api/parties";
-import { venueKey } from "../features/parties/lib/shows";
+import { showId } from "../features/parties/lib/shows";
 import { BIG } from "../features/parties/lib/tags";
 import { ago } from "../lib/format";
 import * as paths from "../lib/paths";
@@ -64,10 +64,11 @@ export function useEventCheck(tripId: string, trip: Trip, memberId: MemberId | n
 }
 
 /**
- * Claims the check, asks the reader, and writes the new shows; a show at
- * a big venue (places/venues `big`) comes tagged Big nights. The claim
- * is a transaction on parties/lastCheck, so of two phones that open the
- * trip at once only one asks the reader.
+ * Claims the check, asks the reader, and writes the new shows; a show the
+ * reader calls a Big night (`big`) comes tagged Big nights, and nothing
+ * else decides it (design exception 54). The claim is a transaction on
+ * parties/lastCheck, so of two phones that open the trip at once only one
+ * asks the reader.
  */
 async function runCheck(tripId: string, tripNow: () => Trip, memberId: MemberId, force: boolean): Promise<CheckResult> {
   const now = Date.now();
@@ -91,22 +92,17 @@ async function runCheck(tripId: string, tripNow: () => Trip, memberId: MemberId,
   }
   for (const { venue, reason } of found.failed) console.warn(`Events check: could not read ${venue} (${reason}).`);
 
-  const trip = tripNow();
-  const shows = Object.entries(newShows(found.events, trip, now));
-  // A found event at a big venue is a Big night, the same rule the seed uses (owner, 25 Nov 2026: HUGEL at
-  // Café del Mar Phuket came in untagged). The tag goes on once, with the show; a friend may remove it later.
-  const bigVenues = new Set(
-    Object.values(trip.places?.venues ?? {})
-      .filter((venue) => venue.big === true)
-      .map((venue) => venueKey(venue.destination, venue.name)),
-  );
+  // What is listed or removed is checked on this phone's latest trip, and every save starts in the same step, with no wait between.
+  const shows = Object.entries(newShows(found.events, tripNow(), now));
+  const bigIds = new Set(found.events.filter((event) => event.big).map(showId));
   // One write per show, so a show another phone just added (refused) does not hold back the rest. Each show's
-  // "New event found" line goes in its write; the line has no `by`, since nobody added the show.
+  // "New event found" line goes in its write; the line has no `by`, since nobody added the show. So does its tag: the
+  // tag goes on once, so one a friend takes off never comes back.
   const results = await Promise.all(
     shows.map(([id, show]) =>
       write({
         [paths.show(tripId, id)]: show,
-        ...(bigVenues.has(venueKey(show.destination, show.venue)) ? { [paths.showTag(tripId, id, BIG)]: true } : {}),
+        ...(bigIds.has(id) ? { [paths.showTag(tripId, id, BIG)]: true } : {}),
         ...activityLine(tripId, { kind: "event-found", text: `${showLine(show)}, ${dayMonth(show.date)}`, ref: id }),
       }),
     ),

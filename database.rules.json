@@ -258,8 +258,8 @@
           "shows": {
             "$showId": {
               /* A friend adds a show under its member; the adder or an organizer edits or removes it.
-                 The events check adds a show nobody added: new only, not confirmed, with its https link. */
-              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).exists() && ((!data.exists() && newData.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() && newData.child('source').val() === 'friend') || (!data.exists() && newData.child('source').val() === 'check' && !newData.child('addedBy').exists() && newData.child('verified').val() === true && newData.child('link').isString() && newData.child('link').val().beginsWith('https://')) || (data.exists() && (data.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)))",
+                 The events check adds a show nobody added: new only, confirmed, with its https link, and never one that was removed. */
+              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).exists() && ((!data.exists() && newData.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() && newData.child('source').val() === 'friend') || (!data.exists() && !root.child('trips').child($tripId).child('parties').child('removed').child($showId).exists() && newData.child('source').val() === 'check' && !newData.child('addedBy').exists() && newData.child('verified').val() === true && newData.child('link').isString() && newData.child('link').val().beginsWith('https://')) || (data.exists() && (data.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)))",
               ".validate": "$showId.length <= 200 && newData.hasChildren(['destination', 'venue', 'date', 'artist', 'verified', 'source', 'at']) && root.child('trips').child($tripId).child('info').child('destinations').child(newData.child('destination').val()).exists() && (!data.exists() || newData.child('addedBy').val() === data.child('addedBy').val()) && (!data.exists() || newData.child('source').val() !== 'check' || data.child('source').val() === 'check')",
               "destination": { ".validate": "newData.isString()" },
               "venue": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
@@ -287,6 +287,20 @@
             ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).exists()",
             "$showId": {
               "$tag": { ".validate": "$tag.matches(/^[a-z0-9-]{1,24}$/) && newData.val() === true && newData.parent().parent().parent().child('shows').child($showId).exists()" }
+            }
+          },
+          "removed": {
+            "$showId": {
+              /* What a removed show was, so the events check does not add it back. Whoever removes the show (its adder or
+                 an organizer) sets it in that same write. Only a friend who adds the show again clears it, in that same write. */
+              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).exists() && ((newData.exists() && root.child('trips').child($tripId).child('parties').child('shows').child($showId).exists() && !newData.parent().parent().child('shows').child($showId).exists() && (root.child('trips').child($tripId).child('parties').child('shows').child($showId).child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)) || (!newData.exists() && !root.child('trips').child($tripId).child('parties').child('shows').child($showId).exists() && newData.parent().parent().child('shows').child($showId).child('source').val() === 'friend' && newData.parent().parent().child('shows').child($showId).child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()))",
+              ".validate": "$showId.length <= 200 && newData.hasChildren(['destination', 'venue', 'date', 'artist'])",
+              "destination": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+              "venue": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+              "date": { ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+              "artist": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200" },
+              "weekly": { ".validate": "newData.isString() && newData.val().matches(/^(mon|tue|wed|thu|fri|sat|sun)$/)" },
+              "$other": { ".validate": false }
             }
           },
           "lastCheck": {

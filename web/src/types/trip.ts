@@ -127,10 +127,15 @@ export interface LastYearShow {
   artist: string;
 }
 
+/** What a removed show was, so the events check also knows it under another name, and a weekly one on its other dates. */
+export type RemovedShow = Pick<Show, "destination" | "venue" | "date" | "artist" | "weekly">;
+
 export interface Parties {
   shows?: Record<string, Show>;
   lastYear?: Record<string, LastYearShow>;
   in?: Record<string, Record<MemberId, true>>;
+  /** Shows someone removed in the app, by showId: the events check and the seed leave them out. Adding the show again by hand clears its record. */
+  removed?: Record<string, RemovedShow>;
   /** When the events check last ran, and the member whose device claimed it. */
   lastCheck?: { at: number; by: MemberId };
   /** Each event's tags: { showId: { tag: true } }; any member adds or removes one. */

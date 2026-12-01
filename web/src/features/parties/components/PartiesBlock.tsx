@@ -377,10 +377,10 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
         }}
         onSave={save}
         onRemove={() => {
-          if (sheet?.mode !== "edit") return;
+          if (sheet?.mode !== "edit" || !editing) return;
           setSheet(null);
           setEditFrom(null);
-          run(removeShow(tripId, sheet.id));
+          run(removeShow(tripId, sheet.id, editing));
         }}
       />
     </div>

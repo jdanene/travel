@@ -34,6 +34,25 @@ describe("newShows", () => {
     expect(newShows([event("2027-02-13", "PEGGY GOU"), event("2027-02-30", "Nobody")], trip, now)).toEqual({});
   });
 
+  it("adds nothing for a show listed, or found already, under another name", () => {
+    const found = [event("2027-02-13", "Peggy Gou: GUDU"), event("2027-01-30", "HUGEL"), event("2027-01-30", "HUGEL - Make The Girls Dance"), event("2027-01-30", "BRUNELLO")];
+    expect(Object.keys(newShows(found, trip, now))).toEqual(["bali_2027-01-30_savaya_hugel", "bali_2027-01-30_savaya_brunello"]);
+  });
+
+  it("never adds back a removed show, under its id or another name", () => {
+    const removed = { "bali_2027-02-28_savaya_ben-bohmer": { destination: "bali", venue: "Savaya", date: "2027-02-28", artist: "BEN BÖHMER (open air)" } };
+    expect(newShows([event("2027-02-28", "Ben Böhmer"), event("2027-02-28", "Ben Böhmer (live)")], { ...trip, parties: { ...trip.parties, removed } }, now)).toEqual({});
+  });
+
+  it("leaves out a weekly night on its other dates, listed or removed, and adds a guest that night", () => {
+    const lastLight = { destination: "bali", venue: "Savaya", date: "2027-01-25", weekly: "mon" as const, artist: "Last Light" };
+    const id = "bali_2027-01-25_savaya_last-light";
+    const found = [event("2027-02-08", "LAST LIGHT"), event("2027-02-08", "ADAM TEN")];
+    for (const parties of [{ shows: { [id]: { ...lastLight, verified: true, source: "seed" as const, at: 1 } } }, { removed: { [id]: lastLight } }]) {
+      expect(Object.keys(newShows(found, { ...trip, parties }, now))).toEqual(["bali_2027-02-08_savaya_adam-ten"]);
+    }
+  });
+
   it("keeps an https picture as photoUrl and drops an http one", () => {
     const shows = newShows([{ ...event("2027-02-27", "ANTS"), image: "https://cdn.example/ants.webp" }, { ...event("2027-02-14", "BABY J"), image: "http://cdn.example/j.jpg" }], trip, now);
     expect(shows["bali_2027-02-27_savaya_ants"].photoUrl).toBe("https://cdn.example/ants.webp");

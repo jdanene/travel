@@ -5,6 +5,7 @@
 // stores nothing: the app writes what it returns (the function has no
 // database access).
 
+import { isBigNight } from "./big-night.mjs";
 import { MAX_EVENT_PAGE_BYTES, fetchPage } from "./fetch-page.mjs";
 import { SOURCES, onSourceSite } from "./event-sources.mjs";
 import { clean, dayOf, decodeEntities, eventImage, eventTimes, ogImage } from "./parse.mjs";
@@ -35,7 +36,7 @@ const PLACEHOLDER = /^(?:(?:special|secret|mystery|surprise) guests?|tba|tbc|to 
  * Output: { ok: true, checkedAt, events, failed }.
  *   checkedAt  when the check ran, in milliseconds since 1970.
  *   events     at most 300, by date: { destination, venue, area, date,
- *              artist, link, image?, startTime?, endTime? }, where date is "YYYY-MM-DD" inside the season,
+ *              artist, link, image?, startTime?, endTime?, big? }, where date is "YYYY-MM-DD" inside the season,
  *              artist is the club's name for the night, and link is the
  *              https page the event came from; image, when the club gives
  *              one, is the night's picture (eventImage in parse.mjs: https,
@@ -258,17 +259,19 @@ function nextPages(html, source) {
 // each night once, by date.
 function actsInSeason(found) {
   // A source whose names say more than the act gives the act alone (source.actName).
-  found = found.map((item) => (item.source.actName ? { ...item, event: { ...item.event, name: item.source.actName(item.event.name, item.place.venue) } } : item));
+  found = found.map((item) => (item.source.actName ? { ...item, fullName: item.event.name, event: { ...item.event, name: item.source.actName(item.event.name, item.place.venue) } } : item));
   const seen = new Set();
   const acts = [];
-  for (const { source, place, event, link } of found) {
+  for (const { source, place, event, link, fullName = event.name } of found) {
     const key = `${place.venue}|${event.name.toLowerCase()}`;
     if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || (!source.parties && isHouseNight(event.name, place.venue))) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;
     const times = event.startTime ? { startTime: event.startTime, ...(event.endTime ? { endTime: event.endTime } : {}) } : {};
-    acts.push({ destination: place.destination, venue: place.venue, area: place.area, date: event.date, artist, link, ...(event.image ? { image: event.image } : {}), ...times });
+    acts.push({ destination: place.destination, venue: place.venue, area: place.area, date: event.date, artist, link, ...(event.image ? { image: event.image } : {}), ...times,
+      // The name as the page wrote it counts too: "Defected presents House Party" becomes "House Party".
+      ...(isBigNight(event.name) || isBigNight(fullName) ? { big: true } : {}) });
   }
   return acts.sort((a, b) => a.date.localeCompare(b.date) || a.artist.localeCompare(b.artist));
 }

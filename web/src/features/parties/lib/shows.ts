@@ -1,5 +1,5 @@
-import { idFromName } from "../../../lib/ids";
-import type { DestinationId, Show } from "../../../types/trip";
+import { idFromName, wordsOf } from "../../../lib/ids";
+import type { DestinationId, Show, Weekday } from "../../../types/trip";
 
 /**
  * The parties context's rules about shows: what makes two shows the same,
@@ -13,6 +13,8 @@ export interface ShowKey {
   venue: string;
   date: string;
   artist: string;
+  /** Set on a show that repeats every week; sameShow() then covers its other nights too. */
+  weekly?: Weekday;
 }
 
 /**
@@ -46,6 +48,74 @@ export function venueKey(destination: DestinationId, venue: string): string {
  */
 export function showId(show: ShowKey): string {
   return `${show.destination}_${show.date}_${idFromName(show.venue)}_${idFromName(show.artist)}`;
+}
+
+/** Words that join names or say how an act plays, not who plays. */
+const JOINING = new Set("a and at b2b by dj feat featuring ft in live of on pres presents set the vs with x".split(" "));
+
+/** Words that name a kind of night. A name made only of these says nothing about who plays. */
+const KIND_OF_NIGHT = new Set(
+  ("afro after afterparty beach brunch bass closing club concert day disco edition edm electronic event festival friday guest hip hop house " +
+    "ladies launch music monday night nights open opening party pool residents room saturday season session sessions show special summer " +
+    "sunday sunset takeover techno thursday tonight tour trance tuesday wednesday weekend weekly").split(" "),
+);
+
+const WEEKDAYS: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const weekdayOf = (day: string) => WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
+
+/**
+ * Says whether two shows are plainly the same one, so the events check does
+ * not list a show again when another page writes its name differently. It
+ * says no when unsure: a missed show is worse than an extra one.
+ *
+ * Inputs: a, b — two shows, in either order; names as their pages write them.
+ * Output: true when both have the same venue and night, and either
+ * - their names have the same words, or
+ * - neither is weekly, every word of one name is in the other, and that
+ *   shorter name says who plays: without the venue's own words and the words
+ *   for a kind of night, at least 4 letters are left.
+ * A weekly show is on every date that falls on its weekday. It is the venue's
+ * own night, so a name that adds words to it may name a guest. Words are
+ * compared as in showId, in any order, or in their own order when one name
+ * joins them ("Fatboy", "Fat Boy"). Joining words ("presents", "live",
+ * "the"), a word masked with "*" and a country code in brackets ("(UK)") do
+ * not count. The time of night never does.
+ * Examples at one venue on one date (each is a test in shows.test.ts):
+ *   "Gorgon City", "Gorgon City - Enter The Realm"         → true
+ *   "Charlie Sparks: ELEKTRA", "Elektra presents Charlie Sparks (UK)" → true
+ *   "Fat Boy Slim", "Fatboy Slim: The Carriageworks Residency" → true
+ *   "Don't F*ck with Disco", "Don't F**k with Disco"       → true
+ *   "HUGEL", "BRUNELLO"; "Ben Hemsley", "Ben Böhmer"       → false
+ *   "Hot Dub On The Bay", "Hot Dub Time Machine"           → false   (each says something the other does not)
+ *   "Party", "Hugel Pool Party"; "DJ", "Live"; "Ben", "Ben Böhmer" → false
+ *   "Desa Kitsuné Tuesday", "Juno: Desa Kitsuné Tuesday" at Desa Kitsuné → false   (the venue's name does not say who plays)
+ *   "Gorgon City" twice, at two venues or on two dates     → false
+ * Examples with Savaya's weekly "Last Light" (mon, from 25 Jan):
+ *   "LAST LIGHT" on Mon 8 Feb                              → true
+ *   "LAST LIGHT" on Tue 9 Feb                              → false
+ *   "Adam Ten" or "Last Light: Adam Ten" on Mon 8 Feb      → false   (a guest)
+ */
+export function sameShow(a: ShowKey, b: ShowKey): boolean {
+  const sameNight = a.date === b.date || a.weekly === weekdayOf(b.date) || b.weekly === weekdayOf(a.date);
+  if (!sameNight || venueKey(a.destination, a.venue) !== venueKey(b.destination, b.venue)) return false;
+  const [short, long] = [a, b].map(nameWords).sort((one, other) => one.length - other.length);
+  if (short.length === 0) return false;
+  const joined = short.join("");
+  if (joined === long.join("")) return true;
+  const inAnyOrder = short.every((word) => long.includes(word));
+  if (inAnyOrder && short.length === long.length) return true;
+  // Some run of the longer name's words, joined, spells the shorter name.
+  const inOrder = long.some((_, from) => long.some((_, to) => long.slice(from, to + 1).join("") === joined));
+  if (a.weekly || b.weekly || !(inAnyOrder || inOrder)) return false;
+  const venueWords = wordsOf(a.venue);
+  const whoPlays = short.filter((word) => !KIND_OF_NIGHT.has(word) && !venueWords.includes(word));
+  return whoPlays.join("").replace(/\d/g, "").length >= 4;
+}
+
+/** The words of a show's name that sameShow() compares, each once. */
+function nameWords(show: ShowKey): string[] {
+  const name = show.artist.replace(/[([][a-z]{2,3}[)\]]/gi, " ").replace(/\S*\*\S*/g, " ");
+  return [...new Set(wordsOf(name))].filter((word) => !JOINING.has(word));
 }
 
 /** One show with its id, as the list draws it. */

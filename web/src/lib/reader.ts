@@ -182,6 +182,8 @@ export interface FoundEvent {
   /** When the night starts and ends, "HH:MM" on the venue's clock, when the club gives a time. Unchecked here; newShows checks them. */
   startTime?: string;
   endTime?: string;
+  /** Present when the reader's list says it is a Big night (services/link-reader/big-night.mjs); an older reader never sends it. */
+  big?: true;
 }
 
 /** A club the check could not read, and why ("timeout", "unreadable", …). */
@@ -191,16 +193,19 @@ export interface FailedSource {
 }
 
 const CHECK_TIMEOUT_MS = 20_000;
+/** Above the reader's own limit, so no show it sends is dropped here; it only bounds a wrong answer. */
+const MAX_FOUND = 300;
 
 /**
  * Asks the reader to check the clubs' own event pages. One try: the check
  * runs in the background, and the next one is a day away.
  *
- * Output: the events the reader found (at most 100) and the clubs it could
+ * Output: the events the reader found (at most 300) and the clubs it could
  * not read, or null when the reader is not set up, cannot be reached, takes
  * more than 20 seconds, or answers with something else. An event that is
- * not an object with text fields is dropped here; the caller checks the
- * rest, as the database rules do.
+ * not an object with text fields is dropped here, and so is a `big` that is
+ * not true (its event stays); the caller checks the rest, as the database
+ * rules do.
  * Examples (checked against a local run of the reader):
  *   reader up   → { events: [{ destination: "bali", venue: "Savaya", date: "2027-02-13", artist: "PEGGY GOU", … }], failed: [] }
  *   reader down → null
@@ -215,7 +220,8 @@ export async function checkClubs(): Promise<{ events: FoundEvent[]; failed: Fail
     return {
       events: answer.events
         .filter((e): e is FoundEvent => !!e && ["destination", "venue", "date", "artist", "link"].every((key) => text(e[key])) && (e.area === undefined || text(e.area)))
-        .slice(0, 100),
+        .slice(0, MAX_FOUND)
+        .map(({ big, ...event }) => (big === true ? { ...event, big } : event)),
       failed: Array.isArray(answer.failed) ? answer.failed.filter((f): f is FailedSource => !!f && text(f.venue) && text(f.reason)) : [],
     };
   } catch {

@@ -85,8 +85,8 @@ test("checkEvents keeps acts in the window (from 25 Jan), with Savaya's doors ti
   const answer = await checkEvents([savaya, down]);
 
   assert.deepEqual(answer.events, [
-    { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-01-31", artist: "ZAMNA", link: "https://www.savaya.com/event-calendar/january-31-2027", image: "https://cdn.example/zamna.jpg", startTime: "15:00" },
-    { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-02-13", artist: "PEGGY GOU", link: "https://www.savaya.com/event-calendar/february-13-2027", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp" },
+    { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-01-31", artist: "ZAMNA", link: "https://www.savaya.com/event-calendar/january-31-2027", image: "https://cdn.example/zamna.jpg", startTime: "15:00", big: true },
+    { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-02-13", artist: "PEGGY GOU", link: "https://www.savaya.com/event-calendar/february-13-2027", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp", big: true },
   ]);
   assert.deepEqual(answer.failed, [{ venue: "Down Club", reason: "unreadable" }]);
   assert.ok(!opened.some((url) => url.includes("whatsform")), "opens no other host");
@@ -127,7 +127,7 @@ test("checkEvents reads CLUB SEEN: O BEACH IBIZA on all three Sundays, and an ac
     "2027-01-31 O BEACH IBIZA", "2027-02-07 O BEACH IBIZA", "2027-02-14 O BEACH IBIZA", "2027-02-26 MAHMUT ORHAN",
   ]);
   assert.deepEqual(answer.events[3], {
-    destination: "kohSamui", venue: "CLUB SEEN", area: "Chaweng", date: "2027-02-26", artist: "MAHMUT ORHAN", link: "https://www.seenbeachclubsamui.com/events/", startTime: "14:00",
+    destination: "kohSamui", venue: "CLUB SEEN", area: "Chaweng", date: "2027-02-26", artist: "MAHMUT ORHAN", link: "https://www.seenbeachclubsamui.com/events/", startTime: "14:00", big: true,
   });
   assert.deepEqual(answer.failed, []);
 });
@@ -153,7 +153,7 @@ test("checkEvents reads Mustache Bangkok: an act loses its date, and one night n
   const answer = await checkEvents([mustache]);
 
   assert.deepEqual(answer.events, [
-    { destination: "bangkok", venue: "Mustache Bangkok", area: "Silom", date: "2027-02-05", artist: "Marco Bailey", link: "https://mustachebangkok.com/tickets/", startTime: "22:00" },
+    { destination: "bangkok", venue: "Mustache Bangkok", area: "Silom", date: "2027-02-05", artist: "Marco Bailey", link: "https://mustachebangkok.com/tickets/", startTime: "22:00", big: true },
   ]);
   assert.deepEqual(answer.failed, []);
 });
@@ -184,7 +184,7 @@ test("checkEvents reads Superordinary: music only, whatever its address, a past 
 
   const venue = { destination: "brisbane", venue: "Superordinary", area: "Hamilton" };
   assert.deepEqual(answer.events, [
-    { ...venue, date: "2027-03-05", artist: "Sasha & John Digweed", link: "https://superordinary.com.au/events/sasha-john-digweed-2027" },
+    { ...venue, date: "2027-03-05", artist: "Sasha & John Digweed", link: "https://superordinary.com.au/events/sasha-john-digweed-2027", big: true },
     { ...venue, date: "2027-03-27", artist: "Touch Bass 2027", link: "https://superordinary.com.au/events/touch-bass-brisbane-2027",
       image: "https://pgudaf7reyjri2ss.public.blob.vercel-storage.com/touch-bass-brisbane-2027-lineup-800x800.webp" },
   ]);
@@ -292,7 +292,7 @@ test("checkEvents opens the nights a JSON feed links to, on the source's own sit
   });
   const answer = await checkEvents([armania]);
   assert.deepEqual(opened, [armania.url, night]);
-  assert.deepEqual(answer.events, [{ destination: "phuket", venue: "Armania Phuket", area: "Patong", date: "2027-02-18", artist: "DAVID PENN", link: night }]);
+  assert.deepEqual(answer.events, [{ destination: "phuket", venue: "Armania Phuket", area: "Patong", date: "2027-02-18", artist: "DAVID PENN", link: night, big: true }]);
   assert.deepEqual(answer.failed, []);
 });
 

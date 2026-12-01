@@ -60,6 +60,9 @@ export const stayConfirmed = (tripId: string, destination: string) =>
 /** One show. */
 export const show = (tripId: string, showId: string) => `trips/${tripId}/parties/shows/${showId}`;
 
+/** What one removed show was; written as the show is removed, cleared when a friend adds it again. */
+export const removedShow = (tripId: string, showId: string) => `trips/${tripId}/parties/removed/${showId}`;
+
 /** When the events check last ran, and who claimed it. */
 export const lastCheck = (tripId: string) => `trips/${tripId}/parties/lastCheck`;
 

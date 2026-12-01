@@ -126,6 +126,7 @@ Paths live in one file, `web/src/lib/paths.ts`. The rules file repeats them; the
     confirmed { {destination}: { stayId, by, at } }
   parties
     shows     { {showId}: { destination, venue, area?, date, weekly?, artist, about?, link?, photoUrl?, startTime?, endTime?, verified, source: "seed"|"friend"|"check", addedBy?, at } }   photoUrl: the event's own picture (https, at most 500 characters), from the events check or scripts/backfill-show-photos.mjs. startTime, endTime: "HH:MM" (24-hour) on the venue's own clock, no time zone; an end may be the next morning; no endTime without startTime; from the events check, its backfill, or a friend's Add an event
+    removed   { {showId}: { destination, venue, date, artist, weekly? } }   what a show was when someone removed it in the app, so neither the events check nor the seed adds it back; adding it by hand clears the record (design exception 53)
     lastCheck { at, by }                              the last events check; see "The events check" below
     lastYear  { {showId}: { destination, venue, date, artist } }
     in        { {showId}: { {memberId}: true } }
@@ -169,12 +170,13 @@ Rules, in words:
 - A device adds a stay option or a show with `addedBy` equal to its member. It edits or removes a show only when it added it, or when it is an organizer.
 - Only an organizer writes `dates/confirmed`, `stay/confirmed` and `crew/organizers`. A device becomes an organizer when its claim holds a key that exists, or when it is signed in with a verified email that is on `tripSecrets/{tripId}/admins`.
 - Every write is checked for shape and length. A value outside the shape is refused.
-- Any member adds a show the events check found (`source: "check"`, no `addedBy`, `verified: true`, an https `link`: the venue's own page lists it; owner, 25 Nov 2026), but never over a show that exists. Only an organizer edits or removes it. Any member writes `parties/lastCheck` under its own member, with `at` no more than 60 s ahead of the server and later than the last one.
+- Any member adds a show the events check found (`source: "check"`, no `addedBy`, `verified: true`, an https `link`: the venue's own page lists it; owner, 25 Nov 2026), but never over a show that exists or under an id in `parties/removed`. Only an organizer edits or removes it. Any member writes `parties/lastCheck` under its own member, with `at` no more than 60 s ahead of the server and later than the last one.
+- Whoever may remove a show (its adder or an organizer) sets its `parties/removed/{showId}` record, only in the write that removes the show, so an edit cannot. A friend clears a record only in the write that adds a show under the same id as their own. Nobody else writes a record. A removal without one is still accepted, so a page opened before this rule keeps working.
 - Any member adds or removes an event's tag (`parties/showTags/{showId}/{tag}: true`, on a show that exists) and makes a new tag's name (`places/tagNames/{tag}`, never over one); a device that has not joined does neither. Only the seed writes `parties/tagSeeded`.
 
 ### The events check (owner, 23 Nov 2026)
 
-"Check what's available now, and any time someone logs in." When a friend who has joined opens the trip, the app claims `parties/lastCheck` in a transaction, but only when the last check is 24 hours old or more (the owner: "once a day"); the phone whose claim lands asks the link reader (`GET ?check=events`) and writes each event the trip does not list yet. The reader reads the pages that announce each target club's nights (`services/link-reader/event-sources.mjs`): its own site, or its ticket seller, promoter or listings page. `services/link-reader/README.md`, "What it is for", holds the owner's purpose for the check (1 Dec 2026) and comes before any rule here; it also lists every club and where it is read. Show ids come from `showId()`, so a seeded show is not added again. The organizer has "Check for new events" at the foot of the Events module. This replaces the Haiku design of requirements 5.2b for now: no AI model, no key, and no Cloud Functions.
+"Check what's available now, and any time someone logs in." When a friend who has joined opens the trip, the app claims `parties/lastCheck` in a transaction, but only when the last check is 24 hours old or more (the owner: "once a day"); the phone whose claim lands asks the link reader (`GET ?check=events`) and writes each event the trip does not list yet. The reader reads the pages that announce each target club's nights (`services/link-reader/event-sources.mjs`): its own site, or its ticket seller, promoter or listings page. `services/link-reader/README.md`, "What it is for", holds the owner's purpose for the check (1 Dec 2026) and comes before any rule here; it also lists every club and where it is read. The check leaves out a show the trip lists, or that someone removed, under the same `showId()` or a name that is plainly the same (`sameShow()` in `web/src/features/parties/lib/shows.ts`; design exception 53). The rules refuse a removed show by its id; only the app compares names. The app reads at most 300 events from one answer. A show the check adds is tagged "big" by who plays, never by its venue (design exception 54). The reader decides it from a list: an event carries `big: true` when its name has a DJ, festival or party of `services/link-reader/djs.json` (`isBigNight()` in `big-night.mjs`; nothing is looked up). The app uses only that field, so with an older reader a show comes untagged, and a friend can tag it. To add a name, add one line to `djs.json` in its place in the order, under `djs` or `events`, run the reader's tests, and deploy the reader; shows already added keep their tags. The tag goes on once, in the show's own write, so a tag a friend takes off never comes back. The organizer has "Check for new events" at the foot of the Events module. This replaces the Haiku design of requirements 5.2b for now: no AI model, no key, and no Cloud Functions.
 
 ## 5. Audits (create-a-project, section 10)
 
@@ -242,12 +244,12 @@ The number is the case's id. Each ticket lists its own.
 
 **Parties (Trip 10, Trip 11)**
 23. The seed runs twice: same ids, so no duplicates; friends' entries and "in" marks stay.
-24. A show leaves the lineup file: the seed does not delete it. The organizer removes it on the page.
+24. A show leaves the lineup file: the seed does not delete it. The organizer removes it on the page, and a show removed there stays removed on the next seed.
 25. A show has `verified: false`: it carries "not confirmed".
 26. A venue has shows this year on a weekend: no last-year line for that weekend. Last year has nothing: no line.
 27. A friend adds a party with a field missing, a date outside 25 Jan to 31 Mar 2027, or a link that is not an address: refuse with the reason next to the field.
 28. A friend adds a party that matches a show (same venue, date and artist, ignoring case and spaces): open that row; add nothing.
-29. A friend removes their party: its "in" marks go with it.
+29. A friend removes their party: its "in" marks go with it, and the events check does not add it back. Adding it by hand restores it.
 30. The artist text is long (the seed has lines of 100 characters): two lines, then cut.
 31. Nobody is in yet: the row says "Be the first in" (screen 7).
 

@@ -18,17 +18,30 @@
  *   idFromName("😀")         → "u-1f600"
  */
 export function idFromName(name: string): string {
-  const slug = name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
+  const slug = wordsOf(name).join("-").slice(0, 40).replace(/-+$/, "");
   if (slug) return slug;
   const first = name.trim().codePointAt(0) ?? 0;
   return `u-${first.toString(16)}`;
+}
+
+/**
+ * Splits a name into its words as idFromName spells them, but all of them:
+ * the 40-character cut is for ids only.
+ *
+ * Inputs: name — any text.
+ * Output: the words, lower case, with accents folded to their letter; []
+ * for a name with no letter or digit.
+ * Examples (each is a test in ids.test.ts):
+ *   wordsOf("Ben Böhmer (live)") → ["ben", "bohmer", "live"]
+ *   wordsOf("😀")                 → []
+ */
+export function wordsOf(name: string): string[] {
+  return name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
 /**

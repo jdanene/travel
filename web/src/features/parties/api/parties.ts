@@ -3,7 +3,7 @@ import { write, type WriteResult } from "../../../lib/db";
 import { newPlaceId } from "../../../lib/ids";
 import * as paths from "../../../lib/paths";
 import type { Spot } from "../../../lib/placeSearch";
-import type { CustomPlace, MemberId, Show, Trip } from "../../../types/trip";
+import type { CustomPlace, MemberId, RemovedShow, Show, Trip } from "../../../types/trip";
 import { placeOf, showTimes } from "../lib/detail";
 import { showId } from "../lib/shows";
 
@@ -64,7 +64,8 @@ export type AddResult = WriteResult | { ok: false; reason: "listed"; id: string 
  * and the row says who added it instead of "not confirmed".
  * A venue picked from the place search also goes on the map, in the
  * same write (newPin).
- * Its Activity line goes in the same write.
+ * Its Activity line goes in the same write, and so does clearing the
+ * record of a show removed under this id, so adding by hand always restores it.
  * Examples (checked on the emulator):
  *   a new boat party by ka   → { ok: true }; the row reads "added by KA"; "KA added an event: Boat party at Bottle Beach"
  *   " savaya", Sat 13 Feb, "peggy gou" → { ok: false, reason: "listed", id: "bali_2027-02-13_savaya_peggy-gou" }
@@ -76,13 +77,13 @@ export function addShow(tripId: string, trip: Trip, draft: PartyDraft, memberId:
   if (listed) return Promise.resolve({ ok: false, reason: "listed", id: listed[0] });
   const show: Show = { ...fields(draft), verified: true, source: "friend", addedBy: memberId, at: Date.now() };
   const line = activityLine(tripId, { kind: "event-added", by: memberId, text: showLine(show), ref: id });
-  return write({ [paths.show(tripId, id)]: show, ...newPin(tripId, trip, draft, memberId), ...line });
+  return write({ [paths.show(tripId, id)]: show, [paths.removedShow(tripId, id)]: null, ...newPin(tripId, trip, draft, memberId), ...line });
 }
 
 /**
- * Saves an edit. The show keeps its id, its source, who added it and when,
- * because the rules refuse a change of the adder, and a weekly show stays
- * weekly (the sheet does not offer the day). The draft's times replace the
+ * Saves an edit. The show keeps its id (so an edit never counts as a
+ * removal), its source, who added it and when, because the rules refuse a
+ * change of the adder, and a weekly show stays weekly (the sheet does not offer the day). The draft's times replace the
  * show's: a time the friend cleared goes (the sheet opens with the show's own).
  *
  * A venue picked from the place search goes on the map in the same write,
@@ -126,14 +127,16 @@ function newPin(tripId: string, trip: Trip, draft: PartyDraft, memberId: MemberI
 
 /**
  * Removes a show, its "in" marks and its tags in one write, so no mark is left
- * pointing at nothing (case 29).
+ * pointing at nothing (case 29). The same write records what the show was
+ * (parties/removed), so neither the events check nor the seed adds it back.
  *
- * Inputs: the trip id and the show's id.
+ * Inputs: the trip id, the show's id, and the show as it is.
  * Output: the write's result; "refused" as for editShow().
- * Examples (checked on the emulator): ka removes her party → { ok: true }; its marks go with it
+ * Examples (the write is tested in events-check.rules.test.ts): ka removes her party → { ok: true }; its marks go with it
  */
-export async function removeShow(tripId: string, id: string): Promise<WriteResult> {
-  const result = await write({ [paths.show(tripId, id)]: null, [paths.showIn(tripId, id)]: null, [paths.showTags(tripId, id)]: null });
+export async function removeShow(tripId: string, id: string, { destination, venue, date, artist, weekly }: Show): Promise<WriteResult> {
+  const removed: RemovedShow = { destination, venue, date, artist, ...(weekly ? { weekly } : {}) };
+  const result = await write({ [paths.show(tripId, id)]: null, [paths.showIn(tripId, id)]: null, [paths.showTags(tripId, id)]: null, [paths.removedShow(tripId, id)]: removed });
   if (result.ok) void forgetLines(tripId, id, ["event-added", "event-in"]);
   return result;
 }
