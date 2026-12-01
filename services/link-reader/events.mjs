@@ -1,4 +1,4 @@
-// The events check: reads the clubs' own event pages (event-sources.mjs)
+// The events check: reads the pages that announce the clubs' nights (event-sources.mjs)
 // and returns the events dated inside the events window. It reads a page's
 // schema.org Event data, and, for a club that lists its nights as text or in
 // a feed, that club's reader (event-lists.mjs). It calls no AI model. It
@@ -12,9 +12,9 @@ import { clean, dayOf, decodeEntities, eventImage, eventTimes, ogImage } from ".
 /** The events window, 25 Jan to 31 Mar 2027; database.rules.json allows show dates in it and no others
  * (web/src/features/parties/lib/window.ts holds the same days). */
 const SEASON = { from: "2027-01-25", to: "2027-03-31" };
-const MAX_EVENTS = 100;
+const MAX_EVENTS = 300;
 /** Pages fetched at the same time, across all sources. */
-const AT_ONCE = 10;
+const AT_ONCE = 20;
 /** One page a night for the window (66 nights); a club with more pages is cut here. */
 const MAX_PAGES_PER_SOURCE = 66;
 /** List pages read per club, its own page first (its also and nextPage addresses). */
@@ -23,8 +23,10 @@ const MAX_LISTS_PER_SOURCE = 4;
 const START_PAGES_FOR_MS = 10_000;
 /** A name a club gives a night before it names the act. */
 const PLACEHOLDER = /^(?:(?:special|secret|mystery|surprise) guests?|tba|tbc|to be (?:announced|confirmed))$/i;
-/** A name on this many nights of one club in the season is a series (a house night, a sunset session), not an act. */
-const SERIES_NIGHTS = 3;
+/** A name in this many weeks at one club in the season is a series (a house night, a sunset session), not an act. An act
+ * on three nights in a row is not a series: Fatboy Slim plays Carriageworks on 5, 6 and 7 March. */
+const SERIES_WEEKS = 3;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 
 /**
@@ -36,7 +38,7 @@ const SERIES_NIGHTS = 3;
  *
  * Output: { ok: true, checkedAt, events, failed }.
  *   checkedAt  when the check ran, in milliseconds since 1970.
- *   events     at most 100, by date: { destination, venue, area, date,
+ *   events     at most 300, by date: { destination, venue, area, date,
  *              artist, link, image?, startTime?, endTime? }, where date is "YYYY-MM-DD" inside the season,
  *              artist is the club's name for the night, and link is the
  *              https page the event came from; image, when the club gives
@@ -46,8 +48,8 @@ const SERIES_NIGHTS = 3;
  *              own clock (eventTimes in parse.mjs; an end may be the next
  *              morning); a subtitle the club adds
  *              after the act is dropped (a source's actName). A night named "Special
- *              guest" or "TBA", or a name the club gives three or more
- *              nights in the season, or after itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
+ *              guest" or "TBA", or a name the club gives in three or more
+ *              weeks of the season, or after itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
  *              is left out: it is not an act.
  *   failed     [{ venue, reason }], one entry per source that failed, with
  *              the reader's reasons ("not_allowed", "unreadable",
@@ -69,6 +71,13 @@ export async function checkEvents(sources = SOURCES) {
   const found = [];
   const failed = new Map();
   const fail = (source, reason) => failed.has(source) || failed.set(source, reason);
+  // Keeps the shows at the trip's venues. A source of one venue is its own place; a source with places names one per show.
+  const keep = (source, events, url) => {
+    for (const event of events) {
+      const place = source.places ? placeNamed(source.places, event.place) : source;
+      if (place && !source.skip?.test(event.name)) found.push({ source, place, event, link: event.link ?? url });
+    }
+  };
 
   const open = (source, url) =>
     Date.now() > stopAt ? { ok: false, reason: "timeout" } : fetchPage(url, (next) => onSourceSite(source, next));
@@ -86,13 +95,13 @@ export async function checkEvents(sources = SOURCES) {
       }
       const text = source.only ? labelledItems(page.text, source.only) : page.text;
       const listed = source.list ? source.list(text, page.url, checkedAt) : null;
-      const events = [...readEvents(text, page.url), ...(listed ?? [])];
+      const events = listed ?? readEvents(text, page.url);
       const links = eventLinks(text, page.url, source);
       if (!events.length && !links.length && !listed) {
         fail(source, "unreadable");
         continue;
       }
-      found.push(...events.map((event) => ({ source, event, link: event.link ?? page.url })));
+      keep(source, events, page.url);
       links.forEach((link) => nights.add(link));
       for (const next of nextPages(page.text, source)) if (!lists.includes(next)) lists.push(next);
     }
@@ -103,21 +112,23 @@ export async function checkEvents(sources = SOURCES) {
   await eachAtMost(AT_ONCE, pages, async ({ source, link }) => {
     const page = await open(source, link);
     if (!page.ok) return fail(source, page.reason);
+    if (source.showsOn) {
+      const shows = source.showsOn(page.text, page.url);
+      return shows ? keep(source, shows, page.url) : fail(source, "unreadable");
+    }
     // A night's own page: its event data's picture, or else the page's og:image; its event data's
     // time, or else the time the page states for the night (source.nightTime).
     const image = ogImage(page.text, page.url);
     const time = source.nightTime ? source.nightTime(page.text) : {};
-    found.push(...readEvents(page.text, page.url).map((event) => ({
-      source,
-      event: { ...event, ...(event.image || !image ? {} : { image }), ...(event.startTime ? {} : time) },
-      link: page.url,
-    })));
+    const events = readEvents(page.text, page.url).map((event) => ({ ...event, ...(event.image || !image ? {} : { image }), ...(event.startTime ? {} : time) }));
+    keep(source, events, page.url);
   });
 
   return {
     ok: true,
     checkedAt,
-    events: actsInSeason(found).slice(0, MAX_EVENTS),
+    // In the order of the sources, not of the answers, so the same source's link is kept every time.
+    events: actsInSeason(found.sort((a, b) => sources.indexOf(a.source) - sources.indexOf(b.source))).slice(0, MAX_EVENTS),
     failed: [...failed].map(([source, reason]) => ({ venue: source.venue, reason })),
   };
 }
@@ -198,6 +209,26 @@ export function labelledItems(html, { item, label }) {
   return starts.map((start, at) => html.slice(start, starts[at + 1])).filter((text) => label.test(text)).join("");
 }
 
+/**
+ * Finds which of the trip's venues a listings page or a promoter means, so
+ * one page can cover many venues. A show anywhere else is not the trip's.
+ *
+ * Inputs: places, [{ venue, aliases? }], aliases being other names the pages
+ *   use. names, the venue as the page names it, or the lines that hold it.
+ * Output: the place, or undefined. Capitals, accents, punctuation, "The" at
+ *   the start, and anything after a bracket or a comma do not count. The
+ *   rest of the name must be the same.
+ * Examples (each is a test in events.test.mjs, with PICA and Riviera Beach Club, alias "Riva"):
+ *   placeNamed(places, "Pica (Port Melbourne Industrial Centre for the Arts)") → PICA
+ *   placeNamed(places, ["Show 1", "Melbourne, Vic", "Riva"])                   → Riviera Beach Club
+ *   placeNamed(places, "Picasso Bar")                                          → undefined
+ */
+export function placeNamed(places, names) {
+  const key = (name) => plain(name).split(/[(,]/)[0].replace(/^the\s/, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const given = new Set([].concat(names ?? []).map(key));
+  return places.find(({ venue, aliases = [] }) => [venue, ...aliases].some((name) => given.has(key(name))));
+}
+
 // The links on a source's page to its one-event pages: on its own host,
 // asked for over https, each once.
 function eventLinks(html, pageUrl, source) {
@@ -228,24 +259,24 @@ function nextPages(html, source) {
 // The found events as the app wants them: inside the season, acts only,
 // each night once, by date.
 function actsInSeason(found) {
-  // A club that adds subtitles to its names gives the act alone (source.actName).
-  found = found.map((item) => (item.source.actName ? { ...item, event: { ...item.event, name: item.source.actName(item.event.name) } } : item));
-  const nights = new Map();
-  for (const { source, event } of found) {
+  // A source whose names say more than the act gives the act alone (source.actName).
+  found = found.map((item) => (item.source.actName ? { ...item, event: { ...item.event, name: item.source.actName(item.event.name, item.place.venue) } } : item));
+  const weeks = new Map();
+  for (const { place, event } of found) {
     if (!inSeason(event.date)) continue;
-    const key = `${source.venue}|${event.name.toLowerCase()}`;
-    nights.set(key, (nights.get(key) ?? new Set()).add(event.date));
+    const key = `${place.venue}|${event.name.toLowerCase()}`;
+    weeks.set(key, (weeks.get(key) ?? new Set()).add(Math.floor(Date.parse(event.date) / WEEK_MS)));
   }
   const seen = new Set();
   const acts = [];
-  for (const { source, event, link } of found) {
-    const key = `${source.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
+  for (const { place, event, link } of found) {
+    const key = `${place.venue}|${event.name.toLowerCase()}`;
+    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, place.venue) || weeks.get(key).size >= SERIES_WEEKS) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;
     const times = event.startTime ? { startTime: event.startTime, ...(event.endTime ? { endTime: event.endTime } : {}) } : {};
-    acts.push({ destination: source.destination, venue: source.venue, area: source.area, date: event.date, artist, link, ...(event.image ? { image: event.image } : {}), ...times });
+    acts.push({ destination: place.destination, venue: place.venue, area: place.area, date: event.date, artist, link, ...(event.image ? { image: event.image } : {}), ...times });
   }
   return acts.sort((a, b) => a.date.localeCompare(b.date) || a.artist.localeCompare(b.artist));
 }
@@ -253,10 +284,14 @@ function actsInSeason(found) {
 // A club's own night, named after the club alone ("Mustache Bangkok", its nights with no act yet) or after the club
 // and a weekday ("Zumana Monday" at Zumana Bali): not an act, even when only one or two of them fall in the season.
 function isHouseNight(name, venue) {
-  const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
   if (plain(name) === plain(venue)) return true;
   const [, club] = plain(name).match(/^(.+) (?:mon|tues|wednes|thurs|fri|satur|sun)day$/) ?? [];
   return club !== undefined && `${plain(venue)} `.startsWith(`${club} `);
+}
+
+// A name in small letters without accents, to compare it with another.
+function plain(text) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
 
 function inSeason(day) {

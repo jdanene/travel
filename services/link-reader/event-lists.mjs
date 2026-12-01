@@ -1,8 +1,8 @@
 // Readers for clubs that list their nights as plain page text, or in the
-// JSON feed their page loads, instead of schema.org Event data. Each knows one club's layout, so each breaks when
-// that club redesigns its page; the check then reports the club as
-// "unreadable" and the other clubs still run. Pure: no network, no clock
-// (the caller passes the time). event-sources.mjs names which club uses
+// JSON feed their page loads, instead of schema.org Event data. Each knows one layout, so each breaks when
+// that site is redesigned; the check then reports it as
+// "unreadable" and the other pages still run. Pure: no network, no clock
+// (the caller passes the time). event-sources.mjs names which page uses
 // which reader.
 //
 // Every reader takes (html, pageUrl, now) and returns [{ name, date, link?, image?, startTime?, endTime? }]:
@@ -11,7 +11,9 @@
 // where the list plainly gives the night's picture, its https address
 // (eventImage in parse.mjs; never fetched); startTime and endTime, where
 // the list plainly states the night's time, "HH:MM" on the club's clock
-// (eventTimes in parse.mjs). It returns
+// (eventTimes in parse.mjs). A reader of a page that covers many venues (a
+// promoter, a listings page) also gives place: the venue as the page names
+// it, or the lines that hold it (placeNamed in events.mjs). It returns
 // null when it does not recognise the page: for a text list, no night at
 // all (the layout has changed); for a feed, an answer that is not the
 // feed. A feed that lists no night gives [], which is not a failure.
@@ -229,6 +231,135 @@ export function readDoorsOpen(html) {
   const time = html.match(/>\s*Doors Open at\s*<\/div>\s*<div[^>]*>\s*([^<]{1,20}?)\s*</i)?.[1];
   return time ? eventTimes(decodeEntities(time)) : {};
 }
+
+// ---- Australia ----
+
+/**
+ * A venue's page on Moshtix, the ticket seller of most of the Australian
+ * clubs: one schema.org Event per show on sale, with its own page, its
+ * start and end, and a picture (kept at 600 pixels, not 140). A workshop
+ * (EducationEvent) and a cancelled show are left out. A venue with nothing
+ * on sale gives [].
+ *
+ * Examples (fixtures/moshtix-roundhouse.html; each is a test in event-lists.test.mjs):
+ *   → DRAMA and "Josh Baker []", not the workshop, the first
+ *     { name: "DRAMA", date: "2027-02-06", link: "https://www.moshtix.com.au/v2/event/drama/…",
+ *       image: "https://www.moshtix.com.au/uploads/…x600x600", startTime: "19:00", endTime: "23:00" }
+ *   the same page with DRAMA cancelled → "Josh Baker []" alone
+ *   a venue's page with no show → []
+ *   any other page              → null
+ */
+export function readMoshtix(html, pageUrl) {
+  if (!/<title>\s*What(?:'|&#39;|’)s on at /i.test(html)) return null;
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  if (!blocks.length) return /class="searchresult\b/.test(html) ? null : [];
+  return blocks.flatMap(([, body]) => {
+    let shows;
+    try {
+      shows = [].concat(JSON.parse(body));
+    } catch {
+      return [];
+    }
+    return shows
+      .filter((show) => /Event$/.test(show?.["@type"]) && show["@type"] !== "EducationEvent" && show.eventStatus !== "EventCancelled")
+      .map((show) => {
+        const picture = String(show.image ?? "").replace(/^http:/, "https:").replace(/x140x140$/, "x600x600");
+        return night(show.name, dayOf(String(show.startDate)), show.url, pageUrl, eventImage(picture, pageUrl), eventTimes(show.startDate, show.endDate));
+      });
+  }).filter(Boolean);
+}
+
+/**
+ * One tour's page at Untitled Group, the promoter: its title names the act
+ * ("Events: Gorgon City — Australia 2027"), and each ticket block is one
+ * show: the date ("Fri 5 Mar 2027" or "29.01.2027"), the city and the
+ * venue, one to a line. A show whose date cannot be read is skipped.
+ *
+ * Output: as above; place is the lines of the show's block.
+ * Examples (fixtures/untitled-gorgon-city.html; each is a test in event-lists.test.mjs):
+ *   → 3 shows named "Gorgon City — Australia 2027": 5 Mar (place holds "The Timber Yard"), 6 Mar and 7 Mar
+ *   a block with "29.01.2027" → date: "2027-01-29"
+ *   any other page            → null
+ */
+export function readUntitled(html, pageUrl) {
+  if (!html.includes('class="ticket_block')) return null;
+  const name = html.match(/<title>\s*(?:Events:\s*)?([^<]+)/)?.[1];
+  const image = eventImage(html.match(/<img src="([^"]+)"[^>]*class="mobile_image_show/)?.[1], pageUrl);
+  return [...html.matchAll(/<div class="ticket_block"><div class="rich_text w-richtext">([\s\S]*?)<\/div>/g)]
+    .map(([, block]) => {
+      const place = textLines(block);
+      const date = place.map((line) => dayOf(line.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, "$3-$2-$1"))).find(Boolean);
+      return at(night(name, date, undefined, pageUrl, image), place);
+    })
+    .filter(Boolean);
+}
+
+/**
+ * One month of a city's club nights at Techno Airlines, a listings site:
+ * each row gives the day, the show's name and page there, the venue and
+ * the start ("Port Beach Brewery · 16:00"). The month is in the page's
+ * address. The pictures are the site's own, so none is taken.
+ *
+ * Inputs: pageUrl ends in the month, "…/perth/2027-03".
+ * Output: as above; place is the venue. A month with nothing listed gives [].
+ * Examples (fixtures/techno-airlines-perth.html; each is a test in event-lists.test.mjs):
+ *   → 3 shows, the last { name: "Glitterbox Perth 2027", date: "2027-03-14", link: "https://www.technoairlines.com/event/…",
+ *     startTime: "16:00", place: "Port Beach Brewery" }
+ *   a month with no rows, whose title has no count   → []
+ *   a title that counts 3 shows, but no row can be read → null   (the layout has changed)
+ */
+export function readTechnoAirlines(html, pageUrl) {
+  const month = pageUrl.match(/\/(\d{4}-\d{2})$/)?.[1];
+  const title = html.match(/<title>(Techno Events in [^<]*)/)?.[1];
+  if (!month || !title) return null;
+  const nights = [...html.matchAll(/<li class="tev-row[^"]*"><span class="tev-d"><b>(\d{1,2})<\/b>([\s\S]*?)<\/li>/g)].map(([, day, rest]) => {
+    const [, link, name, where = ""] = rest.match(/class="tev-tt" href="([^"]+)">([^<]+)<\/a>(?:<small>([^<]*)<)?/) ?? [];
+    const [place, start] = decodeEntities(where).split(" · ");
+    return at(night(name, dayOf(`${month}-${day.padStart(2, "0")}`), link, pageUrl, undefined, eventTimes(start)), place);
+  });
+  return found(nights) ?? (/\(\d+\)/.test(title) ? null : []);
+}
+
+/**
+ * The feed of The Events Calendar, a WordPress add-on
+ * (/wp-json/tribe/events/v1/events): OASIS's own events, and the gig guide
+ * of X-Press, a Perth magazine.
+ *
+ * Output: as above; place is the event's venue. A feed with nothing in it gives [].
+ * Examples (fixtures/oasis-events.json; each is a test in event-lists.test.mjs):
+ *   → among them { name: "Oasis presents NICK WARREN (UK) – Friday Night 12th February 2027", date: "2027-02-12",
+ *     link: "https://oasiscruising.com.au/event/…", image: "https://oasiscruising.com.au/…avif", startTime: "19:00", endTime: "23:30", place: "Oasis" }
+ *   '{"events":[]}' → []
+ *   "<html>"        → null
+ */
+export function readEventsCalendar(text, pageUrl) {
+  return feed(text, "events")?.map((item) =>
+    at(
+      night(item?.title, dayOf(String(item?.start_date ?? "")), item?.url, pageUrl, eventImage(item?.image?.url, pageUrl), eventTimes(item?.start_date, item?.end_date)),
+      decodeEntities(String(item?.venue?.venue ?? "")),
+    ),
+  ).filter(Boolean) ?? null;
+}
+
+/**
+ * Riviera Beach Club's events page: each card gives the name, then the
+ * date ("February 14, 2027"). Past events are pictures, not cards.
+ *
+ * Examples (fixtures/riviera-events.html; each is a test in event-lists.test.mjs):
+ *   → [{ name: "JOSH BAKER", date: "2027-02-14" }, { name: "SKY DISCO", date: "2027-03-07" }]
+ *   a page with no card → null
+ */
+export function readRiviera(html) {
+  const card = /<h4 class="elementor-heading-title[^"]*">([^<]+)<\/h4>(?:(?!<h4)[\s\S])*?<p class="elementor-heading-title[^"]*">([^<]+)<\/p>/g;
+  return found([...html.matchAll(card)].map(([, name, when]) => night(name, dayOf(when))));
+}
+
+// A night at the venue its page names; null stays null.
+function at(found, place) {
+  return found && { ...found, place };
+}
+
+// ---- Shared by the readers ----
 
 // The list in a JSON answer (at key, when given), or null for anything else.
 function feed(text, key) {

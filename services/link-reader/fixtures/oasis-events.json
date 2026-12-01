@@ -1,0 +1,52 @@
+{
+ "events": [
+  {
+   "title": "OASIS SUMMER NIGHTS  &#8211; SATURDAY NIGHT 6TH FEBRUARY 2027",
+   "url": "https://oasiscruising.com.au/event/oasis-summer-nights-saturday-night-6th-february-2027/",
+   "start_date": "2027-02-06T19:00:00",
+   "end_date": "2027-02-06T23:30:00",
+   "image": {
+    "url": "https://oasiscruising.com.au/wp-content/uploads/2026/10/httpscdnevbuccomimages119642195024447334982611original20261023-055155.avif"
+   },
+   "venue": {
+    "venue": "Oasis"
+   }
+  },
+  {
+   "title": "Oasis presents NICK WARREN (UK)  &#8211; Friday Night 12th February 2027",
+   "url": "https://oasiscruising.com.au/event/oasis-presents-nick-warren-uk-friday-night-12th-february-2027/",
+   "start_date": "2027-02-12T19:00:00",
+   "end_date": "2027-02-12T23:30:00",
+   "image": {
+    "url": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119800690129989539544281original20261115-075709.avif"
+   },
+   "venue": {
+    "venue": "Oasis"
+   }
+  },
+  {
+   "title": "OASIS x Hennessy Block Party Vol 3 &#8211; Saturday 6th of March 2027",
+   "url": "https://oasiscruising.com.au/event/oasis-x-hennessy-block-party-vol-3-saturday-6th-of-march-2027/",
+   "start_date": "2027-03-06T19:00:00",
+   "end_date": "2027-03-06T23:30:00",
+   "image": {
+    "url": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119705173924447334982611original20261102-023043.avif"
+   },
+   "venue": {
+    "venue": "Oasis"
+   }
+  },
+  {
+   "title": "OASIS presents Easter Saturday Sunset Cruise &#8211; Saturday, 27th of March 2027",
+   "url": "https://oasiscruising.com.au/event/oasis-presents-easter-saturday-sunset-cruise-saturday-27th-of-march-2027/",
+   "start_date": "2027-03-27T14:00:00",
+   "end_date": "2027-03-27T18:00:00",
+   "image": {
+    "url": "https://oasiscruising.com.au/wp-content/uploads/2026/11/httpscdnevbuccomimages119731774324447334982611original20261105-030322.avif"
+   },
+   "venue": {
+    "venue": "Oasis"
+   }
+  }
+ ]
+}

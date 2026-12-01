@@ -5,15 +5,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkEvents, labelledItems, readEvents } from "./events.mjs";
+import { checkEvents, labelledItems, placeNamed, readEvents } from "./events.mjs";
 import { clockOf, eventImage, eventTimes } from "./parse.mjs";
-import { SOURCES, actBeforeBar, onSourceSite } from "./event-sources.mjs";
+import { SOURCES, actAlone, actBeforeBar, onSourceSite } from "./event-sources.mjs";
 
 const page = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const savaya = SOURCES.find((source) => source.venue === "Savaya");
 const clubSeen = SOURCES.find((source) => source.venue === "CLUB SEEN");
 const mustache = SOURCES.find((source) => source.venue === "Mustache Bangkok");
 const superordinary = SOURCES.find((source) => source.venue === "Superordinary");
+const timberYard = SOURCES.find((source) => source.url === "https://www.thetimberyard.com.au/events/upcoming-events");
+const oasis = SOURCES.find((source) => source.venue === "OASIS Brisbane");
+const untitled = SOURCES.find((source) => source.venue === "Untitled Group");
 
 test("readEvents reads the Event on a saved Savaya night", () => {
   assert.deepEqual(readEvents(page("savaya-event.html")), [{ name: "PEGGY GOU", date: "2027-02-13", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp" }]);
@@ -184,6 +187,65 @@ test("checkEvents reads Superordinary: music only, whatever its address, a past 
   ]);
   assert.deepEqual(answer.failed, []);
   assert.deepEqual(opened.sort(), Object.keys(pages).sort());
+});
+
+test("actAlone takes the presenter, country, tour, city, venue and date off a name, and nothing else", () => {
+  assert.equal(actAlone("OASIS PRESENTS FISH56OCTAGON (UK) – Saturday, 30th January 2027"), "FISH56OCTAGON");
+  assert.equal(actAlone("OASIS presents BEN HEMSLEY (BEBÉ) – Sunday 31st Janaury"), "BEN HEMSLEY (BEBÉ)");
+  assert.equal(actAlone("CHICANE - 30 YEAR ANNIVERSARY TOUR @ IVY, SYDNEY", "Ivy"), "CHICANE");
+  assert.equal(actAlone("Andre Soueid presents the 11:11 Tour - Ivy Sydney", "Ivy"), "Andre Soueid");
+  assert.equal(actAlone("SWIM Australia 2027 (Live With Orchestra)"), "SWIM");
+  assert.equal(actAlone("CAKE // Perth // An Evening With // The Ice Cream Factory // 18+"), "CAKE");
+  assert.equal(actAlone("Intercell x Novel at White Bay Power Station", "White Bay Power Station"), "Intercell x Novel");
+  assert.equal(actAlone("Charlie Sparks - Elektra"), "Charlie Sparks - Elektra");
+  assert.equal(actAlone("Sydney"), "Sydney");
+});
+
+test("placeNamed finds the trip's venue under the name a page uses, and no other venue", () => {
+  const places = [{ venue: "PICA" }, { venue: "Riviera Beach Club", aliases: ["Riva"] }];
+  assert.equal(placeNamed(places, "Pica (Port Melbourne Industrial Centre for the Arts)"), places[0]);
+  assert.equal(placeNamed(places, ["Show 1", "Melbourne, Vic", "Riva"]), places[1]);
+  assert.equal(placeNamed(places, "Picasso Bar"), undefined);
+});
+
+test("checkEvents reads The Timber Yard's music and not its gin festival, and OASIS's guests and not its own cruises", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => new Response(page(url === oasis.url ? "oasis-events.json" : "timber-yard-upcoming.html"), { status: 200 }));
+  const answer = await checkEvents([timberYard, oasis]);
+  assert.deepEqual(answer.events.map((event) => `${event.date} ${event.venue}: ${event.artist}`), [
+    "2027-02-06 The Timber Yard: Chicane",
+    "2027-02-12 OASIS Brisbane: NICK WARREN",
+    "2027-02-20 The Timber Yard: Charlie Sparks - Elektra",
+    "2027-03-06 OASIS Brisbane: OASIS x Hennessy Block Party Vol 3",
+  ]);
+  assert.deepEqual(answer.failed, []);
+});
+
+test("checkEvents puts a promoter's shows at the trip's venues, keeps an act on three nights in a row, and the first source's link", async (t) => {
+  const tour = (slug, year) => `<div role="listitem" class="upcoming_event"><a href="/events-tours/${slug}"></a><h6 class="event_date">07 March ${year}</h6></div>`;
+  const night = (day) => `<div class="ticket_block"><div class="rich_text w-richtext"><h3>${day} Mar 2027</h3><h3>Sydney, NSW</h3><h3>Carriageworks</h3></div></div>`;
+  const elsewhere = '<div class="ticket_block"><div class="rich_text w-richtext"><h3>4 Mar 2027</h3><h3>Auckland Domain</h3></div></div>';
+  const pages = {
+    [untitled.url]: tour("gorgoncity", 2027) + tour("fatboyslim", 2027) + tour("past", 2026),
+    [`${untitled.url}/gorgoncity`]: page("untitled-gorgon-city.html"),
+    [`${untitled.url}/fatboyslim`]: "<title>Events: Fatboy Slim — Australia 2027</title>" + night(5) + night(6) + night(7) + elsewhere,
+  };
+  t.mock.method(globalThis, "fetch", async (url) => (url in pages ? new Response(pages[url], { status: 200 }) : new Response("", { status: 404 })));
+  // A venue's own source that answers last; it comes first in the list, so its link is kept.
+  const own = { venue: "The Court", destination: "perth", area: "Northbridge", url: "https://court.example/events" };
+  pages[own.url] = '<script type="application/ld+json">{"@type":"Event","name":"Gorgon City","startDate":"2027-03-07T14:00:00+08:00"}</script>';
+
+  const answer = await checkEvents([own, untitled]);
+
+  assert.deepEqual(answer.events.map((event) => `${event.date} ${event.venue}: ${event.artist}`), [
+    "2027-03-05 Carriageworks: Fatboy Slim",
+    "2027-03-05 The Timber Yard: Gorgon City",
+    "2027-03-06 Carriageworks: Fatboy Slim",
+    "2027-03-06 Greenwood Hotel: Gorgon City",
+    "2027-03-07 Carriageworks: Fatboy Slim",
+    "2027-03-07 The Court: Gorgon City",
+  ]);
+  assert.equal(answer.events[5].link, own.url);
+  assert.deepEqual(answer.failed, []);
 });
 
 test("eventImage takes a list, an ImageObject with a relative url, and refuses http", () => {

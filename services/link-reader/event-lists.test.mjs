@@ -82,3 +82,54 @@ test("Zumana Bali: one month of its feed, an empty month, and a page that is not
   assert.deepEqual(lists.readZumana('{"success":true,"data":[],"hasMore":false}', url), []);
   assert.equal(lists.readZumana("<html>", url), null);
 });
+
+// ---- Australia (each page as saved on 1 Dec 2026) ----
+
+test("Moshtix: a venue's shows on sale, not the workshop or a cancelled show; none on sale is []", () => {
+  const url = "https://www.moshtix.com.au/v2/venues/roundhouse-sydney/756";
+  const html = page("moshtix-roundhouse.html");
+  const shows = lists.readMoshtix(html, url);
+  assert.deepEqual(shows.map((show) => `${show.date} ${show.name}`), ["2027-02-06 DRAMA", "2027-02-19 Josh Baker []"]);
+  const { link, image, ...rest } = shows[0];
+  assert.match(link, /^https:\/\/www\.moshtix\.com\.au\/v2\/event\/drama\/\d+$/);
+  assert.match(image, /^https:\/\/www\.moshtix\.com\.au\/uploads\/.+x600x600$/);
+  assert.deepEqual(rest, { name: "DRAMA", date: "2027-02-06", startTime: "19:00", endTime: "23:00" });
+  assert.deepEqual(lists.readMoshtix(html.replace("EventScheduled", "EventCancelled"), url).map((show) => show.name), ["Josh Baker []"]);
+  assert.deepEqual(lists.readMoshtix("<title>What's on at Summa House | Moshtix</title>", url), []);
+  assert.equal(lists.readMoshtix("<title>Page not found</title>", url), null);
+});
+
+test("Untitled Group: one show per ticket block, with the lines that hold its venue, and a date with dots", () => {
+  const url = "https://untitledgroup.com.au/events-tours/gorgoncity";
+  const html = page("untitled-gorgon-city.html");
+  const shows = lists.readUntitled(html, url);
+  assert.deepEqual(shows.map((show) => show.date), ["2027-03-05", "2027-03-06", "2027-03-07"]);
+  assert.equal(shows[0].name, "Gorgon City — Australia 2027");
+  assert.ok(shows[0].image && shows[0].place.includes("The Timber Yard"));
+  assert.equal(lists.readUntitled(html.replace("Fri 5 Mar 2027", "29.01.2027"), url)[0].date, "2027-01-29");
+  assert.equal(lists.readUntitled("<title>Events</title>", url), null);
+});
+
+test("Techno Airlines: one month's rows, each with its venue and start; an empty month is [], an unreadable one null", () => {
+  const url = "https://www.technoairlines.com/events/perth/2027-03";
+  const html = page("techno-airlines-perth.html");
+  reads(lists.readTechnoAirlines(html, url), 3, "2027-03-05", "2027-03-14",
+    { name: "Glitterbox Perth 2027", date: "2027-03-14", link: "https://www.technoairlines.com/event/glitterbox-perth-2027-port-beach-brewery-2027-03-14", startTime: "16:00", place: "Port Beach Brewery" });
+  assert.deepEqual(lists.readTechnoAirlines("<title>Techno Events in Perth in June 2027 | Techno Airlines</title>", url), []);
+  assert.equal(lists.readTechnoAirlines(html.replaceAll("tev-row", "row"), url), null);
+});
+
+test("The Events Calendar: OASIS's feed, with its venue; an empty feed and a page that is not the feed", () => {
+  const url = "https://oasiscruising.com.au/wp-json/tribe/events/v1/events";
+  const { link, image, ...nickWarren } = lists.readEventsCalendar(page("oasis-events.json"), url).find((show) => show.date === "2027-02-12");
+  assert.match(link, /^https:\/\/oasiscruising\.com\.au\/event\//);
+  assert.match(image, /\.avif$/);
+  assert.deepEqual(nickWarren, { name: "Oasis presents NICK WARREN (UK) – Friday Night 12th February 2027", date: "2027-02-12", startTime: "19:00", endTime: "23:30", place: "Oasis" });
+  assert.deepEqual(lists.readEventsCalendar('{"events":[]}', url), []);
+  assert.equal(lists.readEventsCalendar("<html>", url), null);
+});
+
+test("Riviera Beach Club: one show per card, and a page with no card", () => {
+  assert.deepEqual(lists.readRiviera(page("riviera-events.html")), [{ name: "JOSH BAKER", date: "2027-02-14" }, { name: "SKY DISCO", date: "2027-03-07" }]);
+  assert.equal(lists.readRiviera("<h4>LIVE MUSIC & EVENTS</h4>"), null);
+});
