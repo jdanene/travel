@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Icon, type IconName } from "../../../components/Icon";
+import { buzz } from "../../../lib/buzz";
 import type { Reply } from "../../../types/trip";
 import { REPLIES } from "../lib/crew";
 import { burst } from "./confetti";
@@ -11,15 +12,6 @@ const ICONS: Record<Reply, IconName> = { in: "check", maybe: "ask", out: "close"
 const HOLD_MS = 650;
 /** A finger that drifts further than this is scrolling or sliding off, not holding. */
 const SLOP_PX = 8;
-
-/** Gives the phone's short buzz; a browser without it, or one that refuses it, never blocks the pick. */
-function buzz() {
-  try {
-    navigator.vibrate?.(12);
-  } catch {
-    /* No haptics here. */
-  }
-}
 
 /**
  * I'm in / Maybe / Can't as three circles with the word under each, in

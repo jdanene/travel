@@ -35,21 +35,35 @@
 .parties-filter .pill { font-variant-numeric: tabular-nums; }
 
 .place { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; margin: 1.125rem 0 0.125rem; }
-/* "Expand all" sits over the column of chevrons it works, right above the first country. */
-.cities-all { display: flex; align-items: center; min-height: 2.75rem; margin: 0.25rem -0.5rem -0.75rem auto; padding: 0 0.5rem; border-radius: 0.75rem; font-size: 0.9375rem; font-weight: 700; color: var(--ink2); }
-/* A city: one row, all of it the target, with its count and a chevron that points down while it is open. */
-.city { border-bottom: 1px solid var(--line); }
-.city:last-child { border-bottom: 0; }
-.city-head { display: flex; align-items: center; gap: 0.625rem; width: calc(100% + 1rem); min-height: 3rem; margin: 0 -0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.75rem; text-align: left; transition: background-color .15s ease-out; }
+/* A city is a button like the app's others (owner, 1 Dec 2026: "tactile and dynamic just like the buttons"): the black
+   outline, and the reply circles' press, in and out on one smooth curve. The whole button is the target. */
+.city { margin-top: 0.5rem; }
+.city-head { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 3rem; padding: 0.375rem 0.75rem 0.375rem 1rem; border: 2.5px solid var(--edge); border-radius: 1rem; background: #fff; color: var(--ink); text-align: left;
+  transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .city-name { flex: 1; min-width: 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .city-head .sub { flex: none; font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.city-head svg.i { flex: none; color: var(--mut); transition: transform .18s ease-out; }
+.city-head svg.i { flex: none; transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.city-head[aria-expanded="true"] { background: var(--soft); }
 .city-head[aria-expanded="true"] svg.i { transform: rotate(90deg); }
-@media (hover: hover) { .cities-all:hover, .city-head:hover { background: var(--soft); } }
-.cities-all:active, .city-head:active { background: var(--soft); }
-.cities-all:focus-visible, .city-head:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
-.city-body { padding-bottom: 0.5rem; }
-@media (prefers-reduced-motion: reduce) { .city-head, .city-head svg.i { transition: none; } }
+/* "Expand all" is the filters' own pill, over the chevrons it works, with the cities' press. */
+.pill.cities-all { position: relative; display: flex; width: fit-content; margin: 0.875rem 0 -0.5rem auto; transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); touch-action: manipulation; }
+@media (hover: hover) { .pill.cities-all:hover, .city-head:hover { background: var(--soft); } }
+.city-head:active { transform: scale(0.97); background: var(--line); }
+.pill.cities-all::before { content: ""; position: absolute; inset: -0.5rem; } /* A target at least 44 px tall. */
+.pill.cities-all:active { transform: scale(0.93); background: var(--line); }
+.pill.cities-all:focus-visible, .city-head:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
+/* A city eases open and shut as a module does (Home.css): the fold's row grows from 0fr to 1fr and its venues fade in.
+   It clips downwards only, so a focus ring at a row's side still shows, and no scroll can move what is inside. */
+.city-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease-out; }
+.city.shown .city-fold { grid-template-rows: 1fr; opacity: 1; }
+.city-fold-in { min-height: 0; min-width: 0; overflow: hidden; overflow: visible clip; }
+/* A long city fills the screen in the fold's first frame, so its venues also slide out from under the button. */
+.city-body { padding-bottom: 0.75rem; transform: translateY(-1.5rem); transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+.city.shown .city-body { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .city-head, .city-head svg.i, .pill.cities-all, .city-fold, .city-body { transition: none; }
+  .city-head:active, .pill.cities-all:active { transform: none; }
+}
 .venue { margin: 0.875rem 0 0.25rem; }
 .venue b { font-size: 1.0625rem; }
 .venue .sub { font-weight: 400; }

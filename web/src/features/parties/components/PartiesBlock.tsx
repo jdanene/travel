@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
+import { buzz } from "../../../lib/buzz";
 import type { WriteResult } from "../../../lib/db";
 import { idFromName } from "../../../lib/ids";
 import { placeName } from "../../../lib/place";
@@ -16,6 +17,7 @@ import { lastSeason, lastSeasonRest, lastYearLines } from "../lib/lastYear";
 import { EVENTS_WINDOW } from "../lib/window";
 import { byPlaceVenueDate, venueKey, type KnownVenue, type ListedShow } from "../lib/shows";
 import { AddPartySheet } from "./AddPartySheet";
+import { CityFold, FOLD_MS } from "./CityFold";
 import { ClubSheet } from "./ClubSheet";
 import { CountryChips, EventsFilterChips, useEventsCountry, type OpenCities } from "./EventsFilter";
 import { LastSeason, LastYearLine } from "./LastYearLine";
@@ -181,11 +183,12 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
   // After the render that draws the row: under "Big nights" a listed show at another venue first needs "All".
   useEffect(() => {
     if (!rowToShow) return;
-    requestAnimationFrame(() => {
+    // Once its city has eased open, so the scroll aims where the row ends up.
+    window.setTimeout(() => {
       const row = document.getElementById(`show-${rowToShow}`);
       row?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       row?.focus({ preventScroll: true });
-    });
+    }, FOLD_MS + 40);
     setRowToShow(null);
   }, [rowToShow]);
 
@@ -264,7 +267,14 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
         </p>
       )}
       {listed.length > 1 && (
-        <button type="button" className="cities-all" onClick={() => cities.fold(listed, !allOpen)}>
+        <button
+          type="button"
+          className="pill cities-all"
+          onClick={() => {
+            buzz();
+            cities.fold(listed, !allOpen);
+          }}
+        >
           {allOpen ? "Collapse all" : "Expand all"}
         </button>
       )}
@@ -273,92 +283,83 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
           {land && <h3 className="place">{land}</h3>}
           {inIt.map(({ destination, venues: venueGroups }) => {
             const isOpen = cities.open.has(destination);
-            const count = venueGroups.reduce((sum, venue) => sum + venue.shows.length, 0);
             return (
-              <div key={destination} className="city">
-                <h4>
-                  <button
-                    type="button"
-                    className="city-head"
-                    aria-expanded={isOpen}
-                    aria-controls={isOpen ? `city-${destination}` : undefined}
-                    onClick={() => cities.fold([destination], !isOpen)}
-                  >
-                    <span className="city-name">{destinationNames[destination]?.name ?? destination}</span>
-                    <span className="sub">{count === 1 ? "1 event" : `${count} events`}</span>
-                    <Icon name="chev" size={18} />
-                  </button>
-                </h4>
-                {isOpen && (
-                  <div className="city-body" id={`city-${destination}`}>
-                    {venueGroups.map((venue) => {
-                      const area = areaShown(venue.name, venue.area, nameOf(destination));
-                      const place = placeOf({ destination, venue: venue.name }, trip.places);
-                      // The map pins every club with a position (app/lib/pins.ts; exception 47), so every club's heading opens it.
-                      const pinned = place?.kind === "venue";
-                      const line = place?.line;
-                      const venueLines = lines.filter((one) => venueKey(one.destination, one.venue) === venue.key);
-                      const items = [
-                        ...venueLines.map((one) => ({ date: one.from, line: one, show: null as ListedShow | null })),
-                        ...venue.shows.map((show) => ({ date: show.weekly ? "" : show.date, line: null, show })),
-                      ].sort((a, b) => a.date.localeCompare(b.date));
-                      return (
-                        <div key={venue.key} className="venue-group">
-                          <h5 className="venue">
-                            {onSeeMap ? (
-                              // In the app a tap on a club opens the map on its pin, among the other places (owner, 25 Nov 2026; exception 30).
-                              place && pinned ? (
-                                <button type="button" className="venue-go" onClick={() => onSeeMap(place)} aria-label={`${venue.name}, show on the map`}>
-                                  <VenueHead icon={photoOf.get(venue.key)} name={venue.name} area={area} line={line} />
-                                  {/* The same mark as the event sheet's place row: both open our Map (owner, 25 Nov 2026: "be consistent"). */}
-                                  <span className="venue-pin" aria-hidden="true">
-                                    <Icon name="map" size={18} />
-                                  </span>
-                                </button>
-                              ) : (
+              <CityFold
+                key={destination}
+                city={destination}
+                name={destinationNames[destination]?.name ?? destination}
+                count={venueGroups.reduce((sum, venue) => sum + venue.shows.length, 0)}
+                open={isOpen}
+                onToggle={() => cities.fold([destination], !isOpen)}
+              >
+                {() =>
+                  venueGroups.map((venue) => {
+                    const area = areaShown(venue.name, venue.area, nameOf(destination));
+                    const place = placeOf({ destination, venue: venue.name }, trip.places);
+                    // The map pins every club with a position (app/lib/pins.ts; exception 47), so every club's heading opens it.
+                    const pinned = place?.kind === "venue";
+                    const line = place?.line;
+                    const venueLines = lines.filter((one) => venueKey(one.destination, one.venue) === venue.key);
+                    const items = [
+                      ...venueLines.map((one) => ({ date: one.from, line: one, show: null as ListedShow | null })),
+                      ...venue.shows.map((show) => ({ date: show.weekly ? "" : show.date, line: null, show })),
+                    ].sort((a, b) => a.date.localeCompare(b.date));
+                    return (
+                      <div key={venue.key} className="venue-group">
+                        <h5 className="venue">
+                          {onSeeMap ? (
+                            // In the app a tap on a club opens the map on its pin, among the other places (owner, 25 Nov 2026; exception 30).
+                            place && pinned ? (
+                              <button type="button" className="venue-go" onClick={() => onSeeMap(place)} aria-label={`${venue.name}, show on the map`}>
                                 <VenueHead icon={photoOf.get(venue.key)} name={venue.name} area={area} line={line} />
-                              )
-                            ) : (
-                              // The shared page has no map: a tap on a club opens its sheet, with its picture, website, Instagram and Google Maps (exception 37). No icon marks it (owner, 25 Nov 2026: "remove the info icon from the clubs").
-                              <button
-                                type="button"
-                                className="venue-go"
-                                aria-haspopup="dialog"
-                                aria-label={`${venue.name}, about this club`}
-                                onClick={() => setClubAt({ destination, name: venue.name, ...(venue.area ? { area: venue.area } : {}) })}
-                              >
-                                <VenueHead icon={photoOf.get(venue.key)} name={venue.name} area={area} line={line} />
+                                {/* The same mark as the event sheet's place row: both open our Map (owner, 25 Nov 2026: "be consistent"). */}
+                                <span className="venue-pin" aria-hidden="true">
+                                  <Icon name="map" size={18} />
+                                </span>
                               </button>
-                            )}
-                          </h5>
-                          {venue.shows.length === 0 && <LastSeason shows={lastSeason(destination, venue.name, lastYear)} />}
-                          {items.map(({ line: weekend, show }) =>
-                            weekend ? (
-                              <LastYearLine key={`line-${weekend.from}`} line={weekend} />
                             ) : (
-                              show && (
-                                <ShowRow
-                                  key={show.id}
-                                  show={show}
-                                  going={going(show.id)}
-                                  you={viewer.memberId}
-                                  addedByName={adderOf(show)}
-                                  tags={rowTags(show.id)}
-                                  onIn={setInFor(show.id)}
-                                  onOpen={() => setDetail(show.id)}
-                                  href={eventHref?.(show.id)}
-                                />
-                              )
-                            ),
+                              <VenueHead icon={photoOf.get(venue.key)} name={venue.name} area={area} line={line} />
+                            )
+                          ) : (
+                            // The shared page has no map: a tap on a club opens its sheet, with its picture, website, Instagram and Google Maps (exception 37). No icon marks it (owner, 25 Nov 2026: "remove the info icon from the clubs").
+                            <button
+                              type="button"
+                              className="venue-go"
+                              aria-haspopup="dialog"
+                              aria-label={`${venue.name}, about this club`}
+                              onClick={() => setClubAt({ destination, name: venue.name, ...(venue.area ? { area: venue.area } : {}) })}
+                            >
+                              <VenueHead icon={photoOf.get(venue.key)} name={venue.name} area={area} line={line} />
+                            </button>
                           )}
-                          {/* Who else played here last year: the weeknights the weekend lines leave out (exception 48). */}
-                          {venue.shows.length > 0 && <LastSeason announced shows={lastSeasonRest(destination, venue.name, lastYear, venueLines)} />}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                        </h5>
+                        {venue.shows.length === 0 && <LastSeason shows={lastSeason(destination, venue.name, lastYear)} />}
+                        {items.map(({ line: weekend, show }) =>
+                          weekend ? (
+                            <LastYearLine key={`line-${weekend.from}`} line={weekend} />
+                          ) : (
+                            show && (
+                              <ShowRow
+                                key={show.id}
+                                show={show}
+                                going={going(show.id)}
+                                you={viewer.memberId}
+                                addedByName={adderOf(show)}
+                                tags={rowTags(show.id)}
+                                onIn={setInFor(show.id)}
+                                onOpen={() => setDetail(show.id)}
+                                href={eventHref?.(show.id)}
+                              />
+                            )
+                          ),
+                        )}
+                        {/* Who else played here last year: the weeknights the weekend lines leave out (exception 48). */}
+                        {venue.shows.length > 0 && <LastSeason announced shows={lastSeasonRest(destination, venue.name, lastYear, venueLines)} />}
+                      </div>
+                    );
+                  })
+                }
+              </CityFold>
             );
           })}
         </section>
