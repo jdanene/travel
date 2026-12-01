@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkEvents, readEvents } from "./events.mjs";
+import { checkEvents, labelledItems, readEvents } from "./events.mjs";
 import { clockOf, eventImage, eventTimes } from "./parse.mjs";
 import { SOURCES, actBeforeBar, onSourceSite } from "./event-sources.mjs";
 
@@ -13,6 +13,7 @@ const page = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.ur
 const savaya = SOURCES.find((source) => source.venue === "Savaya");
 const clubSeen = SOURCES.find((source) => source.venue === "CLUB SEEN");
 const mustache = SOURCES.find((source) => source.venue === "Mustache Bangkok");
+const superordinary = SOURCES.find((source) => source.venue === "Superordinary");
 
 test("readEvents reads the Event on a saved Savaya night", () => {
   assert.deepEqual(readEvents(page("savaya-event.html")), [{ name: "PEGGY GOU", date: "2027-02-13", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp" }]);
@@ -149,6 +150,40 @@ test("checkEvents reads Mustache Bangkok: an act loses its date, and one night n
     { destination: "bangkok", venue: "Mustache Bangkok", area: "Silom", date: "2027-02-05", artist: "Marco Bailey", link: "https://mustachebangkok.com/tickets/", startTime: "22:00" },
   ]);
   assert.deepEqual(answer.failed, []);
+});
+
+test("labelledItems keeps the items a venue labels as music, and nothing from a page without its labels", () => {
+  const cards = labelledItems(page("superordinary-events.html"), superordinary.only);
+  assert.deepEqual([...cards.matchAll(/<h3[^>]*>([^<]*)/g)].map(([, name]) => name), ["Sasha &amp; John Digweed", "Touch Bass 2027", "My Home Is The Rave – Brisbane"]);
+  const only = { item: /<li>/, label: /<b>Music</ };
+  assert.equal(labelledItems("<li>Gin<b>Other</b><li>DJ<b>Music</b>", only), "<li>DJ<b>Music</b>");
+  assert.equal(labelledItems("<p>A new page</p>", only), "");
+});
+
+test("checkEvents reads Superordinary: music only, whatever its address, a past night left out by its date, and a market never opened", async (t) => {
+  const night = (name, date) => `<script type="application/ld+json">{"@type":"Event","name":"${name}","startDate":"${date}T12:00:00.000Z","endDate":"${date}T12:00:00.000Z"}</script>`;
+  const pages = {
+    [superordinary.url]: page("superordinary-events.html").replaceAll("guitar-show-2026", "guitar-show-2027"),
+    [`${superordinary.url}/sasha-john-digweed-2027`]: night("Sasha &amp; John Digweed", "2027-03-05"),
+    [`${superordinary.url}/touch-bass-brisbane-2027`]: page("superordinary-touch-bass.html"),
+    [`${superordinary.url}/my-home-is-the-rave-brisbane`]: night("My Home Is The Rave", "2026-02-14"),
+  };
+  const opened = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    opened.push(url);
+    return url in pages ? new Response(pages[url], { status: 200 }) : new Response("", { status: 404 });
+  });
+
+  const answer = await checkEvents([superordinary]);
+
+  const venue = { destination: "brisbane", venue: "Superordinary", area: "Hamilton" };
+  assert.deepEqual(answer.events, [
+    { ...venue, date: "2027-03-05", artist: "Sasha & John Digweed", link: "https://superordinary.com.au/events/sasha-john-digweed-2027" },
+    { ...venue, date: "2027-03-27", artist: "Touch Bass 2027", link: "https://superordinary.com.au/events/touch-bass-brisbane-2027",
+      image: "https://pgudaf7reyjri2ss.public.blob.vercel-storage.com/touch-bass-brisbane-2027-lineup-800x800.webp" },
+  ]);
+  assert.deepEqual(answer.failed, []);
+  assert.deepEqual(opened.sort(), Object.keys(pages).sort());
 });
 
 test("eventImage takes a list, an ImageObject with a relative url, and refuses http", () => {

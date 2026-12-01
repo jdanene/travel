@@ -15,8 +15,11 @@
 // (list). A club whose names carry a subtitle after the act ("MAHMUT ORHAN |
 // SEASON OPENING 2026") names the rule that keeps the act (actName). A club
 // whose one-night pages state the night's time as text, not in the Event
-// data, names the reader of that time (nightTime).
-// Checked from a Mac on 23 Nov 2026; README.md lists every club in
+// data, names the reader of that time (nightTime). A venue that also lists
+// markets, sport or conferences says where each item of its list starts and
+// which label the venue puts on its music (only); the rest is never read. It
+// joins only when it labels its items: a wrong item reaches every friend.
+// Checked from a Mac from 23 Nov 2026 on; README.md lists every club in
 // data/places.json, what its page showed, and why a club is not read.
 
 import { plainHttps } from "./sites.mjs";
@@ -79,6 +82,19 @@ export const SOURCES = [
   // One Event per night on sale, all on this page. Names end with the date: "Rebeca Ark | Saturday 5 December 2026".
   // A night with no act yet is named after the club, so the check leaves it out (isHouseNight in events.mjs).
   { venue: "Mustache Bangkok", destination: "bangkok", area: "Silom", url: "https://mustachebangkok.com/tickets/", actName: actBeforeBar },
+  {
+    venue: "Superordinary",
+    destination: "brisbane",
+    area: "Hamilton",
+    // One card per event, the coming ones first, then the archive; each card links to a page with one Event. A card
+    // says "Live Music", "Market", "Sport", "Workshop", "Gallery" or "Event". All 128 cards are in the page's first
+    // 174 KB; the rest of its 432 KB repeats them as script data, so the 512 KB limit cuts no card.
+    url: "https://superordinary.com.au/events",
+    only: { item: /<a\b[^>]*\bhref="\/events\//, label: /<span class="pill">Live Music</ },
+    // Every music night's page is opened, the archive's too: some addresses end in the year and some do not, so a
+    // pattern with the year would miss nights. Each page's own date keeps the archive out.
+    eventPages: /^\/events\/[a-z0-9-]+$/,
+  },
 ];
 
 /**

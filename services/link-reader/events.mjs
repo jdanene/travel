@@ -52,7 +52,8 @@ const SERIES_NIGHTS = 3;
  *   failed     [{ venue, reason }], one entry per source that failed, with
  *              the reader's reasons ("not_allowed", "unreadable",
  *              "timeout"). "unreadable" also means the page lists no event
- *              and links to none, or its list reader does not recognise it
+ *              and links to none, has none with the venue's music label (a
+ *              source's only), or its list reader does not recognise it
  *              (event-lists.mjs); a feed that lists nothing is no failure. Events read before a failure are kept.
  *
  * Examples (run from a Mac against the live pages on 23 Nov 2026; the
@@ -83,9 +84,10 @@ export async function checkEvents(sources = SOURCES) {
         fail(source, page.reason);
         continue;
       }
-      const listed = source.list ? source.list(page.text, page.url, checkedAt) : null;
-      const events = [...readEvents(page.text, page.url), ...(listed ?? [])];
-      const links = eventLinks(page.text, page.url, source);
+      const text = source.only ? labelledItems(page.text, source.only) : page.text;
+      const listed = source.list ? source.list(text, page.url, checkedAt) : null;
+      const events = [...readEvents(text, page.url), ...(listed ?? [])];
+      const links = eventLinks(text, page.url, source);
       if (!events.length && !links.length && !listed) {
         fail(source, "unreadable");
         continue;
@@ -169,6 +171,31 @@ export function readEvents(html, pageUrl) {
     }
   }
   return events;
+}
+
+/**
+ * Keeps the items of a list page that bear the venue's own label for music,
+ * so a venue's markets, sport and conferences are never read as acts.
+ *
+ * Inputs: html, the list page as fetched. item, where each item of the list
+ *   starts, and label, which an item of music holds: two regular
+ *   expressions with no flags. An item runs to the start of the next one,
+ *   and the last one to the end of the page, so label must not match
+ *   anything after the list.
+ *
+ * Output: the items that match label, joined in page order, for readEvents
+ *   and the links. "" when none does, so a venue that redesigns its page
+ *   or drops its labels gives nothing, not everything.
+ *
+ * Examples (the first runs on the saved page in fixtures/; each is a test in events.test.mjs):
+ *   labelledItems(<fixtures/superordinary-events.html>, superordinary.only) → Sasha & John Digweed, Touch Bass 2027 and
+ *     My Home Is The Rave – Brisbane; not Beyond the Bout (sport) or the guitar show (market)
+ *   labelledItems("<li>Gin<b>Other</b><li>DJ<b>Music</b>", { item: /<li>/, label: /<b>Music</ }) → "<li>DJ<b>Music</b>"
+ *   labelledItems("<p>A new page</p>", { item: /<li>/, label: /<b>Music</ })                     → ""
+ */
+export function labelledItems(html, { item, label }) {
+  const starts = [...html.matchAll(new RegExp(item, "g"))].map((match) => match.index);
+  return starts.map((start, at) => html.slice(start, starts[at + 1])).filter((text) => label.test(text)).join("");
 }
 
 // The links on a source's page to its one-event pages: on its own host,
