@@ -47,7 +47,8 @@ const SERIES_NIGHTS = 3;
  *              morning); a subtitle the club adds
  *              after the act is dropped (a source's actName). A night named "Special
  *              guest" or "TBA", or a name the club gives three or more
- *              nights in the season, or after itself and a weekday ("Zumana Monday"), is left out: it is not an act.
+ *              nights in the season, or after itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
+ *              is left out: it is not an act.
  *   failed     [{ venue, reason }], one entry per source that failed, with
  *              the reader's reasons ("not_allowed", "unreadable",
  *              "timeout"). "unreadable" also means the page lists no event
@@ -139,6 +140,8 @@ export async function checkEvents(sources = SOURCES) {
  *     startTime: "21:00", endTime: "04:00" }, … 7 nights to 21 Dec]
  *   readEvents(<fixtures/club-seen-events.html>) → 30 nights; O BEACH IBIZA's 8 Sundays run 12:00 to 23:00, the
  *     rest give no time (00:00 to 23:59:59, or a start equal to its end: placeholders)
+ *   readEvents(<fixtures/mustache-tickets.html>) → 9 nights to 16 Jan 2027, among them { name: "Rebeca Ark | Saturday 5 December 2026",
+ *     date: "2026-12-05", image: "https://mustachebangkok.com/…Rebeca_Ark…png", startTime: "22:00", endTime: "03:30" }
  *   readEvents(<fixtures/zouk-events.html>)     → [{ name: "TGIW", date: "2026-11-25", image: "https://venueeventartist.com/…png" }, … 10 nights to 2 Dec]
  *   readEvents(<fixtures/savaya-calendar.html>) → []   (the calendar only links to the nights)
  *   readEvents('<script type="application/ld+json">{"@graph":[{"@type":"MusicEvent","name":"Fisher &amp; Friends","startDate":"2027-03-13T22:00:00+08:00"},{"@type":"Event","name":"No date"}]}</script>')
@@ -210,7 +213,7 @@ function actsInSeason(found) {
   const acts = [];
   for (const { source, event, link } of found) {
     const key = `${source.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
+    if (!inSeason(event.date) || source.leaveOut?.includes(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;
@@ -220,10 +223,11 @@ function actsInSeason(found) {
   return acts.sort((a, b) => a.date.localeCompare(b.date) || a.artist.localeCompare(b.artist));
 }
 
-// A club's own weekly night, named after the club and a weekday ("Zumana Monday" at Zumana Bali): not an act, even when
-// only one or two of them fall in the season.
+// A club's own night, named after the club alone ("Mustache Bangkok", its nights with no act yet) or after the club
+// and a weekday ("Zumana Monday" at Zumana Bali): not an act, even when only one or two of them fall in the season.
 function isHouseNight(name, venue) {
   const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  if (plain(name) === plain(venue)) return true;
   const [, club] = plain(name).match(/^(.+) (?:mon|tues|wednes|thurs|fri|satur|sun)day$/) ?? [];
   return club !== undefined && `${plain(venue)} `.startsWith(`${club} `);
 }

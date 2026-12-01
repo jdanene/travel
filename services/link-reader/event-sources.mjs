@@ -15,7 +15,8 @@
 // (list). A club whose names carry a subtitle after the act ("MAHMUT ORHAN |
 // SEASON OPENING 2026") names the rule that keeps the act (actName). A club
 // whose one-night pages state the night's time as text, not in the Event
-// data, names the reader of that time (nightTime).
+// data, names the reader of that time (nightTime). A night the owner took out
+// is left out by its day (leaveOut), so the check never adds it back.
 // Checked from a Mac on 23 Nov 2026; README.md lists every club in
 // data/places.json, what its page showed, and why a club is not read.
 
@@ -71,11 +72,15 @@ export const SOURCES = [
     url: "https://taogroup.com/wp-json/wp/v2/events?event_venue%5B%5D=824&filter%5Bmeta_key%5D=event_start_date&filter%5Bmeta_compare%5D=%3E%3D&filter%5Bmeta_value%5D=1801411200000&filter%5Borderby%5D=meta_value&filter%5Border%5D=asc&per_page=60&_fields=link,acf.event_title,acf.event_start_date",
     list: readMarquee,
   },
-  // The party's schedule site; the seed names the venue Haad Rin Beach.
-  { venue: "Haad Rin Beach", destination: "kohPhangan", area: "Haad Rin", url: "https://fullmoonparty-thailand.com/schedules/", list: readFullMoonParty },
+  // The party's schedule site; the seed names the venue Haad Rin Beach. The owner wants the 22 February party only
+  // (data/lineups/2027-feb-mar.json), so its 22 March night is left out; the check had added it back on 24 Nov 2026.
+  { venue: "Haad Rin Beach", destination: "kohPhangan", area: "Haad Rin", url: "https://fullmoonparty-thailand.com/schedules/", list: readFullMoonParty, leaveOut: ["2027-03-22"] },
   // One Event per coming night (/events answers with a redirect to /events/). Names carry a
   // subtitle: "MINISTRY OF SOUND | NEW YEAR’S EVE".
   { venue: "CLUB SEEN", destination: "kohSamui", area: "Chaweng", url: "https://www.seenbeachclubsamui.com/events/", actName: actBeforeBar },
+  // One Event per night on sale, all on this page. Names end with the date: "Rebeca Ark | Saturday 5 December 2026".
+  // A night with no act yet is named after the club, so the check leaves it out (isHouseNight in events.mjs).
+  { venue: "Mustache Bangkok", destination: "bangkok", area: "Silom", url: "https://mustachebangkok.com/tickets/", actName: actBeforeBar },
 ];
 
 /**
@@ -87,6 +92,7 @@ export const SOURCES = [
  *   there is no bar or nothing before it.
  * Examples (each is a test in events.test.mjs):
  *   actBeforeBar("MAHMUT ORHAN | SEASON OPENING 2026") → "MAHMUT ORHAN"
+ *   actBeforeBar("Rebeca Ark | Saturday 5 December 2026") → "Rebeca Ark"
  *   actBeforeBar("AFRODISE")                           → "AFRODISE"
  *   actBeforeBar("| NEW YEAR’S EVE")                   → "| NEW YEAR’S EVE"   (no act before the bar)
  */

@@ -7,12 +7,13 @@ const destinations = {
   phuket: { name: "Phuket", country: "Thailand" },
   singapore: { name: "Singapore", country: "Singapore" },
   kohSamui: { name: "Koh Samui", country: "Thailand" },
+  bangkok: { name: "Bangkok", country: "Thailand" },
   old: { name: "Old" },
 };
 
 describe("countryChips", () => {
   it("lists each country once, in the order of the trip's destinations", () => {
-    const listed = [{ destination: "phuket" }, { destination: "singapore" }, { destination: "bali" }, { destination: "kohPhangan" }, { destination: "kohSamui" }];
+    const listed = [{ destination: "phuket" }, { destination: "singapore" }, { destination: "bali" }, { destination: "kohPhangan" }, { destination: "kohSamui" }, { destination: "bangkok" }];
     expect(countryChips(destinations, listed)).toEqual(["Indonesia", "Thailand", "Singapore"]);
   });
 

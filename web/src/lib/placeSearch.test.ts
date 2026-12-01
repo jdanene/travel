@@ -50,8 +50,10 @@ describe("nearestDestination", () => {
     { id: "phuket", lat: 7.97908, lng: 98.33552 },
     { id: "singapore", lat: 1.28992, lng: 103.85191 },
     { id: "kohSamui", lat: 9.50139, lng: 99.99562 },
+    { id: "bangkok", lat: 13.75249, lng: 100.49351 },
   ];
   it("groups Canggu under Bali", () => expect(nearestDestination(trip, { lat: -8.65, lng: 115.13 })).toBe("bali"));
   it("groups Chaweng under Koh Samui, not Koh Phangan 25 km north", () => expect(nearestDestination(trip, { lat: 9.5215, lng: 100.05863 })).toBe("kohSamui"));
-  it("groups Bangkok, far from all five, under Koh Phangan", () => expect(nearestDestination(trip, { lat: 13.75, lng: 100.5 })).toBe("kohPhangan"));
+  it("groups AETHER in Silom under Bangkok", () => expect(nearestDestination(trip, { lat: 13.72832, lng: 100.53781 })).toBe("bangkok"));
+  it("groups Chiang Mai, far from all six, under Bangkok", () => expect(nearestDestination(trip, { lat: 18.79, lng: 98.99 })).toBe("bangkok"));
 });

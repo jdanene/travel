@@ -25,6 +25,9 @@
     },
     "kohSamui": {
       "name": "Koh Samui"
+    },
+    "bangkok": {
+      "name": "Bangkok"
     }
   },
   "dateOptions": [

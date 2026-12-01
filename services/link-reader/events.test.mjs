@@ -12,6 +12,7 @@ import { SOURCES, actBeforeBar, onSourceSite } from "./event-sources.mjs";
 const page = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const savaya = SOURCES.find((source) => source.venue === "Savaya");
 const clubSeen = SOURCES.find((source) => source.venue === "CLUB SEEN");
+const mustache = SOURCES.find((source) => source.venue === "Mustache Bangkok");
 
 test("readEvents reads the Event on a saved Savaya night", () => {
   assert.deepEqual(readEvents(page("savaya-event.html")), [{ name: "PEGGY GOU", date: "2027-02-13", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp" }]);
@@ -37,6 +38,7 @@ test("readEvents reads CLUB SEEN's list of coming nights, entities decoded, with
 
 test("actBeforeBar keeps the act before the club's subtitle", () => {
   assert.equal(actBeforeBar("MAHMUT ORHAN | SEASON OPENING 2026"), "MAHMUT ORHAN");
+  assert.equal(actBeforeBar("Rebeca Ark | Saturday 5 December 2026"), "Rebeca Ark");
   assert.equal(actBeforeBar("AFRODISE"), "AFRODISE");
   assert.equal(actBeforeBar("| NEW YEAR’S EVE"), "| NEW YEAR’S EVE");
 });
@@ -127,6 +129,32 @@ test("checkEvents reports CLUB SEEN as unreadable when its page refuses the requ
   t.mock.method(globalThis, "fetch", async () => new Response("Method Not Allowed", { status: 405 }));
   const answer = await checkEvents([clubSeen]);
   assert.deepEqual(answer, { ...answer, events: [], failed: [{ venue: "CLUB SEEN", reason: "unreadable" }] });
+});
+
+test("readEvents reads every night on Mustache Bangkok's saved tickets page, with its picture and times", () => {
+  const nights = readEvents(page("mustache-tickets.html"));
+  assert.equal(nights.length, 9);
+  assert.deepEqual(nights[1], { name: "Rebeca Ark | Saturday 5 December 2026", date: "2026-12-05", image: "https://mustachebangkok.com/wp-content/uploads/2026/11/Mustache_Dec05_Rebeca_Ark_Square-1200x1254.png", startTime: "22:00", endTime: "03:30" });
+  assert.equal(nights[8].date, "2027-01-16");
+});
+
+test("checkEvents never adds back a night the owner took out: the Full Moon Party of 22 March", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(page("full-moon-party-schedules.html"), { status: 200 }));
+  const answer = await checkEvents(SOURCES.filter((source) => source.venue === "Haad Rin Beach"));
+  assert.deepEqual(answer.events.map((event) => event.date), ["2027-02-22"]);
+});
+
+test("checkEvents reads Mustache Bangkok: an act loses its date, and one night named after the club is not an act", async (t) => {
+  const night = (name, date) => `<script type="application/ld+json">{"@type":"MusicEvent","name":"${name}","startDate":"${date}T22:00:00+07:00"}</script>`;
+  const extra = night("Marco Bailey | Friday 5 February 2027", "2027-02-05") + night("Mustache Bangkok | Saturday 6 February 2027", "2027-02-06");
+  t.mock.method(globalThis, "fetch", async () => new Response(page("mustache-tickets.html") + extra, { status: 200 }));
+
+  const answer = await checkEvents([mustache]);
+
+  assert.deepEqual(answer.events, [
+    { destination: "bangkok", venue: "Mustache Bangkok", area: "Silom", date: "2027-02-05", artist: "Marco Bailey", link: "https://mustachebangkok.com/tickets/", startTime: "22:00" },
+  ]);
+  assert.deepEqual(answer.failed, []);
 });
 
 test("eventImage takes a list, an ImageObject with a relative url, and refuses http", () => {

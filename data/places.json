@@ -1,5 +1,5 @@
 {
- "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one of the owner's big nights (owner, 24 Nov 2026); the Events list and the map show those by default. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site.",
+ "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one of the owner's big nights (owner, 24 Nov 2026); the Events list and the map show those by default. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. A Bangkok club is \"big\" by the evidence in design/app/README.md, exception 50. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok).",
  "destinations": {
   "bali": {
    "country": "Indonesia",
@@ -25,6 +25,11 @@
    "country": "Thailand",
    "lat": 9.50139,
    "lng": 99.99562
+  },
+  "bangkok": {
+   "country": "Thailand",
+   "lat": 13.75249,
+   "lng": 100.49351
   }
  },
  "areas": {
@@ -159,6 +164,42 @@
    "destination": "bali",
    "lat": -8.72643,
    "lng": 115.17781
+  },
+  "silom": {
+   "name": "Silom",
+   "destination": "bangkok",
+   "lat": 13.72623,
+   "lng": 100.52813
+  },
+  "phrom-phong": {
+   "name": "Phrom Phong",
+   "destination": "bangkok",
+   "lat": 13.73043,
+   "lng": 100.56971
+  },
+  "asok": {
+   "name": "Asok",
+   "destination": "bangkok",
+   "lat": 13.73665,
+   "lng": 100.56144
+  },
+  "rca": {
+   "name": "RCA",
+   "destination": "bangkok",
+   "lat": 13.75113,
+   "lng": 100.57582
+  },
+  "nana": {
+   "name": "Nana",
+   "destination": "bangkok",
+   "lat": 13.74054,
+   "lng": 100.55543
+  },
+  "chinatown": {
+   "name": "Chinatown",
+   "destination": "bangkok",
+   "lat": 13.74191,
+   "lng": 100.50895
   }
  },
  "venues": {
@@ -550,6 +591,101 @@
    "photoUrl": "https://zumanabali.com/icons/richlink.jpg",
    "website": "https://zumanabali.com/",
    "instagram": "https://www.instagram.com/zumanabali"
+  },
+  "aether": {
+   "name": "AETHER",
+   "destination": "bangkok",
+   "areaId": "silom",
+   "lat": 13.72832,
+   "lng": 100.53781,
+   "line": "House music rooftop on the 44th floor",
+   "big": true,
+   "photoUrl": "https://images.squarespace-cdn.com/content/v1/69367a1de6f6ff071db009fe/2f06e52a-51a7-4f1c-8fe2-89913c414fd4/260419AETHER-60.jpg?format=1500w",
+   "website": "https://www.aetherbkk.com/",
+   "instagram": "https://www.instagram.com/aether_bkk/"
+  },
+  "sphere-hall": {
+   "name": "Sphere Hall",
+   "destination": "bangkok",
+   "areaId": "phrom-phong",
+   "lat": 13.73251,
+   "lng": 100.56608,
+   "line": "Event hall on the fifth floor of the EmSphere mall",
+   "big": true
+  },
+  "baccarat": {
+   "name": "Baccarat",
+   "destination": "bangkok",
+   "areaId": "phrom-phong",
+   "lat": 13.72187,
+   "lng": 100.56627,
+   "line": "Nightclub at The Davis hotel with guest DJs",
+   "big": true,
+   "instagram": "https://www.instagram.com/baccaratbangkok/"
+  },
+  "apt-101": {
+   "name": "APT 101",
+   "destination": "bangkok",
+   "areaId": "asok",
+   "lat": 13.73665,
+   "lng": 100.56144,
+   "onMap": false,
+   "line": "Club in the style of a 1970s New York penthouse",
+   "big": true,
+   "instagram": "https://www.instagram.com/apt101club/"
+  },
+  "mustache-bangkok": {
+   "name": "Mustache Bangkok",
+   "destination": "bangkok",
+   "areaId": "silom",
+   "lat": 13.72623,
+   "lng": 100.52813,
+   "onMap": false,
+   "line": "House and techno club on Decho Road",
+   "photoUrl": "https://mustachebangkok.com/wp-content/uploads/2026/08/mustache-full.jpg",
+   "website": "https://mustachebangkok.com/",
+   "instagram": "https://www.instagram.com/mustache_bangkok/"
+  },
+  "onyx-bangkok": {
+   "name": "ONYX Bangkok",
+   "destination": "bangkok",
+   "areaId": "rca",
+   "lat": 13.7523,
+   "lng": 100.5748,
+   "line": "Large EDM club on Royal City Avenue",
+   "big": true,
+   "instagram": "https://www.instagram.com/onyxbangkok/"
+  },
+  "levels": {
+   "name": "LEVELS",
+   "destination": "bangkok",
+   "areaId": "nana",
+   "lat": 13.74436,
+   "lng": 100.55629,
+   "line": "Nightclub in the Aloft hotel on Sukhumvit Soi 11",
+   "photoUrl": "https://levels-1fc69.kxcdn.com/wp-content/uploads/2022/03/new-overlay.jpg",
+   "website": "https://www.levelsclub.com/",
+   "instagram": "https://www.instagram.com/levelsbangkok/"
+  },
+  "fvture": {
+   "name": "FVTURE",
+   "destination": "bangkok",
+   "areaId": "rca",
+   "lat": 13.75135,
+   "lng": 100.57096,
+   "line": "Giant club shut since Feb 2026; next show 23 Jan 2027",
+   "website": "https://fvture.co/",
+   "instagram": "https://www.instagram.com/fvture.bkk/"
+  },
+  "bar-temp": {
+   "name": "Bar Temp.",
+   "destination": "bangkok",
+   "areaId": "chinatown",
+   "lat": 13.74191,
+   "lng": 100.50895,
+   "onMap": false,
+   "line": "Small house club at the edge of Chinatown",
+   "instagram": "https://www.instagram.com/bartemp.bkk/"
   }
  }
 }
