@@ -19,17 +19,27 @@
  * address; artist, about, venue, area, date, weekly and verified keep their
  * names. about is the one plain line under the event's name. photoUrl, an
  * https address, is the event's own picture (shown on its shared page).
+ * startTime and endTime are the night's times on the venue's own clock; the
+ * app's showTimes keeps "HH:MM" ones and drops the rest, and an end needs a
+ * start.
  * weekly ("sun", "sat", ...) marks a show that repeats every week, and date
  * is then its first night, which must fall on that day. note holds research
- * notes and is not written.
+ * notes and is not written. big (this year's file only) decides the starting
+ * tag below and is not written.
  *
- * Starting tags (plan D19): each show at a venue data/places.json marks
- * `big` gets the "big" tag (parties/showTags/{showId}/big) once, when it
- * has no tags and the seed has never tagged it; parties/tagSeeded/{showId}
- * records that it did. So a tag a friend took off stays off on every later
- * run, and friends' own events start with no tags. Both are read before
- * the write; a read that fails stops the run, so a doubtful run never
- * tags over anyone's edits.
+ * Starting tags (plan D19): a Big night gets the "big" tag
+ * (parties/showTags/{showId}/big) once, when it has no tags and the seed
+ * has never tagged it. A show's own `big` decides: true is a Big night at
+ * any venue, and false is not one even at a Big venue. A show without it
+ * is a Big night when data/places.json marks its venue `big` (design
+ * exception 51). Examples (dry-checked on the two data files):
+ *   CHRIS STASSY, big true, at Hordern Pavilion (not Big) → tagged
+ *   RuPaul, big false, at the Greenwood Hotel (Big)       → not tagged
+ *   Guy J, no big, at Ivy (Big)                           → tagged
+ * parties/tagSeeded/{showId} records each tag the seed gave. So a tag a
+ * friend took off stays off on every later run, and friends' own events
+ * start with no tags. Both are read before the write; a read that fails
+ * stops the run, so a doubtful run never tags over anyone's edits.
  *
  * Both files are checked before anything is written. A missing file, a file
  * that is not JSON, or a show with a missing or wrong field stops the script
@@ -49,6 +59,7 @@ register(
     ),
 );
 const { showId, venueKey } = await import("../web/src/features/parties/lib/shows.ts");
+const { showTimes } = await import("../web/src/features/parties/lib/detail.ts");
 const { EVENTS_WINDOW, inEventsWindow } = await import("../web/src/features/parties/lib/window.ts");
 
 const PROJECT = "travel-ca8f9";
@@ -104,10 +115,11 @@ function readLineup(path, { inSeason }) {
     if (entry.weekly !== undefined && (!WEEKDAYS.includes(entry.weekly) || weekdayOf(entry.date) !== entry.weekly)) {
       stop(`${where}: weekly "${entry.weekly}" must be a day name (${WEEKDAYS.join(", ")}) and fall on its date ${entry.date}.`);
     }
+    if (entry.big !== undefined && typeof entry.big !== "boolean") stop(`${where}: big must be true or false, with no quotes.`);
     const destination = destinationOf.get(nameKey(entry.place));
     if (!destination) stop(`${where}: place "${entry.place}" is not a destination in ${TRIP_FILE}.`);
     const show = { destination, venue: entry.venue.trim(), date: entry.date, artist: entry.artist.trim() };
-    records[showId(show)] = { ...show, area: isText(entry.area, 60) ? entry.area.trim() : undefined, weekly: entry.weekly, about: isText(entry.about, 200) ? entry.about.trim() : undefined, link: entry.source, verified: entry.verified, photoUrl: isText(entry.photoUrl, 500) && entry.photoUrl.startsWith("https://") ? entry.photoUrl.trim() : undefined };
+    records[showId(show)] = { ...show, area: isText(entry.area, 60) ? entry.area.trim() : undefined, weekly: entry.weekly, about: isText(entry.about, 200) ? entry.about.trim() : undefined, link: entry.source, verified: entry.verified, photoUrl: isText(entry.photoUrl, 500) && entry.photoUrl.startsWith("https://") ? entry.photoUrl.trim() : undefined, times: showTimes(entry.startTime, entry.endTime), big: entry.big };
   });
   return { records, at: isDay(file.checked) ? Date.parse(file.checked) : Date.now() };
 }
@@ -116,7 +128,7 @@ const thisYear = readLineup(THIS_YEAR, { inSeason: true });
 const lastYear = readLineup(LAST_YEAR, { inSeason: false });
 
 const update = {};
-for (const [id, { area, weekly, about, link, verified, photoUrl, ...show }] of Object.entries(thisYear.records)) {
+for (const [id, { area, weekly, about, link, verified, photoUrl, times, big: _big, ...show }] of Object.entries(thisYear.records)) {
   update[`trips/${tripId}/parties/shows/${id}`] = {
     ...show,
     ...(area ? { area } : {}),
@@ -124,6 +136,7 @@ for (const [id, { area, weekly, about, link, verified, photoUrl, ...show }] of O
     ...(about ? { about } : {}),
     // The event's own picture, when the file gives one (owner, 25 Nov 2026: the Zamna flyer).
     ...(photoUrl ? { photoUrl } : {}),
+    ...times,
     ...(typeof link === "string" && /^https?:\/\//.test(link) && link.length <= 500 ? { link } : {}),
     verified: verified === true,
     source: "seed",
@@ -163,7 +176,8 @@ const tagged = keysOf(`/trips/${tripId}/parties/showTags`);
 const seeded = keysOf(`/trips/${tripId}/parties/tagSeeded`);
 let bigTagged = 0;
 for (const [id, show] of Object.entries(thisYear.records)) {
-  if (!bigVenues.has(venueKey(show.destination, show.venue)) || tagged.has(id) || seeded.has(id)) continue;
+  const isBig = show.big ?? bigVenues.has(venueKey(show.destination, show.venue));
+  if (!isBig || tagged.has(id) || seeded.has(id)) continue;
   update[`trips/${tripId}/parties/showTags/${id}/big`] = true;
   update[`trips/${tripId}/parties/tagSeeded/${id}`] = true;
   bigTagged++;

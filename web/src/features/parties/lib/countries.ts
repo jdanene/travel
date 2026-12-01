@@ -30,15 +30,17 @@ function countryOf(destinations: Destinations, id: DestinationId): string | unde
 /**
  * The country chips after "All countries": one per country whose
  * destinations hold an event or a venue the trip knows, in the order of the
- * trip's destinations, each country once. A destination the trip does not
- * have, or one with no country, makes no chip; its events show under "All
- * countries" only.
+ * trip's destinations, each country once. The database keeps destinations
+ * by id, as the Events list draws them, so Australia (from brisbane) comes
+ * before Singapore. A destination the trip does not have, or one with no
+ * country, makes no chip; its events show under "All countries" only.
  *
  * Inputs: destinations — info/destinations; listed — the destination of
  * every event (parties/shows) and every known venue (places/venues).
  * Output: the countries, in that order; empty when nothing is listed.
  * Examples (each is a test in countries.test.ts):
  *   Phuket, Singapore and Bali events, a Koh Phangan, a Koh Samui and a Bangkok venue → Indonesia, Thailand, Singapore
+ *   the same with a Brisbane and a Sydney venue, destinations by id → Indonesia, Thailand, Australia, Singapore
  *   an event at a destination with no country, one in Bali → Indonesia
  */
 export function countryChips(destinations: Destinations, listed: Array<{ destination: DestinationId }>): string[] {

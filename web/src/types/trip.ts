@@ -170,7 +170,7 @@ export interface Venue {
   line?: string;
   /** false when the venue is not on OpenStreetMap and sits at its area's centre. */
   onMap?: boolean;
-  /** true for one of the owner's big nights (data/places.json); seed-parties gives its events the "big" tag once, and with no event it shows under Big nights. */
+  /** true for one of the owner's big nights (data/places.json); seed-parties gives its events the "big" tag once unless their lineup entry says otherwise, and with no event it shows under Big nights. */
   big?: boolean;
   /** The venue's picture from its own website (its link-preview image), https only; absent means no picture. */
   photoUrl?: string;

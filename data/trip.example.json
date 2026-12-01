@@ -28,6 +28,18 @@
     },
     "bangkok": {
       "name": "Bangkok"
+    },
+    "sydney": {
+      "name": "Sydney"
+    },
+    "melbourne": {
+      "name": "Melbourne"
+    },
+    "perth": {
+      "name": "Perth"
+    },
+    "brisbane": {
+      "name": "Brisbane"
     }
   },
   "dateOptions": [

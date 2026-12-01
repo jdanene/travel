@@ -1,5 +1,5 @@
 {
- "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one of the owner's big nights (owner, 24 Nov 2026); the Events list and the map show those by default. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. A Bangkok club is \"big\" by the evidence in design/app/README.md, exception 50. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok).",
+ "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one of the owner's big nights (owner, 24 Nov 2026); the Events list and the map show those by default. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. A Bangkok club is \"big\" by the evidence in design/app/README.md, exception 50. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok). Australia's centres, areas and venues were read on 1 Dec 2026. The centre of Darling Harbour is Cockle Bay Wharf, because OpenStreetMap maps Darling Harbour itself as the water. Riviera Beach Club sits at its old name, Riva. Four more sit at the place that holds them: Port Beach Brewery (the Railway Hotel, by one guide), Selina's (The Coogee Bay Hotel), Felons Barrel Hall (Howard Smith Wharves) and The Wool Store (Goldsborough Mort Wool Store). Roundhouse, whose building OpenStreetMap does not name, and OASIS, a boat with no fixed mooring, sit at their area's centre. An Australian club is \"big\" by the evidence in design/app/README.md, exception 51. Ivy's Instagram is the one its promoters name on their ticket pages. Port Beach Brewery has no working site, so its website is its Linktree, which links its Instagram. Ivy, Carriageworks, Home The Venue, Revolver Upstairs, PICA, Port Beach Brewery and Ice Cream Factory have no picture, because no photograph of the venue was found that could be used. The venues that only host one of the season's shows were not searched for pictures.",
  "destinations": {
   "bali": {
    "country": "Indonesia",
@@ -30,6 +30,26 @@
    "country": "Thailand",
    "lat": 13.75249,
    "lng": 100.49351
+  },
+  "sydney": {
+   "country": "Australia",
+   "lat": -33.86984,
+   "lng": 151.20828
+  },
+  "melbourne": {
+   "country": "Australia",
+   "lat": -37.81425,
+   "lng": 144.96317
+  },
+  "perth": {
+   "country": "Australia",
+   "lat": -31.9559,
+   "lng": 115.86058
+  },
+  "brisbane": {
+   "country": "Australia",
+   "lat": -27.46896,
+   "lng": 153.0235
   }
  },
  "areas": {
@@ -200,6 +220,180 @@
    "destination": "bangkok",
    "lat": 13.74191,
    "lng": 100.50895
+  },
+  "sydney-cbd": {
+   "name": "Sydney CBD",
+   "destination": "sydney",
+   "lat": -33.87472,
+   "lng": 151.20534
+  },
+  "eveleigh": {
+   "name": "Eveleigh",
+   "destination": "sydney",
+   "lat": -33.895,
+   "lng": 151.19139
+  },
+  "north-sydney": {
+   "name": "North Sydney",
+   "destination": "sydney",
+   "lat": -33.83545,
+   "lng": 151.2083
+  },
+  "kensington": {
+   "name": "Kensington",
+   "destination": "sydney",
+   "lat": -33.91172,
+   "lng": 151.2195
+  },
+  "darling-harbour": {
+   "name": "Darling Harbour",
+   "destination": "sydney",
+   "lat": -33.87085,
+   "lng": 151.20229
+  },
+  "rozelle": {
+   "name": "Rozelle",
+   "destination": "sydney",
+   "lat": -33.8645,
+   "lng": 151.17435
+  },
+  "moore-park": {
+   "name": "Moore Park",
+   "destination": "sydney",
+   "lat": -33.89583,
+   "lng": 151.22194
+  },
+  "sydney-olympic-park": {
+   "name": "Sydney Olympic Park",
+   "destination": "sydney",
+   "lat": -33.8429,
+   "lng": 151.07254
+  },
+  "coogee": {
+   "name": "Coogee",
+   "destination": "sydney",
+   "lat": -33.9217,
+   "lng": 151.2558
+  },
+  "prahran": {
+   "name": "Prahran",
+   "destination": "melbourne",
+   "lat": -37.85191,
+   "lng": 145.00048
+  },
+  "port-melbourne": {
+   "name": "Port Melbourne",
+   "destination": "melbourne",
+   "lat": -37.83336,
+   "lng": 144.92192
+  },
+  "elwood": {
+   "name": "Elwood",
+   "destination": "melbourne",
+   "lat": -37.87886,
+   "lng": 144.98555
+  },
+  "west-footscray": {
+   "name": "West Footscray",
+   "destination": "melbourne",
+   "lat": -37.80056,
+   "lng": 144.87108
+  },
+  "flemington": {
+   "name": "Flemington",
+   "destination": "melbourne",
+   "lat": -37.78676,
+   "lng": 144.91937
+  },
+  "south-yarra": {
+   "name": "South Yarra",
+   "destination": "melbourne",
+   "lat": -37.83777,
+   "lng": 144.99185
+  },
+  "west-melbourne": {
+   "name": "West Melbourne",
+   "destination": "melbourne",
+   "lat": -37.80875,
+   "lng": 144.92384
+  },
+  "northcote": {
+   "name": "Northcote",
+   "destination": "melbourne",
+   "lat": -37.77282,
+   "lng": 145.00095
+  },
+  "preston": {
+   "name": "Preston",
+   "destination": "melbourne",
+   "lat": -37.74187,
+   "lng": 145.00782
+  },
+  "north-melbourne": {
+   "name": "North Melbourne",
+   "destination": "melbourne",
+   "lat": -37.79857,
+   "lng": 144.94517
+  },
+  "north-fremantle": {
+   "name": "North Fremantle",
+   "destination": "perth",
+   "lat": -32.03274,
+   "lng": 115.75498
+  },
+  "northbridge": {
+   "name": "Northbridge",
+   "destination": "perth",
+   "lat": -31.94785,
+   "lng": 115.85755
+  },
+  "east-perth": {
+   "name": "East Perth",
+   "destination": "perth",
+   "lat": -31.95434,
+   "lng": 115.87789
+  },
+  "fremantle": {
+   "name": "Fremantle",
+   "destination": "perth",
+   "lat": -32.05341,
+   "lng": 115.75862
+  },
+  "brisbane-city": {
+   "name": "Brisbane City",
+   "destination": "brisbane",
+   "lat": -27.4703,
+   "lng": 153.02582
+  },
+  "fortitude-valley": {
+   "name": "Fortitude Valley",
+   "destination": "brisbane",
+   "lat": -27.45727,
+   "lng": 153.03627
+  },
+  "hamilton": {
+   "name": "Hamilton",
+   "destination": "brisbane",
+   "lat": -27.43947,
+   "lng": 153.06423
+  },
+  "eagle-farm": {
+   "name": "Eagle Farm",
+   "destination": "brisbane",
+   "lat": -27.43192,
+   "lng": 153.08987
+  },
+  "south-bank": {
+   "name": "South Bank",
+   "destination": "brisbane",
+   "lat": -27.47628,
+   "lng": 153.01995
+  },
+  "bowen-hills": {
+   "name": "Bowen Hills",
+   "destination": "brisbane",
+   "lat": -27.44343,
+   "lng": 153.03731
   }
  },
  "venues": {
@@ -686,6 +880,370 @@
    "onMap": false,
    "line": "Small house club at the edge of Chinatown",
    "instagram": "https://www.instagram.com/bartemp.bkk/"
+  },
+  "ivy": {
+   "name": "Ivy",
+   "destination": "sydney",
+   "areaId": "sydney-cbd",
+   "lat": -33.86632,
+   "lng": 151.20757,
+   "line": "Open-air club over several floors on George Street",
+   "big": true,
+   "website": "https://merivale.com/venues/ivy/",
+   "instagram": "https://www.instagram.com/ivysydney/"
+  },
+  "carriageworks": {
+   "name": "Carriageworks",
+   "destination": "sydney",
+   "areaId": "eveleigh",
+   "lat": -33.89416,
+   "lng": 151.1916,
+   "line": "Old railway workshops with big summer dance shows",
+   "big": true,
+   "website": "https://carriageworks.com.au/",
+   "instagram": "https://www.instagram.com/carriageworks/"
+  },
+  "greenwood-hotel": {
+   "name": "Greenwood Hotel",
+   "destination": "sydney",
+   "areaId": "north-sydney",
+   "lat": -33.8403,
+   "lng": 151.20743,
+   "line": "Courtyard pub with open-air day parties",
+   "big": true,
+   "photoUrl": "https://greenwoodhotel.com/wp-content/uploads/2025/09/020622_Wasa_SouthernCourtyard5-768x512.jpg",
+   "website": "https://greenwoodhotel.com/",
+   "instagram": "https://www.instagram.com/greenwoodhotel/"
+  },
+  "roundhouse": {
+   "name": "Roundhouse",
+   "destination": "sydney",
+   "areaId": "kensington",
+   "lat": -33.91172,
+   "lng": 151.2195,
+   "onMap": false,
+   "line": "Round concert hall at the University of NSW",
+   "big": true,
+   "photoUrl": "https://www.arc.unsw.edu.au/generated/600/sammy-virji-hg-syd-roundhouse-jordan-munns-jordankmunns-2-jpg.jpg",
+   "website": "https://www.arc.unsw.edu.au/roundhouse",
+   "instagram": "https://www.instagram.com/unswroundhouse/"
+  },
+  "home-the-venue": {
+   "name": "Home The Venue",
+   "destination": "sydney",
+   "areaId": "darling-harbour",
+   "lat": -33.87085,
+   "lng": 151.20229,
+   "onMap": false,
+   "line": "Large nightclub on Cockle Bay Wharf"
+  },
+  "white-bay-power-station": {
+   "name": "White Bay Power Station",
+   "destination": "sydney",
+   "areaId": "rozelle",
+   "lat": -33.86695,
+   "lng": 151.17637,
+   "line": "Old power station used for festivals",
+   "website": "https://www.whitebaypowerstation.com/",
+   "instagram": "https://www.instagram.com/whitebaypowerstation/"
+  },
+  "hordern-pavilion": {
+   "name": "Hordern Pavilion",
+   "destination": "sydney",
+   "areaId": "moore-park",
+   "lat": -33.89406,
+   "lng": 151.22424,
+   "line": "Concert hall at Moore Park"
+  },
+  "sydney-showground": {
+   "name": "Sydney Showground",
+   "destination": "sydney",
+   "areaId": "sydney-olympic-park",
+   "lat": -33.84341,
+   "lng": 151.06687,
+   "line": "Festival grounds at Olympic Park",
+   "website": "https://www.sydneyshowground.com.au/"
+  },
+  "the-domain": {
+   "name": "The Domain",
+   "destination": "sydney",
+   "areaId": "sydney-cbd",
+   "lat": -33.86804,
+   "lng": 151.21532,
+   "line": "City park used for large concerts"
+  },
+  "selina-s": {
+   "name": "Selina's",
+   "destination": "sydney",
+   "areaId": "coogee",
+   "lat": -33.92116,
+   "lng": 151.25624,
+   "line": "Music room in the Coogee Bay Hotel"
+  },
+  "cafe-del-mar-sydney": {
+   "name": "Café del Mar Sydney",
+   "destination": "sydney",
+   "areaId": "darling-harbour",
+   "lat": -33.87085,
+   "lng": 151.20229,
+   "onMap": false,
+   "line": "Rooftop restaurant and bar at Cockle Bay"
+  },
+  "the-timber-yard": {
+   "name": "The Timber Yard",
+   "destination": "melbourne",
+   "areaId": "port-melbourne",
+   "lat": -37.83267,
+   "lng": 144.92121,
+   "line": "Warehouse and yard for dance shows",
+   "big": true,
+   "photoUrl": "https://cdn.prod.website-files.com/68871bf91d611c3158867185/68c226fe84f196c529e353cf_TMRW_MoS%20Testament_SUNAUG13-AshleaCaygill-153-p-1600.avif",
+   "website": "https://www.thetimberyard.com.au/",
+   "instagram": "https://www.instagram.com/the_timberyard/"
+  },
+  "revolver-upstairs": {
+   "name": "Revolver Upstairs",
+   "destination": "melbourne",
+   "areaId": "prahran",
+   "lat": -37.85056,
+   "lng": 144.99342,
+   "line": "Club on Chapel Street, open all weekend",
+   "big": true,
+   "website": "https://revolverupstairs.com.au/",
+   "instagram": "https://www.instagram.com/revolverupstairs/"
+  },
+  "riviera-beach-club": {
+   "name": "Riviera Beach Club",
+   "destination": "melbourne",
+   "areaId": "elwood",
+   "lat": -37.87542,
+   "lng": 144.97503,
+   "line": "Beach club with outdoor shows at St Kilda Marina",
+   "big": true,
+   "photoUrl": "https://rivierabeachclub.com.au/wp-content/uploads/AtlanticGroupXmas_Riva_February2023_High_034-1-scaled.webp",
+   "website": "https://rivierabeachclub.com.au/",
+   "instagram": "https://www.instagram.com/riviera_melbourne/"
+  },
+  "pica": {
+   "name": "PICA",
+   "destination": "melbourne",
+   "areaId": "port-melbourne",
+   "lat": -37.82949,
+   "lng": 144.92424,
+   "line": "Warehouse for large techno and house shows",
+   "big": true
+  },
+  "the-wool-store": {
+   "name": "The Wool Store",
+   "destination": "melbourne",
+   "areaId": "west-footscray",
+   "lat": -37.8013,
+   "lng": 144.8698,
+   "line": "1940s wool warehouse with large dance shows"
+  },
+  "flemington-racecourse": {
+   "name": "Flemington Racecourse",
+   "destination": "melbourne",
+   "areaId": "flemington",
+   "lat": -37.78925,
+   "lng": 144.91277,
+   "line": "Racecourse used for festivals and large concerts"
+  },
+  "point-ormond-reserve": {
+   "name": "Point Ormond Reserve",
+   "destination": "melbourne",
+   "areaId": "elwood",
+   "lat": -37.88141,
+   "lng": 144.97642,
+   "line": "Park beside Elwood Beach"
+  },
+  "royal-botanic-gardens-melbourne": {
+   "name": "Royal Botanic Gardens Melbourne",
+   "destination": "melbourne",
+   "areaId": "south-yarra",
+   "lat": -37.82946,
+   "lng": 144.98132,
+   "line": "Gardens with summer concerts on the lawn",
+   "website": "https://liveatthegardens.com.au/"
+  },
+  "chasers": {
+   "name": "Chasers",
+   "destination": "melbourne",
+   "areaId": "south-yarra",
+   "lat": -37.84591,
+   "lng": 144.99451,
+   "line": "Nightclub on Chapel Street"
+  },
+  "the-underpass": {
+   "name": "The Underpass",
+   "destination": "melbourne",
+   "areaId": "west-melbourne",
+   "lat": -37.80875,
+   "lng": 144.92384,
+   "onMap": false,
+   "line": "Open-air venue under an elevated freeway"
+  },
+  "northcote-theatre": {
+   "name": "Northcote Theatre",
+   "destination": "melbourne",
+   "areaId": "northcote",
+   "lat": -37.77371,
+   "lng": 144.99827,
+   "line": "Theatre for standing shows on High Street"
+  },
+  "preston-warehouse": {
+   "name": "Preston Warehouse",
+   "destination": "melbourne",
+   "areaId": "preston",
+   "lat": -37.74187,
+   "lng": 145.00782,
+   "onMap": false,
+   "line": "Warehouse used for Novel's smalltown parties"
+  },
+  "the-third-day": {
+   "name": "The Third Day",
+   "destination": "melbourne",
+   "areaId": "north-melbourne",
+   "lat": -37.79503,
+   "lng": 144.93664,
+   "line": "Event hall on Macaulay Road"
+  },
+  "port-beach-brewery": {
+   "name": "Port Beach Brewery",
+   "destination": "perth",
+   "areaId": "north-fremantle",
+   "lat": -32.0371,
+   "lng": 115.75133,
+   "line": "Brewery garden with open-air DJ shows",
+   "big": true,
+   "website": "https://linktr.ee/portbeachbrewery",
+   "instagram": "https://www.instagram.com/portbeachbrewery/"
+  },
+  "ice-cream-factory": {
+   "name": "Ice Cream Factory",
+   "destination": "perth",
+   "areaId": "northbridge",
+   "lat": -31.94785,
+   "lng": 115.85755,
+   "onMap": false,
+   "line": "Warehouse and outdoor shows on Roe Street",
+   "big": true,
+   "website": "https://www.icfpresents.com.au/",
+   "instagram": "https://www.instagram.com/factorysummer/"
+  },
+  "the-court": {
+   "name": "The Court",
+   "destination": "perth",
+   "areaId": "northbridge",
+   "lat": -31.95025,
+   "lng": 115.86248,
+   "line": "LGBTQ+ pub and club with an outdoor courtyard",
+   "photoUrl": "https://thecourt.com.au/wp-content/uploads/2025/02/A7405220-1290x570.jpg",
+   "website": "https://thecourt.com.au/",
+   "instagram": "https://www.instagram.com/thecourtperth/"
+  },
+  "ozone-reserve": {
+   "name": "Ozone Reserve",
+   "destination": "perth",
+   "areaId": "east-perth",
+   "lat": -31.96261,
+   "lng": 115.87727,
+   "line": "City park used for festivals"
+  },
+  "langley-park": {
+   "name": "Langley Park",
+   "destination": "perth",
+   "areaId": "east-perth",
+   "lat": -31.96178,
+   "lng": 115.86993,
+   "line": "Riverside park used for large concerts"
+  },
+  "esplanade-park": {
+   "name": "Esplanade Park",
+   "destination": "perth",
+   "areaId": "fremantle",
+   "lat": -32.05805,
+   "lng": 115.74488,
+   "line": "Park in Fremantle used for outdoor concerts"
+  },
+  "summa-house": {
+   "name": "Summa House",
+   "destination": "brisbane",
+   "areaId": "fortitude-valley",
+   "lat": -27.45727,
+   "lng": 153.03627,
+   "onMap": false,
+   "line": "Open-air bar that becomes a house club at night",
+   "big": true,
+   "photoUrl": "https://static.wixstatic.com/media/a885a5_81c596584c654aaaaf0ec5cce6649323~mv2.jpg",
+   "website": "https://www.summahouse.com.au/",
+   "instagram": "https://www.instagram.com/summahousebne/"
+  },
+  "oasis-brisbane": {
+   "name": "OASIS Brisbane",
+   "destination": "brisbane",
+   "areaId": "brisbane-city",
+   "lat": -27.4703,
+   "lng": 153.02582,
+   "onMap": false,
+   "line": "Party boat on the Brisbane River",
+   "photoUrl": "https://oasiscruising.com.au/wp-content/uploads/2023/05/Home-_Hero-jpg.webp",
+   "website": "https://oasiscruising.com.au/",
+   "instagram": "https://www.instagram.com/oasisbrisbane/"
+  },
+  "superordinary": {
+   "name": "Superordinary",
+   "destination": "brisbane",
+   "areaId": "hamilton",
+   "lat": -27.43947,
+   "lng": 153.06423,
+   "onMap": false,
+   "line": "Riverside warehouse with a courtyard",
+   "photoUrl": "https://superordinary.com.au/deck/hero.jpg",
+   "website": "https://superordinary.com.au/",
+   "instagram": "https://www.instagram.com/superordinarybne/"
+  },
+  "gateway-bridge-underpass": {
+   "name": "Gateway Bridge Underpass",
+   "destination": "brisbane",
+   "areaId": "eagle-farm",
+   "lat": -27.43192,
+   "lng": 153.08987,
+   "onMap": false,
+   "line": "Riverside site under Brisbane's Gateway Bridge"
+  },
+  "south-bank-cultural-forecourt": {
+   "name": "South Bank Cultural Forecourt",
+   "destination": "brisbane",
+   "areaId": "south-bank",
+   "lat": -27.47427,
+   "lng": 153.02022,
+   "line": "Riverside square used for outdoor concerts"
+  },
+  "felons-barrel-hall": {
+   "name": "Felons Barrel Hall",
+   "destination": "brisbane",
+   "areaId": "fortitude-valley",
+   "lat": -27.46313,
+   "lng": 153.03824,
+   "line": "Brewery hall at Howard Smith Wharves"
+  },
+  "fortitude-music-hall": {
+   "name": "Fortitude Music Hall",
+   "destination": "brisbane",
+   "areaId": "fortitude-valley",
+   "lat": -27.4579,
+   "lng": 153.03472,
+   "line": "Concert hall on Brunswick Street",
+   "website": "https://www.thefortitude.com.au/"
+  },
+  "brisbane-showgrounds": {
+   "name": "Brisbane Showgrounds",
+   "destination": "brisbane",
+   "areaId": "bowen-hills",
+   "lat": -27.44997,
+   "lng": 153.03295,
+   "line": "Showgrounds used for large concerts"
   }
  }
 }

@@ -17,6 +17,14 @@ describe("countryChips", () => {
     expect(countryChips(destinations, listed)).toEqual(["Indonesia", "Thailand", "Singapore"]);
   });
 
+  it("puts Australia where its first destination by id falls, before Singapore", () => {
+    const byId = Object.fromEntries(
+      Object.entries({ ...destinations, sydney: { name: "Sydney", country: "Australia" }, brisbane: { name: "Brisbane", country: "Australia" } }).sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+    const listed = Object.keys(byId).map((destination) => ({ destination }));
+    expect(countryChips(byId, listed)).toEqual(["Indonesia", "Thailand", "Australia", "Singapore"]);
+  });
+
   it("makes no chip for a destination with no country or one the trip lacks", () => {
     expect(countryChips(destinations, [{ destination: "old" }, { destination: "gone" }, { destination: "bali" }])).toEqual(["Indonesia"]);
   });

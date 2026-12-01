@@ -2518,6 +2518,678 @@
    "place": "Bangkok",
    "source": "https://www.timeout.com/bangkok/things-to-do/dance-seductive-house-with-aceedo-at-bar-temp",
    "verified": false
+  },
+  {
+   "date": "2026-01-02",
+   "artist": "I Hate Models, VTSS",
+   "note": "The Works",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://www.linesapp.co/event/i-hate-models-vtss-simone-massi-2026-01-02-carriageworks-sydney",
+   "verified": false
+  },
+  {
+   "date": "2026-01-03",
+   "artist": "Ben Böhmer",
+   "note": "The Works; live, with Pretty Girl",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://www.linesapp.co/event/ben-bohmer-live-pretty-girl-live-paris-juno-mamba-2026-01-03-carriageworks-sydney",
+   "verified": false
+  },
+  {
+   "date": "2026-01-04",
+   "artist": "Marc Rebillet, A-Trak",
+   "note": "The Works; RA page read in the search index only",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://ra.co/events/2266356",
+   "verified": false
+  },
+  {
+   "date": "2026-01-04",
+   "artist": "Lost Sundays Block Party",
+   "note": "Pegassi, Channel Tres, Diffrent, Clouds, Bad Boombox, ATRIP and more",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/lost-sundays-block-party-january-4-ft-pegassi-channel-tres-diffrent-clouds/187350",
+   "verified": true
+  },
+  {
+   "date": "2026-01-09",
+   "artist": "Folamour",
+   "venue": "Roundhouse",
+   "area": "Kensington",
+   "place": "Sydney",
+   "source": "https://www.linesapp.co/event/folamour-sydney-2026-01-09-roundhouse-unsw-sydney",
+   "verified": false
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Chris Stussy, Josh Baker, Prospa",
+   "note": "The Works; RA page read in the search index only",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://ra.co/events/2266358",
+   "verified": false
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Chris Stussy, Josh Baker",
+   "note": "Above, the after-party of The Works",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/above-%E2%80%94-january-10-ft-chris-stussy-josh-baker/187008",
+   "verified": true
+  },
+  {
+   "date": "2026-01-16",
+   "artist": "CamelPhat",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/camelphat",
+   "verified": true
+  },
+  {
+   "date": "2026-01-24",
+   "artist": "Glitterbox",
+   "note": "Mousse T., Jellybean Benitez, Breakbot & Irfane, Yasmin, Close Counters",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/glitterbox-sydney-2026/185299",
+   "verified": true
+  },
+  {
+   "date": "2026-01-24",
+   "artist": "Solardo",
+   "note": "Above, the night after Glitterbox; from Mixmag (8 Jan 2026)",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://mixmagde.com/read/inside-ivy-sydneys-expansive-summer-program-at-australias-iconic-open-air-venue-news",
+   "verified": false
+  },
+  {
+   "date": "2026-01-25",
+   "artist": "Michael Bibi",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/michaelbibi",
+   "verified": true
+  },
+  {
+   "date": "2026-01-25",
+   "artist": "fabric: Seth Troxler, The Ghost",
+   "note": "S.A.S.H pres. fabric by day, then by night at Home The Venue; also Voigtmann and Georgia",
+   "venue": "Greenwood Hotel",
+   "area": "North Sydney",
+   "place": "Sydney",
+   "source": "https://greenwoodhotel.com/s-a-s-h-x-fabric-seth-troxler/",
+   "verified": true
+  },
+  {
+   "date": "2026-01-25",
+   "artist": "fabric: Seth Troxler, The Ghost",
+   "note": "S.A.S.H pres. fabric by night. The page gives one bill for the day and the night, so it does not say who played at night",
+   "venue": "Home The Venue",
+   "area": "Darling Harbour",
+   "place": "Sydney",
+   "source": "https://greenwoodhotel.com/s-a-s-h-x-fabric-seth-troxler/",
+   "verified": false
+  },
+  {
+   "date": "2026-01-25",
+   "artist": "Lost Sundays Block Party",
+   "note": "DJ Seinfeld, X-Coast, Ned Bennett, Locklead, D Stone and more",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/lost-sundays-block-party-january-25-ft-dj-seinfeld-x-coast-ned-bennett-lock/187356",
+   "verified": true
+  },
+  {
+   "date": "2026-01-31",
+   "artist": "Peggy Gou",
+   "venue": "Carriageworks",
+   "area": "Eveleigh",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/peggygou",
+   "verified": true
+  },
+  {
+   "date": "2026-01-31",
+   "artist": "Hugel",
+   "venue": "Greenwood Hotel",
+   "area": "North Sydney",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/tmrw-music-pres-hugel/186360",
+   "verified": true
+  },
+  {
+   "date": "2026-01-31",
+   "artist": "Hugel",
+   "note": "Above, after his day party at the Greenwood Hotel; from Mixmag (8 Jan 2026)",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://mixmagde.com/read/inside-ivy-sydneys-expansive-summer-program-at-australias-iconic-open-air-venue-news",
+   "verified": false
+  },
+  {
+   "date": "2026-02-01",
+   "artist": "Francis Mercier",
+   "note": "Movement Festival",
+   "venue": "Greenwood Hotel",
+   "area": "North Sydney",
+   "place": "Sydney",
+   "source": "https://greenwoodhotel.com/movement-fest-francis-mercier/",
+   "verified": true
+  },
+  {
+   "date": "2026-02-03",
+   "artist": "SOFI TUKKER",
+   "venue": "Roundhouse",
+   "area": "Kensington",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/sofitukker",
+   "verified": true
+  },
+  {
+   "date": "2026-02-06",
+   "artist": "Bryan Kearney",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/fri-6-feb-wao-superclub-ivy/190449",
+   "verified": true
+  },
+  {
+   "date": "2026-02-07",
+   "artist": "Night Tales",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/above-%E2%80%94-february-7-ft-night-tales/187033",
+   "verified": true
+  },
+  {
+   "date": "2026-02-21",
+   "artist": "Space 92",
+   "venue": "Greenwood Hotel",
+   "area": "North Sydney",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/space-92-fr-sydney/189491",
+   "verified": true
+  },
+  {
+   "date": "2026-03-01",
+   "artist": "Alok",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/alok/187827",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "Job Jobse, Palms Trax",
+   "note": "Day party in the courtyard",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/job-jobse-palms-trax/190835",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "LO'99",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/above-%E2%80%94-march-7-ft-lo99/187039",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "Disco Lines",
+   "venue": "Roundhouse",
+   "area": "Kensington",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/disco-lines/184455",
+   "verified": true
+  },
+  {
+   "date": "2026-03-08",
+   "artist": "Yung Singh, Girls Don't Sync",
+   "note": "Lost Sundays",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/lost-sundays-march-8-ft-yung-singh-girls-dont-sync/187361",
+   "verified": true
+  },
+  {
+   "date": "2026-03-13",
+   "artist": "Sister Bliss (Faithless)",
+   "note": "Faithless after-party, DJ set",
+   "venue": "Home The Venue",
+   "area": "Darling Harbour",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/faithlessdjset",
+   "verified": true
+  },
+  {
+   "date": "2026-03-14",
+   "artist": "Electric Paddy",
+   "note": "Kimmic, Multunes, Mëro",
+   "venue": "Greenwood Hotel",
+   "area": "North Sydney",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/electric-paddy-greenwood-sydney/190850",
+   "verified": true
+  },
+  {
+   "date": "2026-03-15",
+   "artist": "Lost Sundays Block Party",
+   "note": "Benwal b2b Kyle Starkey, Sally C, Special Request, Vladimir Dubyshkin, The Trip and more",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/lost-sundays-block-party-march-15-ft-benwal-b2b-kyle-starkey-sally-c-the-tri/187360",
+   "verified": true
+  },
+  {
+   "date": "2026-03-20",
+   "artist": "Lane 8",
+   "venue": "Roundhouse",
+   "area": "Kensington",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/lane8",
+   "verified": true
+  },
+  {
+   "date": "2026-03-21",
+   "artist": "Orkestrated",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/above-%E2%80%94-march-21-ft-orkestrated/187041",
+   "verified": true
+  },
+  {
+   "date": "2026-03-27",
+   "artist": "Mau P",
+   "venue": "Roundhouse",
+   "area": "Kensington",
+   "place": "Sydney",
+   "source": "https://untitledgroup.com.au/events-tours/maup",
+   "verified": true
+  },
+  {
+   "date": "2026-03-28",
+   "artist": "Jack Marlow",
+   "venue": "Ivy",
+   "area": "Sydney CBD",
+   "place": "Sydney",
+   "source": "https://www.moshtix.com.au/v2/event/above-%E2%80%94-march-28-ft-jack-marlow/187042",
+   "verified": true
+  },
+  {
+   "date": "2026-01-03",
+   "artist": "I Hate Models, Patrick Mason, Pegassi",
+   "venue": "PICA",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/ihatemodels",
+   "verified": true
+  },
+  {
+   "date": "2026-01-03",
+   "artist": "Jamie Jones",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-09",
+   "artist": "Chris Stussy, Prospa b2b Josh Baker",
+   "venue": "PICA",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/chrisstussy",
+   "verified": true
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Folamour",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-16",
+   "artist": "¥ØU$UK€ ¥UK1MAT$U",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-17",
+   "artist": "CamelPhat",
+   "venue": "Riviera Beach Club",
+   "area": "Elwood",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/camelphat",
+   "verified": true
+  },
+  {
+   "date": "2026-01-17",
+   "artist": "¥ØU$UK€ ¥UK1MAT$U",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-31",
+   "artist": "Patrick Topping",
+   "note": "On the balcony",
+   "venue": "Riviera Beach Club",
+   "area": "Elwood",
+   "place": "Melbourne",
+   "source": "https://thickasthieves.com.au/events/patrick-topping-uk-melbourne-day-party",
+   "verified": true
+  },
+  {
+   "date": "2026-02-01",
+   "artist": "Solardo",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://thickasthieves.com.au/events/solardo-revolver-1st-feb",
+   "verified": true
+  },
+  {
+   "date": "2026-02-08",
+   "artist": "Victor Ruiz",
+   "note": "RA page read in the search index only",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://ra.co/events/2352928",
+   "verified": false
+  },
+  {
+   "date": "2026-02-13",
+   "artist": "Sub Focus",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-02-15",
+   "artist": "Ely Oaks",
+   "note": "RA page read in the search index only",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://ra.co/events/2368890",
+   "verified": false
+  },
+  {
+   "date": "2026-02-27",
+   "artist": "Alok, Nicole Moudaber, Space 92, Space Motion",
+   "note": "Eat The Beat Festival",
+   "venue": "Riviera Beach Club",
+   "area": "Elwood",
+   "place": "Melbourne",
+   "source": "https://www.eventbrite.com.au/e/eat-the-beat-festival-2026-alok-nicole-moudaber-space-92-space-motion-tickets-1903355269849",
+   "verified": true
+  },
+  {
+   "date": "2026-02-28",
+   "artist": "Sammy Virji",
+   "note": "Untitled Group's own page confirms Faster Horses there that night",
+   "venue": "PICA",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.linesapp.co/event/sammy-virji-2026-02-28-pica-melbourne",
+   "verified": false
+  },
+  {
+   "date": "2026-03-01",
+   "artist": "Sally C",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/sally-c----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-06",
+   "artist": "Saoirse",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/saoirse----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-06",
+   "artist": "Disco Lines",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://www.thetimberyard.com.au/events/past-events",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "Vikkstar",
+   "venue": "Riviera Beach Club",
+   "area": "Elwood",
+   "place": "Melbourne",
+   "source": "https://thickasthieves.com.au/events/vikkstar-melbourne-march-7th",
+   "verified": true
+  },
+  {
+   "date": "2026-03-12",
+   "artist": "Palms Trax",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/palms-trax----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-13",
+   "artist": "Special Request",
+   "venue": "Revolver Upstairs",
+   "area": "Prahran",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/special-request----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-14",
+   "artist": "Faithless",
+   "note": "Live",
+   "venue": "PICA",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/faithless",
+   "verified": true
+  },
+  {
+   "date": "2026-03-21",
+   "artist": "Lane 8",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/lane8",
+   "verified": true
+  },
+  {
+   "date": "2026-03-28",
+   "artist": "Mau P",
+   "venue": "The Timber Yard",
+   "area": "Port Melbourne",
+   "place": "Melbourne",
+   "source": "https://untitledgroup.com.au/events-tours/maup",
+   "verified": true
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Belters Only",
+   "venue": "Port Beach Brewery",
+   "area": "North Fremantle",
+   "place": "Perth",
+   "source": "https://thickasthieves.com.au/events/belters-only-perth-january-10th",
+   "verified": true
+  },
+  {
+   "date": "2026-01-24",
+   "artist": "Hugel",
+   "note": "Read in the search index only",
+   "venue": "Ice Cream Factory",
+   "area": "Northbridge",
+   "place": "Perth",
+   "source": "https://www.bandsintown.com/e/1037070788-hugel-at-ice-cream-factory",
+   "verified": false
+  },
+  {
+   "date": "2026-01-29",
+   "artist": "SOFI TUKKER",
+   "venue": "Ice Cream Factory",
+   "area": "Northbridge",
+   "place": "Perth",
+   "source": "https://untitledgroup.com.au/events-tours/sofitukker",
+   "verified": true
+  },
+  {
+   "date": "2026-02-28",
+   "artist": "Carl Cox & Eric Powell's Mobile Disco",
+   "note": "The ticket page says Saturday 28 February; RA says Friday 27 February",
+   "venue": "Ice Cream Factory",
+   "area": "Northbridge",
+   "place": "Perth",
+   "source": "https://www.eventbrite.com.au/e/carl-cox-eric-powells-mobile-disco-tickets-1973033698906",
+   "verified": true
+  },
+  {
+   "date": "2026-02-28",
+   "artist": "Danilo Plessow (Motor City Drum Ensemble), Osunlade",
+   "note": "Songkick page read in the search index only",
+   "venue": "Port Beach Brewery",
+   "area": "North Fremantle",
+   "place": "Perth",
+   "source": "https://www.songkick.com/concerts/42995218-danilo-plessow-at-port-beach-brewery",
+   "verified": false
+  },
+  {
+   "date": "2026-03-01",
+   "artist": "Chicane",
+   "note": "Oztix page read in the search index only; it now sends to Oztix's home page",
+   "venue": "Port Beach Brewery",
+   "area": "North Fremantle",
+   "place": "Perth",
+   "source": "https://tickets.oztix.com.au/outlet/event/5c5071c6-747c-4706-9cb7-30f7aeeec2d4",
+   "verified": false
+  },
+  {
+   "date": "2026-03-14",
+   "artist": "Girls Don't Sync",
+   "venue": "The Court",
+   "area": "Northbridge",
+   "place": "Perth",
+   "source": "https://untitledgroup.com.au/events-tours/girls-dont-sync----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-15",
+   "artist": "Palms Trax",
+   "venue": "Port Beach Brewery",
+   "area": "North Fremantle",
+   "place": "Perth",
+   "source": "https://untitledgroup.com.au/events-tours/palms-trax----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-03-21",
+   "artist": "Benwal",
+   "venue": "Port Beach Brewery",
+   "area": "North Fremantle",
+   "place": "Perth",
+   "source": "https://untitledgroup.com.au/events-tours/benwal----2026-aus-tour",
+   "verified": true
+  },
+  {
+   "date": "2026-01-02",
+   "artist": "Omar+, Kilimanjaro, Syreeta",
+   "note": "Someone Somewhere",
+   "venue": "Summa House",
+   "area": "Fortitude Valley",
+   "place": "Brisbane",
+   "source": "https://megatix.com.au/events/someone-somewhere-presa-z-kilimanjaro-omar-specialguest-syreeta",
+   "verified": true
+  },
+  {
+   "date": "2026-01-03",
+   "artist": "DJ HEARTSTRING",
+   "note": "RADAR Brisbane 2026; the venue's own list confirms the party and date, not the act",
+   "venue": "Superordinary",
+   "area": "Hamilton",
+   "place": "Brisbane",
+   "source": "https://ra.co/events/2327197",
+   "verified": false
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Fish56Octagon",
+   "note": "River boat party, boarding at New Farm Park",
+   "venue": "OASIS Brisbane",
+   "area": "Brisbane City",
+   "place": "Brisbane",
+   "source": "https://www.eventbrite.com.au/e/oasis-proudly-presents-fish56octagon-saturday-10th-january-tickets-1762999863049",
+   "verified": true
+  },
+  {
+   "date": "2026-02-22",
+   "artist": "Traumer",
+   "note": "S.A.S.H x Someone Somewhere",
+   "venue": "Summa House",
+   "area": "Fortitude Valley",
+   "place": "Brisbane",
+   "source": "https://events.humanitix.com/s-a-s-h-brisbane-x-someone-somewhere-traumer-sun-22nd-feb",
+   "verified": true
+  },
+  {
+   "date": "2026-03-20",
+   "artist": "Felix da Housecat, Digitalism",
+   "note": "Summa Classics",
+   "venue": "Summa House",
+   "area": "Fortitude Valley",
+   "place": "Brisbane",
+   "source": "https://megatix.com.au/events/summa-classics-ft-felix-da-housecat-digitalism",
+   "verified": true
   }
  ],
  "nothing_found": [
