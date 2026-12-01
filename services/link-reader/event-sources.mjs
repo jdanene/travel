@@ -1,4 +1,5 @@
-// The clubs whose own sites the events check reads, one source per club.
+// The pages the events check reads, so the group hears who is playing at
+// the trip's clubs wherever it is announced (README.md, "What it is for").
 // This file is the only place that names them, and their hosts are the
 // only hosts the check opens. It does not fetch anything.
 //

@@ -31,6 +31,14 @@ Checked by hand on 25 Nov 2026: `vt.tiktok.com/ZS9bVfWa6`, `vm.tiktok.com/ZMkyTW
 
 ## The events check
 
+**What it is for.** It tells the group who is playing at the clubs the trip targets, as soon as it is announced, wherever it is announced, so nobody has to look. (Owner, 1 Dec 2026: "Don't add useless rules capture my intent of what the check is for"; before it, "our app hasnt found any more events" and "find who played in that city during this time last year to figure out the clubs we should target".)
+
+- **Every target is covered.** A club's own site is only one place. When it lists no nights, read the page that does: its ticket seller, its promoter, the hotel or venue group that runs it, or a listings page for that club.
+- **A missed show is worse than an extra one.** Do not leave a place out because of the style of its music, or because some of its nights may not fit. A friend can remove what does not fit.
+- **It skips only what nobody would call a show at a club** (a market, a football game, a night with no act yet) **and what the trip already lists.**
+- **It adds no other rule.** A found show is treated as any other: its venue decides whether it is a Big night. Before adding a rule, say which of these lines it serves; if it serves none, leave it out.
+- **A place stays uncovered only when every page that announces its nights is behind a login, a block or a robots.txt rule that covers the check.** The check never gets round those. Say in the table which pages were tried.
+
 `GET <function URL>?check=events` answers `{ ok: true, checkedAt, events, failed }`:
 
 - `events`: at most 100, by date, each `{ destination, venue, area, date, artist, link, image?, startTime?, endTime? }`, dated 25 Jan to 31 Mar 2027. `link` is the https page the event came from. `image`, when the club gives one, is the night's picture: an absolute https address of at most 500 characters, never fetched by the check. It comes from the Event data's `image` (an address, a list, or an ImageObject's `url`), else, on a one-night page the check already opens (Savaya), that page's `og:image`; from Potato Head's feed (`Image`, else `Thumbnail`); from CÉ LA VI's featured picture; from Café del Mar Bali's card picture (the `<img>` whose alt text is the event's name). Savaya, Illuzion Phuket, Zouk, Potato Head, CÉ LA VI, Café del Mar Bali and Superordinary give one; CLUB SEEN's Event data has no image; Café del Mar Phuket, Klymax, Desa Kitsuné, the Full Moon Party and Marquee (its feed is asked only for the title, date and link, and a picture would need a second request per night) give none. The app saves it as the show's `photoUrl`.
