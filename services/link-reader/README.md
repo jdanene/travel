@@ -36,7 +36,8 @@ Checked by hand on 25 Nov 2026: `vt.tiktok.com/ZS9bVfWa6`, `vm.tiktok.com/ZMkyTW
 - **Every target is covered.** A club's own site is only one place. When it lists no nights, read the page that does: its ticket seller, its promoter, the hotel or venue group that runs it, or a listings page for that club.
 - **A missed show is worse than an extra one.** Do not leave a place out because of the style of its music, or because some of its nights may not fit. A friend can remove what does not fit.
 - **It skips only what nobody would call a show at a club** (a market, a football game, a night with no act yet) **and what the trip already lists.**
-- **It adds no other rule.** A found show is treated as any other: its venue decides whether it is a Big night. Before adding a rule, say which of these lines it serves; if it serves none, leave it out.
+- **A Big night is decided by who plays, never by the venue, the source or how many dates there are** (`design/app/README.md`, exception 54).
+- **It adds no other rule.** Before adding a rule, say which of these lines it serves; if it serves none, leave it out.
 - **A place stays uncovered only when every page that announces its nights is behind a login, a block or a robots.txt rule that covers the check.** The check never gets round those. Say in the table which pages were tried.
 
 `GET <function URL>?check=events` answers `{ ok: true, checkedAt, events, failed }`:

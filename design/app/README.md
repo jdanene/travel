@@ -144,4 +144,11 @@ Content, order, words and icons come from the mocks. Use their words exactly: gr
 
 52. **What the events check is for.** (Owner, 1 Dec 2026: "Why is the daily check restricted to one club", "Don't add useless rules capture my intent of what the check is for".) It tells the group who is playing at the clubs the trip targets, as soon as it is announced, wherever it is announced, so nobody has to look. Rules that only made it miss shows (a club's own site only, one music style, finds kept out of Big nights) are not added. `services/link-reader/README.md`, "What it is for", is the one full statement.
 
+54. **What a Big night is.** (Owner, 1 Dec 2026: "If it's a big night it's a big night", "big nights are international djs always", "Or music fest that have international djs", "Or a special case like full moon".) This replaces every earlier rule for a Big night (items 23, 50 and 51, plan D18 and D19). A show is a Big night when it is one of these:
+    - **an international DJ plays**: a DJ known beyond the country of the show, at any venue, of any size;
+    - **a music festival** has international DJs;
+    - **a special case**: the Full Moon Party.
+
+    Nothing else counts. The venue, the style, how many dates an act plays, "sold out" and "not confirmed" neither make a Big night nor stop one. Calvin Harris's ten shows are ten Big nights. A show that is not confirmed still says so. A club is `big` when international DJs play there; that decides only whether the club shows under "Big nights" when it has no show of its own. A friend can still add or remove the tag on any show (item 23).
+
 Record a new exception here, in the same commit as the code that makes it.
