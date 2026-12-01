@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
-import { buzz } from "../../../lib/buzz";
 import type { WriteResult } from "../../../lib/db";
 import { idFromName } from "../../../lib/ids";
 import { placeName } from "../../../lib/place";
@@ -51,8 +50,8 @@ interface PartiesBlockProps {
  * The Events module (code: parties), opened in place (12/5) with the
  * content of screen 20/7: "Who's playing", then each country with its cities under it, Australia last
  * (groupByCountry, exception 57). A city is one row, its name and how many events the filters leave it,
- * and is closed at first; a tap opens or closes it, and "Expand all" or "Collapse all" does every listed
- * city. An open city holds every venue the trip knows with its picture as its icon when it has one, and its shows (weekly
+ * and is closed at first; a tap opens or closes it.
+ * An open city holds every venue the trip knows with its picture as its icon when it has one, and its shows (weekly
  * ones first, then by date), with the last-year line where a weekend is
  * empty and "Last season:" under a venue with nothing announced. Open from
  * the start; it never waits on the dates. A tap on a show opens its sheet.
@@ -90,7 +89,6 @@ interface PartiesBlockProps {
  * Examples (checked on the emulator at 375 px and 1650 px):
  *   the seeded trip  → "Big nights" picked; Indonesia: Bali, closed; Thailand: Koh Phangan, closed
  *   tap "Bali"       → Savaya with its picture, then Atlas Beach Club … Potato Head with nothing announced; a second tap closes it
- *   tap "Expand all" → every city open; the button reads "Collapse all"
  *   tap "All · 27"   → Bali: Mrs Sippy … Savaya, then the venues with nothing announced; Koh Phangan: Eden Garden, Half Moon Festival, … Haad Rin Beach
  *   tap "Peggy Gou"  → the show sheet; its place row opens the Map on Savaya with its card open
  *   the "See on the map" row under the list (the event sheet's map row: mark, words, chevron) → the Map with every place
@@ -136,8 +134,6 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
   const here = (destination: string) => inCountry(country, destinationNames, destination);
   // The country and the tag combine: Thailand and Big nights list the Big nights in Thailand.
   const groups = eventsList(shows, known, filter, tags).filter((group) => here(group.destination));
-  const listed = groups.map((group) => group.destination);
-  const allOpen = listed.every((city) => cities.open.has(city));
   // A row the friend just added or edited stays in sight: its city opens, and another country than the picked one opens "All countries".
   const keepInSight = (destination: string) => {
     if (!here(destination)) setCountry("all");
@@ -265,18 +261,6 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
             ? "Nothing announced yet."
             : `No events tagged yet${country === "all" ? "" : ` in ${country}`}.${viewer.memberId === null ? "" : " Open an event to add it."}`}
         </p>
-      )}
-      {listed.length > 1 && (
-        <button
-          type="button"
-          className="pill cities-all"
-          onClick={() => {
-            buzz();
-            cities.fold(listed, !allOpen);
-          }}
-        >
-          {allOpen ? "Collapse all" : "Expand all"}
-        </button>
       )}
       {groupByCountry(destinationNames, groups).map(({ country: land, cities: inIt }) => (
         <section key={land ?? ""} className="country" aria-label={land}>

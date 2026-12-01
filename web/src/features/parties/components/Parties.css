@@ -44,13 +44,9 @@
 .city-head .sub { flex: none; font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .city-head svg.i { flex: none; color: var(--mut); transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .city-head[aria-expanded="true"] svg.i { transform: rotate(90deg); }
-/* "Expand all" is the filters' own pill, over the chevrons it works, with the cities' press. */
-.pill.cities-all { position: relative; display: flex; width: fit-content; margin: 0.875rem 0 -0.5rem auto; transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); touch-action: manipulation; }
-@media (hover: hover) { .pill.cities-all:hover { background: var(--soft); } .city-head:hover { background: var(--line); } }
+@media (hover: hover) { .city-head:hover { background: var(--line); } }
 .city-head:active { transform: scale(0.97); background: var(--line); }
-.pill.cities-all::before { content: ""; position: absolute; inset: -0.5rem; } /* A target at least 44 px tall. */
-.pill.cities-all:active { transform: scale(0.93); background: var(--line); }
-.pill.cities-all:focus-visible, .city-head:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
+.city-head:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
 /* A city eases open and shut as a module does (Home.css): the fold's row grows from 0fr to 1fr and its venues fade in.
    It clips downwards only, so a focus ring at a row's side still shows, and no scroll can move what is inside. */
 .city-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease-out; }
@@ -60,8 +56,8 @@
 .city-body { padding-bottom: 0.75rem; transform: translateY(-1.5rem); transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1); }
 .city.shown .city-body { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .city-head, .city-head svg.i, .pill.cities-all, .city-fold, .city-body { transition: none; }
-  .city-head:active, .pill.cities-all:active { transform: none; }
+  .city-head, .city-head svg.i, .city-fold, .city-body { transition: none; }
+  .city-head:active { transform: none; }
 }
 .venue { margin: 0.875rem 0 0.25rem; }
 .venue b { font-size: 1.0625rem; }
