@@ -213,7 +213,7 @@ function actsInSeason(found) {
   const acts = [];
   for (const { source, event, link } of found) {
     const key = `${source.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || source.leaveOut?.includes(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
+    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;

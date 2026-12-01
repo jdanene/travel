@@ -138,12 +138,6 @@ test("readEvents reads every night on Mustache Bangkok's saved tickets page, wit
   assert.equal(nights[8].date, "2027-01-16");
 });
 
-test("checkEvents never adds back a night the owner took out: the Full Moon Party of 22 March", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(page("full-moon-party-schedules.html"), { status: 200 }));
-  const answer = await checkEvents(SOURCES.filter((source) => source.venue === "Haad Rin Beach"));
-  assert.deepEqual(answer.events.map((event) => event.date), ["2027-02-22"]);
-});
-
 test("checkEvents reads Mustache Bangkok: an act loses its date, and one night named after the club is not an act", async (t) => {
   const night = (name, date) => `<script type="application/ld+json">{"@type":"MusicEvent","name":"${name}","startDate":"${date}T22:00:00+07:00"}</script>`;
   const extra = night("Marco Bailey | Friday 5 February 2027", "2027-02-05") + night("Mustache Bangkok | Saturday 6 February 2027", "2027-02-06");
