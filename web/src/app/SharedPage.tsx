@@ -4,7 +4,7 @@ import { FlyerTitle } from "../components/FlyerHead";
 import { Notice } from "../components/Notice";
 import { PollPage } from "../features/activity/components/PollPage";
 import { crewOf } from "../features/crew/api/crew";
-import { useEventsFilter } from "../features/parties/components/EventsFilter";
+import { useEventsFilter, useOpenCities } from "../features/parties/components/EventsFilter";
 import { EventPage } from "../features/parties/components/EventPage";
 import { PartiesBlock } from "../features/parties/components/PartiesBlock";
 import { tagChips, tripTags } from "../features/parties/lib/tags";
@@ -134,10 +134,11 @@ export function SharedPoll({ tripId, pollId, trip, uid, offline }: SharedTrip & 
  *
  * Inputs: tripId, trip.
  * Output: the card with the list.
- * Examples (checked on the emulator): "Big nights" picked, Bali, Indonesia first; tap Peggy Gou → /trip/<id>/events/<showId>
+ * Examples (checked on the emulator): "Big nights" picked, Indonesia and its Bali first, closed; tap Bali, then Peggy Gou → /trip/<id>/events/<showId>
  */
 function EveryEvent({ tripId, trip }: { tripId: string; trip: Trip }) {
   const [filter, setFilter] = useEventsFilter(tagChips(tripTags(trip)));
+  const cities = useOpenCities();
   return (
     <section className="fb shared-list" aria-label="Events">
       <div className="fb-body">
@@ -148,6 +149,7 @@ function EveryEvent({ tripId, trip }: { tripId: string; trip: Trip }) {
           isOrganizer={false}
           filter={filter}
           onFilter={setFilter}
+          cities={cities}
           eventHref={(id) => eventsLink("", tripId, id)}
         />
       </div>

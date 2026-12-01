@@ -145,8 +145,9 @@ export interface KnownVenue {
 }
 
 /**
- * Orders the list as the Events module draws it: by destination, then
- * venue, then date. Every known venue shows, so a friend sees each club
+ * Groups shows by destination, venue and date, and orders the venues as the
+ * Events module draws them; the module orders the destinations itself, by
+ * country (byCountryThenCity in countries.ts). Every known venue shows, so a friend sees each club
  * even before it announces anything. Venues with a show this year come
  * first, by their first night (a weekly show counts from its first night),
  * then the rest by name. Venue spellings that differ only by case or spaces
@@ -154,7 +155,7 @@ export interface KnownVenue {
  *
  * Inputs: shows — parties/shows as the database holds it; may be empty.
  * known — the venues of places/venues; may be empty.
- * Output: destinations by id (the database keeps them in that order too).
+ * Output: destinations by id.
  * Inside a venue, weekly shows come first, then dated shows by date, then
  * artist. A known venue without shows has an empty list. Nothing at all,
  * no groups.

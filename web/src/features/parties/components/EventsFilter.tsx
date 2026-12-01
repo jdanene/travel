@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Icon } from "../../../components/Icon";
 import type { WriteResult } from "../../../lib/db";
+import type { DestinationId } from "../../../types/trip";
 import { pickCountry, type CountryFilter } from "../lib/countries";
 import { pickFilter, tagSlug, type EventsFilter, type TagChip } from "../lib/tags";
 
@@ -45,6 +46,55 @@ export function useEventsCountry(chips: string[]): [CountryFilter, (next: Countr
   return [pickCountry(stored, chips), choose];
 }
 
+/** The cities that stand open in the Events list, and a way to open or close some of them. */
+export interface OpenCities {
+  open: ReadonlySet<DestinationId>;
+  fold: (cities: DestinationId[], open: boolean) => void;
+}
+
+/**
+ * The open cities this page left with, when "Back" returns to it. They stay
+ * with the page's place in the tab's history, so a new visit and a reload
+ * have none.
+ *
+ * Inputs: none; it reads the browser's history.
+ * Output: the cities' ids; empty when this is not a return, or nothing was kept.
+ * Examples (checked on the emulator): the shared list with Phuket open, its first event, "Back" → ["phuket"]; reload → []
+ */
+function citiesOnBack(): DestinationId[] {
+  const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  const kept: unknown = visit?.type === "back_forward" ? window.history.state?.openCities : undefined;
+  return Array.isArray(kept) ? kept.filter((id) => typeof id === "string") : [];
+}
+
+/**
+ * Which cities stand open in the Events list on this visit. All start
+ * closed (owner, 1 Dec 2026: "start as collapsed"), and so does a new visit
+ * or a reload. The page keeps this, not the list, because the list goes
+ * when another module opens: the cities are still open after the Map. On
+ * the shared list an event opens its own page, and "Back" from it finds the
+ * same cities open (citiesOnBack).
+ *
+ * Inputs: none.
+ * Output: the open cities, and fold(), which opens or closes the given ones.
+ * Examples (checked on the emulator):
+ *   open Bali, see a club on the map, open Events → Bali is open; reload → all are closed
+ *   the shared list, open Phuket, an event, "Back" → Phuket is open
+ */
+export function useOpenCities(): OpenCities {
+  const [open, setOpen] = useState<ReadonlySet<DestinationId>>(() => new Set(citiesOnBack()));
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, openCities: [...open] }, "");
+  }, [open]);
+  const fold = (cities: DestinationId[], isOpen: boolean) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      for (const city of cities) isOpen ? next.add(city) : next.delete(city);
+      return next;
+    });
+  return { open, fold };
+}
+
 /**
  * On a phone a chip row scrolls: keeps its picked chip in sight after a
  * pick, or after the row's chips change.
@@ -80,7 +130,7 @@ interface CountryChipsProps {
  * Inputs: the picked country, the countries, what a tap does.
  * Output: the row, heard as the group "Country"; or nothing.
  * Examples (checked on the emulator at 390 px and 1650 px):
- *   events in Bali, Koh Phangan, Phuket and Singapore → All countries (filled), Indonesia, Thailand, Singapore
+ *   events in Bali, Koh Phangan, Phuket and Singapore → All countries (filled), Indonesia, Singapore, Thailand
  *   events in Bali only                              → no row
  */
 export function CountryChips({ country, countries, onChoose }: CountryChipsProps) {

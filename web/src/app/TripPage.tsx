@@ -16,7 +16,7 @@ import { DatesModule } from "../features/dates/components/DatesModule";
 import { StayModule } from "../features/stay/components/StayModule";
 import { LinksModule } from "../features/links/components/LinksModule";
 import type { MapDestination } from "../features/map/components/TripMap";
-import { useEventsFilter } from "../features/parties/components/EventsFilter";
+import { useEventsFilter, useOpenCities, type OpenCities } from "../features/parties/components/EventsFilter";
 import { PartiesBlock } from "../features/parties/components/PartiesBlock";
 import {
   tagChips,
@@ -109,6 +109,7 @@ function ReadyPage({
   const list = crewList(trip);
   // The Events filter; the map does not follow it, it holds every pin (design exception 24).
   const events = useEventsFilter(tagChips(tripTags(trip)));
+  const cities = useOpenCities();
   const you =
     crew.memberId && crew.member
       ? { id: crew.memberId, name: crew.member.name }
@@ -181,7 +182,13 @@ function ReadyPage({
                   openerOf={(entry) => {
                     const target = moduleOf(entry);
                     if (target === "crew") return () => setCrewOpen(true);
-                    return target ? () => openModule(target) : undefined;
+                    if (!target) return undefined;
+                    return () => {
+                      // A line about an event opens Events with that event's city open.
+                      const show = target === "parties" && entry.ref ? trip.parties?.shows?.[entry.ref] : undefined;
+                      if (show) cities.fold([show.destination], true);
+                      openModule(target);
+                    };
                   }}
                 />
               )
@@ -193,6 +200,7 @@ function ReadyPage({
                 crew,
                 openModule,
                 events,
+                cities,
                 { pin: mapFocus, clear: () => setMapFocus(null) },
                 (place) => {
                   setMapFocus(place ? `${place.kind}:${place.id}` : null);
@@ -246,7 +254,7 @@ function ReadyPage({
  *
  * Inputs: the trip id, the trip, the crew view of this device, the events
  * check (its line sits at the foot of Events for the organizer), a way to
- * open another module, the Events filter, the pin the map should open on, and a way to open
+ * open another module, the Events filter and its open cities, the pin the map should open on, and a way to open
  * the map (on one place, or as it was).
  * Output: the content for each module; null until its ticket fills it.
  * Examples (checked on screen): the Dates slot holds the Dates module.
@@ -294,6 +302,7 @@ function moduleSlots(
   crew: CrewView,
   openModule: (id: ModuleId) => void,
   [filter, setFilter]: [EventsFilter, (next: EventsFilter) => void],
+  cities: OpenCities,
   mapFocus: { pin: string | null; clear: () => void },
   seeMap: (place?: MapPlace) => void,
 ): Record<ModuleId, ReactNode> {
@@ -331,6 +340,7 @@ function moduleSlots(
           onSeeMap={seeMap}
           filter={filter}
           onFilter={setFilter}
+          cities={cities}
         />
         {/* The daily events check runs on its own; the owner asked for no button (24 Nov 2026). */}
       </>
