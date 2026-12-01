@@ -88,7 +88,7 @@ test("checkEvents keeps acts in the window (from 25 Jan), with Savaya's doors ti
     { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-01-31", artist: "ZAMNA", link: "https://www.savaya.com/event-calendar/january-31-2027", image: "https://cdn.example/zamna.jpg", startTime: "15:00", big: true },
     { destination: "bali", venue: "Savaya", area: "Uluwatu", date: "2027-02-13", artist: "PEGGY GOU", link: "https://www.savaya.com/event-calendar/february-13-2027", image: "https://cdn.prod.website-files.com/5fc4ae7214179129b5354a52/6afea999f59517af1893a1e8_270213_SAVAYA_LAW-OF-THE-JUNGLE_PEGGY-GOU-Generic_WEB-Main-Event.webp", big: true },
   ]);
-  assert.deepEqual(answer.failed, [{ venue: "Down Club", reason: "unreadable" }]);
+  assert.deepEqual(answer.failed, [{ venue: "Down Club", reason: "unreadable", page: "https://down.example/events" }]);
   assert.ok(!opened.some((url) => url.includes("whatsform")), "opens no other host");
 });
 
@@ -112,7 +112,7 @@ test("checkEvents reads a list's next pages, and every month of a feed, when the
     ["2027-02-03", "Zumana Bali", "HUGEL"],
     ["2027-03-13", "Savaya", "FISHER"],
   ]);
-  assert.deepEqual(answer.failed, [{ venue: "Zumana Bali", reason: "unreadable" }]);
+  assert.deepEqual(answer.failed, [{ venue: "Zumana Bali", reason: "unreadable", page: zumana.url }]);
 });
 
 test("checkEvents reads CLUB SEEN: O BEACH IBIZA on all three Sundays, and an act loses its subtitle", async (t) => {
@@ -135,7 +135,7 @@ test("checkEvents reads CLUB SEEN: O BEACH IBIZA on all three Sundays, and an ac
 test("checkEvents reports CLUB SEEN as unreadable when its page refuses the request", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response("Method Not Allowed", { status: 405 }));
   const answer = await checkEvents([clubSeen]);
-  assert.deepEqual(answer, { ...answer, events: [], failed: [{ venue: "CLUB SEEN", reason: "unreadable" }] });
+  assert.deepEqual(answer, { ...answer, events: [], failed: [{ venue: "CLUB SEEN", reason: "unreadable", page: clubSeen.url }] });
 });
 
 test("readEvents reads every night on Mustache Bangkok's saved tickets page, with its picture and times", () => {
@@ -253,6 +253,21 @@ test("checkEvents puts a promoter's shows at the trip's venues, keeps an act on 
   assert.deepEqual(answer.failed, []);
 });
 
+test("checkEvents finds Ivy in Fuzzy's list, and says which of The Timber Yard's two pages failed", async (t) => {
+  const fuzzy = SOURCES.find((source) => source.venue === "Fuzzy");
+  const listing = SOURCES.find((source) => source.url === "https://concerts50.com/venues/australia/port-melbourne/the-timber-yard");
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url === listing.url ? new Response("", { status: 403 }) : new Response(page(url === fuzzy.url ? "fuzzy-events.html" : "timber-yard-upcoming.html"), { status: 200 }),
+  );
+  const answer = await checkEvents([timberYard, fuzzy, listing]);
+  assert.deepEqual(answer.events.map((event) => `${event.date} ${event.venue}: ${event.artist}`), [
+    "2027-01-30 Ivy: BENNY BENASSI & FEDDE LE GRANDE",
+    "2027-02-06 The Timber Yard: Chicane",
+    "2027-02-20 The Timber Yard: Charlie Sparks - Elektra",
+  ]);
+  assert.deepEqual(answer.failed, [{ venue: "The Timber Yard", reason: "unreadable", page: listing.url }]);
+});
+
 test("eventImage takes a list, an ImageObject with a relative url, and refuses http", () => {
   assert.equal(eventImage(["https://cdn.example/a.png"], "https://club.example/events"), "https://cdn.example/a.png");
   assert.equal(eventImage({ "@type": "ImageObject", url: "/b.jpg" }, "https://club.example/events"), "https://club.example/b.jpg");
@@ -314,7 +329,7 @@ test("checkEvents keeps a party named after itself, finds Yona by a title, and r
     "2027-02-26 Stayfly: Awakenest Festival",
   ]);
   // Half Moon's 2027 page is not there yet; its 2026 page still counts.
-  assert.deepEqual(answer.failed, [{ venue: "Half Moon Festival", reason: "unreadable" }]);
+  assert.deepEqual(answer.failed, [{ venue: "Half Moon Festival", reason: "unreadable", page: "https://www.halfmoonfestival.com/2027-dates" }]);
 });
 
 test("Asia's venues are found under the names the pages use", () => {

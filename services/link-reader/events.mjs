@@ -48,8 +48,9 @@ const PLACEHOLDER = /^(?:(?:special|secret|mystery|surprise) guests?|tba|tbc|to 
  *              guest" or "TBA", or after the club itself, alone or with a weekday ("Mustache Bangkok", "Zumana Monday"),
  *              is left out: it is not an act. A party that is itself the
  *              show ("Half Moon Festival", a source's parties) is kept.
- *   failed     [{ venue, reason }], one entry per source that failed, with
- *              the reader's reasons ("not_allowed", "unreadable",
+ *   failed     [{ venue, reason, page }], one entry per source that failed.
+ *              page is the address that failed first, because two sources
+ *              can share a venue's name. reason is one of the reader's ("not_allowed", "unreadable",
  *              "timeout"). "unreadable" also means the page lists no event
  *              and links to none, has none with the venue's music label (a
  *              source's only), or its list reader does not recognise it
@@ -60,14 +61,14 @@ const PLACEHOLDER = /^(?:(?:special|secret|mystery|surprise) guests?|tba|tbc|to 
  *   checkEvents() → { ok: true, failed: [], events: [PEGGY GOU 13 Feb, BABY J 14 Feb,
  *     FRANKY RIZARDO 20 Feb, ANTS 27 Feb, BEN BÖHMER 28 Feb, all at Savaya] }
  *     (its 26 other nights in the season are house nights and "Special guest")
- *   checkEvents() with Savaya down → { ok: true, events: [], failed: [{ venue: "Savaya", reason: "unreadable" }] }
+ *   checkEvents() with Savaya down → { ok: true, events: [], failed: [{ venue: "Savaya", reason: "unreadable", page: "https://www.savaya.com/event-calendar" }] }
  */
 export async function checkEvents(sources = SOURCES) {
   const checkedAt = Date.now();
   const stopAt = checkedAt + START_PAGES_FOR_MS;
   const found = [];
   const failed = new Map();
-  const fail = (source, reason) => failed.has(source) || failed.set(source, reason);
+  const fail = (source, reason, page) => failed.has(source) || failed.set(source, { venue: source.venue, reason, page });
   // Keeps the shows at the trip's venues. A source of one venue is its own place; a source with places names one per show.
   const keep = (source, events, url) => {
     for (const event of events) {
@@ -87,7 +88,7 @@ export async function checkEvents(sources = SOURCES) {
     for (let at = 0; at < Math.min(lists.length, MAX_LISTS_PER_SOURCE); at++) {
       const page = await open(source, lists[at]);
       if (!page.ok) {
-        fail(source, page.reason);
+        fail(source, page.reason, lists[at]);
         continue;
       }
       const text = source.only ? labelledItems(page.text, source.only) : page.text;
@@ -95,7 +96,7 @@ export async function checkEvents(sources = SOURCES) {
       const events = listed ?? readEvents(text, page.url);
       const links = eventLinks(text, page.url, source);
       if (!events.length && !links.length && !listed) {
-        fail(source, "unreadable");
+        fail(source, "unreadable", lists[at]);
         continue;
       }
       keep(source, events, page.url);
@@ -108,10 +109,10 @@ export async function checkEvents(sources = SOURCES) {
   });
   await eachAtMost(AT_ONCE, pages, async ({ source, link }) => {
     const page = await open(source, link);
-    if (!page.ok) return fail(source, page.reason);
+    if (!page.ok) return fail(source, page.reason, link);
     if (source.showsOn) {
       const shows = source.showsOn(page.text, page.url);
-      return shows ? keep(source, shows, page.url) : fail(source, "unreadable");
+      return shows ? keep(source, shows, page.url) : fail(source, "unreadable", link);
     }
     // A night's own page: its event data's picture, or else the page's og:image; its event data's
     // time, or else the time the page states for the night (source.nightTime).
@@ -126,7 +127,7 @@ export async function checkEvents(sources = SOURCES) {
     checkedAt,
     // In the order of the sources, not of the answers, so the same source's link is kept every time.
     events: actsInSeason(found.sort((a, b) => sources.indexOf(a.source) - sources.indexOf(b.source))).slice(0, MAX_EVENTS),
-    failed: [...failed].map(([source, reason]) => ({ venue: source.venue, reason })),
+    failed: [...failed.values()],
   };
 }
 

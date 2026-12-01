@@ -33,7 +33,7 @@
 // data/places.json, what its page showed, and why a club is not read.
 
 import { plainHttps } from "./sites.mjs";
-import { readCafeDelMarBali, readCafeDelMarPhuket, readCeLaVi, readDesaKitsune, readDoorsOpen, readFullMoonParty, readKlymax, readEventsCalendar, readMarquee, readMoshtix, readPotatoHead, readRiviera, readTechnoAirlines, readUntitled, readZumana } from "./event-lists.mjs";
+import { readCafeDelMarBali, readCafeDelMarPhuket, readCeLaVi, readDesaKitsune, readDoorsOpen, readFullMoonParty, readKlymax, readEventsCalendar, readConcerts50, readFuzzy, readMarquee, readPica, readPotatoHead, readRiviera, readRoundhouse, readTechnoAirlines, readUntitled, readZumana } from "./event-lists.mjs";
 import { readBaligasm, readBarfunkNight, readGoabase, readHalfMoon, readMixmagAsia, readPhuketNet, readRetoxSessions, readSamuiTravelHub, readWaterfall, readZamna, readZouk } from "./event-lists.mjs";
 
 export const SOURCES = [
@@ -227,27 +227,16 @@ function australianPlaces() {
 }
 
 // The pages that announce the nights there. When two list the same name on the same night, the first one is kept, so
-// the ticket seller comes first (it gives the times and a picture), then the venues' own pages, the promoter and the
-// listings.
+// the venues' own pages come first, then the promoters and the listings.
 function australia() {
   const places = australianPlaces();
   const australian = (name) => places.find(({ venue }) => venue === name);
-  const moshtix = (name, page) => ({ ...australian(name), url: `https://www.moshtix.com.au/v2/venues/${page}`, list: readMoshtix, actName: actAlone });
+  const concerts50 = (name, page) => ({ ...australian(name), url: `https://concerts50.com/venues/australia/${page}`, list: readConcerts50, actName: actAlone });
   const season = "start_date=2027-01-25&end_date=2027-03-31&per_page=50";
   return [
-    // Each venue's page at its ticket seller: all its shows on sale, on one page (44 at the busiest one checked).
-    moshtix("Ivy", "ivy/1914"),
-    moshtix("Carriageworks", "carriageworks-nsw/925"),
-    moshtix("Greenwood Hotel", "greenwood-hotel/183"),
-    moshtix("Roundhouse", "roundhouse-sydney/756"),
-    moshtix("Home The Venue", "home-the-venue/343"),
-    moshtix("The Timber Yard", "the-timber-yard/7545"),
-    moshtix("Revolver Upstairs", "revolver-upstairs-melbourne/651"),
-    moshtix("Riviera Beach Club", "riviera-beach-club/9206"),
-    moshtix("PICA", "port-melbourne-industrial-centre-for-the-arts-pica/8896"),
-    moshtix("Ice Cream Factory", "the-ice-cream-factory/10624"),
-    moshtix("The Court", "the-court-wa/7393"),
-    moshtix("Summa House", "summa-house/9120"),
+    // Moshtix, which sells most of these venues' tickets, refuses the check's server, so each venue is read elsewhere.
+    { ...australian("Roundhouse"), url: "https://www.arc.unsw.edu.au/roundhouse/whats-on", list: readRoundhouse, actName: actAlone },
+    { ...australian("PICA"), url: "https://pica.melbourne/events", list: readPica, actName: actAlone },
     {
       ...australian("Superordinary"),
       // One card per event, the coming ones first, then the archive; each card links to a page with one Event. A card
@@ -288,6 +277,18 @@ function australia() {
       showsOn: readUntitled,
       actName: actAlone,
     },
+    // A promoter with nights at Ivy, The Timber Yard, the Roundhouse and other venues: all its events are on one page.
+    { venue: "Fuzzy", places, url: "https://fuzzy.com.au/events/", list: readFuzzy, actName: actAlone },
+    // A listings site with one page per venue. PICA's and the Roundhouse's own pages list their shows better (its PICA
+    // page has two shows that PICA's does not), so they are not read here.
+    concerts50("Ivy", "sydney/ivy-sydney"),
+    concerts50("Carriageworks", "sydney/carriageworks"),
+    concerts50("Greenwood Hotel", "north-sydney/greenwood-hotel"),
+    concerts50("Home The Venue", "sydney/home-the-venue"),
+    concerts50("The Timber Yard", "port-melbourne/the-timber-yard"),
+    concerts50("Revolver Upstairs", "prahran/revolver-nightclub"),
+    concerts50("Riviera Beach Club", "elwood/riviera-beach-club"),
+    concerts50("The Court", "perth/the-court-hotel"),
     // Club nights in each city, one page a month: the only open page with most of Port Beach Brewery's nights. The
     // page of a whole city is cut off before the season for Sydney and Melbourne.
     ...["sydney", "melbourne", "perth", "brisbane"].flatMap((city) => listedMonths(city, places)),

@@ -85,18 +85,42 @@ test("Zumana Bali: one month of its feed, an empty month, and a page that is not
 
 // ---- Australia (each page as saved on 1 Dec 2026) ----
 
-test("Moshtix: a venue's shows on sale, not the workshop or a cancelled show; none on sale is []", () => {
-  const url = "https://www.moshtix.com.au/v2/venues/roundhouse-sydney/756";
-  const html = page("moshtix-roundhouse.html");
-  const shows = lists.readMoshtix(html, url);
-  assert.deepEqual(shows.map((show) => `${show.date} ${show.name}`), ["2027-02-06 DRAMA", "2027-02-19 Josh Baker []"]);
-  const { link, image, ...rest } = shows[0];
-  assert.match(link, /^https:\/\/www\.moshtix\.com\.au\/v2\/event\/drama\/\d+$/);
-  assert.match(image, /^https:\/\/www\.moshtix\.com\.au\/uploads\/.+x600x600$/);
-  assert.deepEqual(rest, { name: "DRAMA", date: "2027-02-06", startTime: "19:00", endTime: "23:00" });
-  assert.deepEqual(lists.readMoshtix(html.replace("EventScheduled", "EventCancelled"), url).map((show) => show.name), ["Josh Baker []"]);
-  assert.deepEqual(lists.readMoshtix("<title>What's on at Summa House | Moshtix</title>", url), []);
-  assert.equal(lists.readMoshtix("<title>Page not found</title>", url), null);
+test("Roundhouse: the large card and the small ones, the year from the weekday, and not a weekly card with no date", () => {
+  const url = "https://www.arc.unsw.edu.au/roundhouse/whats-on";
+  const shows = lists.readRoundhouse(page("roundhouse-whats-on.html"), url, Date.UTC(2026, 11, 1, 12));
+  assert.deepEqual(shows.map((show) => `${show.date} ${show.name}`), ["2027-02-05 PALEFACE SWISS", "2027-02-06 DRAMA | 18+"]);
+  assert.equal(shows[0].link, "https://www.arc.unsw.edu.au/roundhouse/events/paleface-swiss");
+  assert.equal(shows[0].image, "https://www.arc.unsw.edu.au/generated/600-300/pfs-moshtix-650x300-jpg.jpg?1784978183");
+  assert.equal(lists.readRoundhouse('<article class="card"><h3 class="card-title">Free Pool Monday</h3></article>', url, now), null);
+});
+
+test("PICA: each coming card's date, name and picture, and a page with no dated card", () => {
+  const url = "https://pica.melbourne/events";
+  assert.deepEqual(lists.readPica(page("pica-events.html"), url), [
+    { name: "FKJ", date: "2027-02-26", image: "https://framerusercontent.com/images/Fs7HY3c9nm1ZAIujvFZid2TczwI.jpg?width=3300&height=3300" },
+    { name: "UNDERWORLD: CRAZY CRAZY TOUR", date: "2027-03-06", image: "https://framerusercontent.com/images/cCXjy0dlvogG8MeMd6t5z50.jpg?width=1440&height=1440" },
+  ]);
+  assert.equal(lists.readPica('<div data-framer-name="Artwork"></div><h3>A past night</h3>', url), null);
+});
+
+test("Fuzzy: each poster with the parts of its place, with and without Sydney", () => {
+  const url = "https://fuzzy.com.au/events/";
+  const [benny, greenVelvet] = lists.readFuzzy(page("fuzzy-events.html"), url);
+  assert.deepEqual(benny, { name: "BENNY BENASSI & FEDDE LE GRANDE", date: "2027-01-30", link: "https://fuzzy.com.au/events/benny_fedde/",
+    image: "https://fuzzy.com.au/wp-content/uploads/sites/3/2026/11/Screenshot-2026-11-23-at-5.35.01-pm.png", place: ["ivy Sydney", "ivy"] });
+  assert.deepEqual(greenVelvet.place, ["Gadigal", "ivy Sydney", "Gadigal", "ivy"]);
+  assert.equal(lists.readFuzzy("<h1>Events</h1>", url), null);
+});
+
+test("Concerts50: a venue's shows with no picture, not a cancelled one; none listed is []", () => {
+  const url = "https://concerts50.com/venues/australia/sydney/ivy-sydney";
+  const html = page("concerts50-ivy.html");
+  const [andreSoueid, guyJ] = lists.readConcerts50(html, url);
+  assert.deepEqual(guyJ, { name: "Return to Rio Presents GUY J", date: "2027-02-21", link: "https://concerts50.com/show/guy-j-in-sydney-tickets-feb-21-2027", startTime: "15:00" });
+  assert.deepEqual(lists.readConcerts50(html.replace("EventScheduled", "EventCancelled"), url), [guyJ]);
+  assert.equal(andreSoueid.startTime, "21:00");
+  assert.deepEqual(lists.readConcerts50(html.replaceAll("MusicEvent", "Place"), url), []);
+  assert.equal(lists.readConcerts50("<title>Page not found</title>", url), null);
 });
 
 test("Untitled Group: one show per ticket block, with the lines that hold its venue, and a date with dots", () => {

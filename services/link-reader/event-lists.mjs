@@ -235,37 +235,93 @@ export function readDoorsOpen(html) {
 // ---- Australia ----
 
 /**
- * A venue's page on Moshtix, the ticket seller of most of the Australian
- * clubs: one schema.org Event per show on sale, with its own page, its
- * start and end, and a picture (kept at 600 pixels, not 140). A workshop
- * (EducationEvent) and a cancelled show are left out. A venue with nothing
- * on sale gives [].
+ * The Roundhouse's "Comin' Up" cards: the name, linked to its page, then
+ * the weekday, day and month with no year ("Fri 05 Feb"), and a picture.
+ * The year comes from the weekday, as for Desa Kitsuné. Cards with no date
+ * (the weekly free pool) are not shows.
  *
- * Examples (fixtures/moshtix-roundhouse.html; each is a test in event-lists.test.mjs):
- *   → DRAMA and "Josh Baker []", not the workshop, the first
- *     { name: "DRAMA", date: "2027-02-06", link: "https://www.moshtix.com.au/v2/event/drama/…",
- *       image: "https://www.moshtix.com.au/uploads/…x600x600", startTime: "19:00", endTime: "23:00" }
- *   the same page with DRAMA cancelled → "Josh Baker []" alone
- *   a venue's page with no show → []
- *   any other page              → null
+ * Inputs: now, the check's time, which fixes the year.
+ * Examples (fixtures/roundhouse-whats-on.html, now 1 Dec 2026; each is a test in event-lists.test.mjs):
+ *   → [{ name: "PALEFACE SWISS", date: "2027-02-05", link: "https://www.arc.unsw.edu.au/roundhouse/events/paleface-swiss",
+ *        image: "https://www.arc.unsw.edu.au/generated/…jpg?1784978183" }, { name: "DRAMA | 18+", date: "2027-02-06", … }]
+ *   a page with no dated card → null
  */
-export function readMoshtix(html, pageUrl) {
-  if (!/<title>\s*What(?:'|&#39;|’)s on at /i.test(html)) return null;
-  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
-  if (!blocks.length) return /class="searchresult\b/.test(html) ? null : [];
-  return blocks.flatMap(([, body]) => {
-    let shows;
+export function readRoundhouse(html, pageUrl, now) {
+  const nights = html.split(/<article class="card\b/).slice(1).map((card) => {
+    const [, path, name, weekday, day, month] =
+      card.match(/<h3 class="card-title[^"]*"><a href="([^"]+)">([^<]+)<\/a><\/h3><p class="card-subtitle"><span>([A-Z][a-z]{2}) (\d{1,2}) ([A-Z][a-z]{2})/) ?? [];
+    return day && night(name, yearFor(day, month, weekday, now), path, pageUrl, eventImage(card.match(/<img data-src="([^"]+)"/)?.[1], pageUrl));
+  });
+  return found(nights);
+}
+
+/**
+ * PICA's coming events: each card has a picture, the date in a <time>
+ * ("Saturday, February 6, 2027") and the name. A card with no date is
+ * skipped.
+ *
+ * Examples (fixtures/pica-events.html; each is a test in event-lists.test.mjs):
+ *   → FKJ on 26 Feb and UNDERWORLD: CRAZY CRAZY TOUR on 6 Mar 2027, each with its picture, such as
+ *     { name: "FKJ", date: "2027-02-26", image: "https://framerusercontent.com/images/…" }
+ *   a page with no dated card → null
+ */
+export function readPica(html, pageUrl) {
+  const nights = html.split('data-framer-name="Artwork"').slice(1).map((card) => {
+    const [, when, name] = card.match(/<time\b[^>]*>([^<]+)<\/time>[\s\S]*?<h3\b[^>]*>([^<]+)<\/h3>/) ?? [];
+    return when && night(name, dayOf(when), undefined, pageUrl, eventImage(card.match(/<img\b[^>]*?\ssrc="([^"]+)"/)?.[1], pageUrl));
+  });
+  return found(nights);
+}
+
+/**
+ * The events of Fuzzy, a Sydney promoter: each poster gives the name, the
+ * date ("30 January 2027"), the place ("Gadigal / ivy Sydney [NEW VENUE]"),
+ * its page and a picture. Past posters follow the coming ones; the
+ * check's season leaves them out.
+ *
+ * Output: as above; place is each part of the place, as written and
+ *   without "Sydney" at its end.
+ * Examples (fixtures/fuzzy-events.html; each is a test in event-lists.test.mjs):
+ *   → { name: "BENNY BENASSI & FEDDE LE GRANDE", date: "2027-01-30", link: "https://fuzzy.com.au/events/benny_fedde/",
+ *       image: "https://fuzzy.com.au/wp-content/…png", place: ["ivy Sydney", "ivy"] }
+ *   "Gadigal / ivy Sydney [NEW VENUE]" → place: ["Gadigal", "ivy Sydney", "Gadigal", "ivy"]
+ *   a page with no poster → null
+ */
+export function readFuzzy(html, pageUrl) {
+  const nights = html.split('<div class="poster animate').slice(1).map((poster) => {
+    const name = poster.match(/class="poster__card-title">([^<]+)</)?.[1];
+    const [when = "", where = ""] = [...poster.matchAll(/<span>([^<]*)<\/span>/g)].map(([, text]) => decodeEntities(text));
+    const parts = where.replace(/\[.*$/, "").split("/").map((part) => part.trim());
+    const link = poster.match(/<a href="([^"]+)"\s+class="poster-link"/)?.[1];
+    return at(night(name, dayOf(when), link, pageUrl, eventImage(poster.match(/<img src='([^']+)'/)?.[1], pageUrl)), [...parts, ...parts.map((part) => part.replace(/ Sydney$/, ""))]);
+  });
+  return found(nights);
+}
+
+/**
+ * A venue's page on Concerts50, a listings site: one schema.org Event per
+ * show, with its own page and its start. A cancelled show is left out. The
+ * pictures are of artists, and can show another one of the same name (its
+ * Chicane is "la-chicane"), so none is taken. A venue with nothing listed
+ * gives [].
+ *
+ * Examples (fixtures/concerts50-ivy.html; each is a test in event-lists.test.mjs):
+ *   → among them { name: "Return to Rio Presents GUY J", date: "2027-02-21", link: "https://concerts50.com/show/…", startTime: "15:00" }
+ *   the same page with that show cancelled → without it
+ *   a venue's page with no show            → []
+ *   any other page                         → null
+ */
+export function readConcerts50(html, pageUrl) {
+  if (!/<title>[^<|]* Concerts [\d-]+ - [^<|]*\|/.test(html)) return null;
+  return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(([, body]) => {
+    let show;
     try {
-      shows = [].concat(JSON.parse(body));
+      show = JSON.parse(body);
     } catch {
-      return [];
+      return null;
     }
-    return shows
-      .filter((show) => /Event$/.test(show?.["@type"]) && show["@type"] !== "EducationEvent" && show.eventStatus !== "EventCancelled")
-      .map((show) => {
-        const picture = String(show.image ?? "").replace(/^http:/, "https:").replace(/x140x140$/, "x600x600");
-        return night(show.name, dayOf(String(show.startDate)), show.url, pageUrl, eventImage(picture, pageUrl), eventTimes(show.startDate, show.endDate));
-      });
+    if (!/Event$/.test(show?.["@type"]) || /Cancelled$/.test(show.eventStatus)) return null;
+    return night(show.name, dayOf(String(show.startDate)), show.url, pageUrl, undefined, eventTimes(show.startDate));
   }).filter(Boolean);
 }
 
