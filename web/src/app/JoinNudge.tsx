@@ -1,8 +1,8 @@
 import type { Nudge } from "./lib/nudge";
-import "./SharedEvents.css";
+import "./SharedPage.css";
 
 /**
- * The nudge to join, the point of the shared events pages (owner, 25 Nov
+ * The nudge to join, the point of the shared pages (owner, 25 Nov
  * 2026: "its a nudge to join the trip"; of the drawn options he picked the
  * bar, "2 is slight enough nudge"): one white bar fixed to the foot of the
  * screen, above the phone's home bar. On the left the bold line and the
@@ -11,13 +11,14 @@ import "./SharedEvents.css";
  * invitation. It fades in once and never moves. To change the nudge,
  * change this one component; the page places it once.
  *
- * Inputs: tripId; nudge — its words, from nudgeFor().
+ * Inputs: tripId; nudge — its words, from nudgeFor(); onJoin — called as the button opens the splash (a poll's page
+ * remembers itself, to come back to).
  * Output: the bar, a landmark named "Join the trip" or "Open the trip".
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   a new device, 2 in      → "You're invited", "2 are in so far", "Join the trip"
  *   this device joined, in  → "You're in this trip", "Open the trip"
  */
-export function JoinNudge({ tripId, nudge }: { tripId: string; nudge: Nudge }) {
+export function JoinNudge({ tripId, nudge, onJoin }: { tripId: string; nudge: Nudge; onJoin?: () => void }) {
   return (
     <aside className="join-dock" aria-label={nudge.action}>
       <div className="join-bar">
@@ -25,7 +26,7 @@ export function JoinNudge({ tripId, nudge }: { tripId: string; nudge: Nudge }) {
           <b>{nudge.title}</b>
           {nudge.line && <span>{nudge.line}</span>}
         </p>
-        <a className="btn join-go" href={`/?${new URLSearchParams({ t: tripId })}`}>
+        <a className="btn join-go" href={`/?${new URLSearchParams({ t: tripId })}`} onClick={onJoin}>
           {nudge.action}
         </a>
       </div>

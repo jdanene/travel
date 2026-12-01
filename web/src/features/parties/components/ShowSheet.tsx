@@ -7,7 +7,7 @@ import { eventLink, timeLine, whenLine } from "../lib/detail";
 import type { ListedShow } from "../lib/shows";
 import { EventCard } from "./EventCard";
 import { EventTags } from "./EventTags";
-import { ShareButton } from "./ShareButton";
+import { ShareButton } from "../../../components/ShareButton";
 import type { WriteResult } from "../../../lib/db";
 
 interface ShowSheetProps {

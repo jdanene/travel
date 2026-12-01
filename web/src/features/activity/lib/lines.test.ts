@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry, ActivityKind } from "../../../types/trip";
-import { lineWords, readyDraft, tally } from "./lines";
+import { checkPoll, lineWords, pollHeadline, readyDraft, tally } from "./lines";
 
 // The header examples of lineWords() and tally(), in mock 5's words.
 const line = (kind: ActivityKind, text?: string): ActivityEntry => ({ kind, at: 1, ...(text ? { text } : {}) });
@@ -72,5 +72,34 @@ describe("readyDraft", () => {
 
   it("refuses a poll with one option", () => {
     expect(readyDraft({ text: "Villa?", options: ["Villa", ""] })).toBeNull();
+  });
+});
+
+// The header examples of checkPoll().
+describe("checkPoll", () => {
+  it("accepts full words", () => {
+    expect(checkPoll({ text: "Villa or hotel?", options: ["Villa", "Hotel"] })).toEqual({ text: undefined, options: [undefined, undefined] });
+  });
+
+  it("names each empty field and never drops an option", () => {
+    expect(checkPoll({ text: "", options: ["Villa", ""] })).toEqual({ text: "Write a question.", options: [undefined, "Write this option."] });
+  });
+
+  it("asks for a shorter question past the limit", () => {
+    expect(checkPoll({ text: "x".repeat(501), options: ["Villa", "Hotel"] }).text).toBe("Make the question shorter.");
+  });
+});
+
+// The header examples of pollHeadline().
+describe("pollHeadline", () => {
+  it("keeps the first line", () => {
+    expect(pollHeadline("Villa or hotel?\n\nBoth sleep 8")).toBe("Villa or hotel?");
+    expect(pollHeadline("")).toBe("Poll");
+  });
+
+  it("shortens a long line at a word", () => {
+    const line = pollHeadline("word ".repeat(24));
+    expect(line.length).toBeLessThanOrEqual(90);
+    expect(line.endsWith("word…")).toBe(true);
   });
 });

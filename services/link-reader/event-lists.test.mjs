@@ -31,7 +31,11 @@ test("CÉ LA VI: the Club Lounge nights only, not the dinners", () => {
 });
 
 test("Klymax: this week's one night", () => {
-  assert.deepEqual(lists.readKlymax(page("klymax-home.html")), [{ name: "Cloud of Kouros., Slip D., Pete Santos", date: "2026-11-27" }]);
+  assert.deepEqual(lists.readKlymax(page("klymax-home.html"), "https://klymax.co/"), [
+    { name: "Running Hot, Camilo Miranda", date: "2026-12-04", link: "https://klymax.co/events/klymax-running-hot-camilo-miranda", startTime: "22:00" },
+    { name: "Live at Klymax: OFFSCRIPT", date: "2026-12-11", link: "https://klymax.co/events/live-at-klymax-offscript", startTime: "21:00" },
+    { name: "Bali 1928: Live Score Cinema", date: "2026-12-13", link: "https://klymax.co/events/bali-1928-live-score", startTime: "20:00" },
+  ]);
 });
 
 test("Café del Mar Bali: the coming night and the past ones in the same shape", () => {
@@ -70,11 +74,11 @@ test("Savaya: a night's start from \"Doors Open at\" on its own page, never from
   assert.deepEqual(lists.readDoorsOpen("<div>Saturday: 3:00PM - Close</div>"), {});
 });
 
-test("Zumana Bali: month, day and weekday on their own lines; the year from the weekday", () => {
-  const html = ["Nov", "27", "Fri", "JOSEPH CAPRIATI", "See Details", "Nov", "28", "Sat", "LUCH", "See Details", "Jan", "05", "Tue", "Zumana Tuesday"].map((line) => `<p>${line}</p>`).join("");
-  assert.deepEqual(lists.readZumana(html, "https://zumanabali.com/events", Date.UTC(2026, 10, 26)), [
-    { name: "JOSEPH CAPRIATI", date: "2026-11-27" },
-    { name: "LUCH", date: "2026-11-28" },
-    { name: "Zumana Tuesday", date: "2027-01-05" },
-  ]);
+test("Zumana Bali: one month of its feed, an empty month, and a page that is not the feed", () => {
+  const image = "https://hub.zumanabali.com/storage/454/270203_ZUMANA_PARTY_ANIMALS_HUGEL_WEB-Event-Listing_V1.webp";
+  const february = JSON.stringify({ success: true, data: [{ slug: "hugel0302", title: "HUGEL", date: "2027-02-03", image }], hasMore: false });
+  const url = "https://zumanabali.com/api/events?year=2027&month=2&page=1&load=50";
+  assert.deepEqual(lists.readZumana(february, url), [{ name: "HUGEL", date: "2027-02-03", link: "https://zumanabali.com/events/hugel0302", image }]);
+  assert.deepEqual(lists.readZumana('{"success":true,"data":[],"hasMore":false}', url), []);
+  assert.equal(lists.readZumana("<html>", url), null);
 });

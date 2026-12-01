@@ -8,7 +8,7 @@ export interface Nudge {
 }
 
 /**
- * The words of the join bar at the foot of the shared events pages (owner,
+ * The words of the join bar at the foot of the shared pages (owner,
  * 25 Nov 2026: "its a nudge to join the trip", "2 is slight enough
  * nudge"). A visitor reads "You're invited" and "Join the trip"; a device
  * that already joined this trip reads where it stands and "Open the trip".

@@ -1,4 +1,4 @@
-/* The shared events pages: one column, as wide as a module card on the home page, centred at every width. */
+/* The shared pages (events, one event, one poll): one column, as wide as a module card on the home page, centred at every width. */
 .shared { max-width: 42rem; margin: 0 auto; padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
 .shared > .notice { margin-top: 1rem; }
 .shared-head { padding: 2.25rem 0 1.5rem; text-align: center; }

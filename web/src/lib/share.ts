@@ -86,3 +86,18 @@ export function eventsLink(origin: string, tripId: string, showId?: string): str
   const all = `${origin}/trip/${encodeURIComponent(tripId)}/events`;
   return showId === undefined ? all : `${all}/${encodeURIComponent(showId)}`;
 }
+
+/**
+ * Makes the address of one poll's own page (owner, 1 Dec 2026: "i want to
+ * share the poll stand alone", "any poll"). The id is encoded, so an odd
+ * character can never change the path; app/lib/route.ts reads it back.
+ *
+ * Inputs: origin — the site, such as window.location.origin, or "" for a link inside the site; tripId; pollId.
+ * Output: "<origin>/trip/<tripId>/polls/<pollId>".
+ * Examples (each is a test in share.test.ts):
+ *   pollLink("https://travel-ca8f9.web.app", "abc", "-P7mYj") → "https://travel-ca8f9.web.app/trip/abc/polls/-P7mYj"
+ *   pollLink("", "abc", "a/b")                                → "/trip/abc/polls/a%2Fb"
+ */
+export function pollLink(origin: string, tripId: string, pollId: string): string {
+  return `${origin}/trip/${encodeURIComponent(tripId)}/polls/${encodeURIComponent(pollId)}`;
+}

@@ -1,18 +1,19 @@
 import { useRef, useState } from "react";
-import { Icon } from "../../../components/Icon";
-import { canShare, copyLink, shareLink, useFlash } from "../../../lib/share";
+import { canShare, copyLink, shareLink, useFlash } from "../lib/share";
+import { Icon } from "./Icon";
+import "./ShareButton.css";
 
 interface ShareButtonProps {
-  /** The link to hand out (lib/share.ts eventsLink). */
+  /** The link to hand out (lib/share.ts: eventsLink, pollLink). */
   url: string;
   /** The line the share sheet carries with the link. */
   text: string;
-  /** The button's look: the Events header's quiet pill, or the show sheet's white button. */
+  /** The button's look: the Events header's quiet pill, the show sheet's white button, or a poll's quiet link. */
   className: string;
 }
 
 /**
- * "Share": hands a shared events page's link to friends (owner, 25 Nov
+ * "Share": hands the link of a shared page (events, or one poll) to friends (owner, 25 Nov
  * 2026: "share all the events to my friends so they can see it", "and a
  * single event"). Where the browser has a share sheet (phones, Safari and
  * Chrome on a Mac) it opens it; else it copies the link and reads "Copied"

@@ -86,6 +86,29 @@ test("checkEvents keeps acts in the window (from 25 Jan), with Savaya's doors ti
   assert.ok(!opened.some((url) => url.includes("whatsform")), "opens no other host");
 });
 
+test("checkEvents reads a list's next pages, and every month of a feed, when the first page fails too", async (t) => {
+  const calendar = "https://www.savaya.com/event-calendar";
+  const zumana = SOURCES.find((source) => source.venue === "Zumana Bali");
+  const feed = (data) => JSON.stringify({ success: true, data });
+  const pages = {
+    [calendar]: '<a href="/event-calendar/december-5-2026">5</a><a href="?48024150_page=2">Next</a><a href="?aa8a93a8_page=2">Next</a>',
+    [`${calendar}?48024150_page=2`]: '<a href="/event-calendar/december-5-2026">5</a><a href="?48024150_page=1">Back</a>',
+    [`${calendar}?aa8a93a8_page=2`]: '<a href="/event-calendar/march-13-2027">13</a><a href="?aa8a93a8_page=1">Back</a>',
+    [`${calendar}/march-13-2027`]: '<script type="application/ld+json">{"@type":"Event","name":"FISHER","startDate":"Mar 13, 2027"}</script>',
+    [zumana.also[0]]: feed([{ slug: "zm", title: "Zumana Monday", date: "2027-02-01" }, { slug: "hugel0302", title: "HUGEL", date: "2027-02-03" }]),
+    [zumana.also[1]]: feed([]),
+  };
+  t.mock.method(globalThis, "fetch", async (url) => (url in pages ? new Response(pages[url], { status: 200 }) : new Response("", { status: 503 })));
+
+  const answer = await checkEvents([savaya, zumana]);
+
+  assert.deepEqual(answer.events.map((event) => [event.date, event.venue, event.artist]), [
+    ["2027-02-03", "Zumana Bali", "HUGEL"],
+    ["2027-03-13", "Savaya", "FISHER"],
+  ]);
+  assert.deepEqual(answer.failed, [{ venue: "Zumana Bali", reason: "unreadable" }]);
+});
+
 test("checkEvents reads CLUB SEEN: the weekly O BEACH IBIZA is a series, and an act loses its subtitle", async (t) => {
   const extra = '<script type="application/ld+json">{"@type":"Event","name":"MAHMUT ORHAN | SEASON CLOSING 2027","startDate":"2027-02-26T14:00:00+07:00"}</script>';
   t.mock.method(globalThis, "fetch", async (url) =>

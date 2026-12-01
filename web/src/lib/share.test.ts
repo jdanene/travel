@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventsLink } from "./share";
+import { eventsLink, pollLink } from "./share";
 
 // The header examples of eventsLink().
 describe("eventsLink", () => {
@@ -15,5 +15,16 @@ describe("eventsLink", () => {
 
   it("encodes an odd id, so it stays one path part", () => {
     expect(eventsLink("https://x.app", "abc", "a b/c")).toBe("https://x.app/trip/abc/events/a%20b%2Fc");
+  });
+});
+
+// The header examples of pollLink().
+describe("pollLink", () => {
+  it("makes the link to one poll", () => {
+    expect(pollLink("https://travel-ca8f9.web.app", "abc", "-P7mYj")).toBe("https://travel-ca8f9.web.app/trip/abc/polls/-P7mYj");
+  });
+
+  it("encodes an odd id, so it stays one path part", () => {
+    expect(pollLink("", "abc", "a/b")).toBe("/trip/abc/polls/a%2Fb");
   });
 });

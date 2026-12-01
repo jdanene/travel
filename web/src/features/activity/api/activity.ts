@@ -34,6 +34,23 @@ export function vote(tripId: string, id: string, memberId: MemberId, index: numb
 }
 
 /**
+ * Changes a poll's words: its question and its options, in one write with
+ * the time of the edit (owner, 1 Dec 2026: "edit the text in polls"). Only
+ * its author may. The options keep their number and order, so every vote
+ * stays on its option.
+ * Inputs: the trip, the poll's id, and words that checkPoll() accepted, with as many options as the poll has.
+ * Output: the write result; "refused" for anyone but the author, or a poll that is gone.
+ * Examples (checked on the emulator): RB turns "Hotel" into "Hostel" → the new word on every phone, with its votes
+ */
+export function editPoll(tripId: string, id: string, words: Required<Draft>): Promise<WriteResult> {
+  return write({
+    [paths.pollField(tripId, id, "text")]: words.text,
+    [paths.pollField(tripId, id, "options")]: words.options,
+    [paths.pollField(tripId, id, "edited")]: Date.now(),
+  });
+}
+
+/**
  * Adds a reply under any feed line (a message, a poll or an automatic update), under the member's own name:
  * words, or a GIF or sticker from KLIPY.
  * Inputs: the trip, the line's id, the member, and the reply: its text (1 to 500 characters, trimmed),

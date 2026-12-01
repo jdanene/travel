@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codepoints, groupReactions, readKey, reactionKey, splitEmotes, usableEmote, withEmoteTokens } from "./reactions";
+import { codepoints, groupReactions, pickedEmotes, plainEmotes, readKey, reactionKey, splitEmotes, usableEmote, withEmoteTokens } from "./reactions";
 
 // The header examples of reactions.ts.
 const RAIN = { id: "01FCY771D800007PQ2DF3GDTN6", name: "RainTime" };
@@ -46,5 +46,11 @@ describe("emotes in messages", () => {
     ]);
     expect(withEmoteTokens("gm :catJAM:", { catJAM: RAIN.id })).toBe("gm <:catJAM:01FCY771D800007PQ2DF3GDTN6>");
     expect(withEmoteTokens("gm :nope:", {})).toBe("gm :nope:");
+  });
+
+  it("reads a stored text as it was typed, and finds its emotes again", () => {
+    const stored = "gm <:catJAM:01FCY771D800007PQ2DF3GDTN6>";
+    expect(plainEmotes(stored)).toBe("gm :catJAM:");
+    expect(withEmoteTokens(plainEmotes(stored), pickedEmotes(stored))).toBe(stored);
   });
 });

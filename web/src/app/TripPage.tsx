@@ -25,14 +25,18 @@ import {
 } from "../features/parties/lib/tags";
 import type { MapPlace } from "../features/parties/lib/detail";
 import { pins } from "./lib/pins";
+import { pollLink } from "../lib/share";
 import { useTrip } from "../lib/useTrip";
 import type { ActivityEntry, Trip } from "../types/trip";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventCheck } from "./CheckEvents";
 import { CrewSheet, CrewTitle } from "./CrewBlock";
 import { Home } from "./Home";
+import { takePoll } from "./lib/afterJoin";
 import { crewList } from "./lib/crewList";
+import { joinOrder } from "./lib/joinOrder";
 import type { ModuleId } from "./lib/modules";
+import { SharedPoll } from "./SharedPage";
 
 /**
  * The trip page, kept a thin composition so its layout changes in one
@@ -110,6 +114,18 @@ function ReadyPage({
       ? { id: crew.memberId, name: crew.member.name }
       : undefined;
   const out = crew.member?.reply === "out";
+
+  // A friend who came from a poll's page goes back to it once they have joined (lib/afterJoin.ts), in place: the
+  // listener stays, so the reply still on its way is not cut off. A friend who can't make it stays on the invitation.
+  const joined = crew.member !== null && !out;
+  const [pollId, setPollId] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const from = joined ? takePoll(tripId) : null;
+    if (!from) return;
+    window.history.replaceState(null, "", pollLink("", tripId, from));
+    setPollId(from);
+  }, [joined, tripId]);
+  if (pollId) return <SharedPoll tripId={tripId} pollId={pollId} trip={trip} uid={uid} offline={offline} />;
 
   return (
     <PhotosProvider photos={crew.photos} order={joinOrder(trip)}>
@@ -449,12 +465,4 @@ function thumbOf(trip: Trip, entry: ActivityEntry): string | undefined {
   if (entry.kind === "place-added")
     return trip.places?.custom?.[entry.ref]?.photo;
   return undefined;
-}
-
-/** The member ids in join order (earliest first, id breaks a tie), so a friend keeps their colour as others join. */
-function joinOrder(trip: Trip): string[] {
-  const members = trip.crew?.members ?? {};
-  return Object.keys(members).sort(
-    (a, b) => members[a].at - members[b].at || a.localeCompare(b),
-  );
 }

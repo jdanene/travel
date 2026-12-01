@@ -140,6 +140,52 @@ export function readyDraft(draft: Draft): Draft | null {
   return { text, options };
 }
 
+/** What is wrong with a poll's words, field by field; an option that is fine has no entry. */
+export interface PollProblems {
+  text?: string;
+  options: Array<string | undefined>;
+}
+
+/**
+ * Checks a poll's edited words before anything is written, and says what is
+ * wrong next to its field. Unlike a new poll, an empty option is never
+ * dropped: that would move the votes of the options after it.
+ *
+ * Inputs: the question and the options, trimmed.
+ * Output: a reason per wrong field; no text and no option reasons when it can be saved.
+ * Examples (each is a test in lines.test.ts):
+ *   "Villa or hotel?", ["Villa", "Hotel"] → no reasons
+ *   "", ["Villa", ""]                     → "Write a question.", and "Write this option." for the second option
+ *   a question of 501 characters          → "Make the question shorter."
+ */
+export function checkPoll({ text, options }: Required<Draft>): PollProblems {
+  return {
+    text: text === "" ? "Write a question." : text.length > MAX_TEXT ? "Make the question shorter." : undefined,
+    options: options.map((option) => (option === "" ? "Write this option." : option.length > MAX_OPTION ? "Make this option shorter." : undefined)),
+  };
+}
+
+/** The longest poll line a share sheet or a link preview shows before "…". */
+const HEADLINE_MAX = 90;
+
+/**
+ * Says a poll in one line, for the share sheet and the link's preview
+ * (scripts/stamp-event-previews.mjs): the question's first line, shortened
+ * at a word, with an emote as its ":name:".
+ *
+ * Inputs: the question as stored.
+ * Output: the line; "Poll" for a question with no words.
+ * Examples (each is a test in lines.test.ts):
+ *   "Villa or hotel?\n\nBoth sleep 8" → "Villa or hotel?"
+ *   a first line of 120 letters in words → at most 90, ending in "…"
+ *   "" → "Poll"
+ */
+export function pollHeadline(question: string): string {
+  const line = question.replace(/<(:[^:>]+:)[^>]*>/g, "$1").split("\n").map((part) => part.trim()).find(Boolean) ?? "Poll";
+  if (line.length <= HEADLINE_MAX) return line;
+  return `${line.slice(0, HEADLINE_MAX - 1).replace(/\s+\S*$/, "")}…`;
+}
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

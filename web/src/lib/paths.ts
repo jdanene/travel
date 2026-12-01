@@ -100,6 +100,9 @@ export const activity = (tripId: string) => `trips/${tripId}/activity`;
 /** One activity line: an automatic line, a post or a poll. */
 export const activityEntry = (tripId: string, id: string) => `trips/${tripId}/activity/${id}`;
 
+/** One field of a poll its author may change: its question, its options' words, and when it was edited. */
+export const pollField = (tripId: string, id: string, field: "text" | "options" | "edited") => `trips/${tripId}/activity/${id}/${field}`;
+
 /** Every vote on one poll; removed with the poll. */
 export const activityVotes = (tripId: string, id: string) => `trips/${tripId}/activityVotes/${id}`;
 

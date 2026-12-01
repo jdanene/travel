@@ -144,6 +144,29 @@ button.row-main:active { background: var(--soft); }
 .po b { min-width: 0.875rem; text-align: right; }
 .po:active { transform: scale(0.99); }
 .pm { font-size: 0.75rem; color: var(--mut); margin-top: 0.375rem; }
+/* The poll's foot: how many voted, then the commands on this poll. They are quiet labelled links, so the options stay
+   the box's one thing to tap first (hci-design: weight says importance); each target is 44 px tall. On a phone they
+   take their own line. */
+.po-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.5rem; }
+.po-foot .pm { margin: 0.375rem 0; }
+.po-acts { display: flex; flex-wrap: wrap; margin: 0 -0.5rem 0 auto; }
+.po-act { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 0.75rem; font-size: 0.8125rem; font-weight: 700; color: var(--on-page); }
+.po-act svg.i { width: 1rem; height: 1rem; }
+@media (hover: hover) { .po-act:hover { background: var(--pill-hover); } }
+.po-act:active { background: var(--pill-hover); }
+/* A visitor cannot vote: the options are plain lines with a dot, not the boxes a member taps. */
+.po-plain { list-style: disc; margin: 0.5rem 0 0; padding-left: 1.25rem; font-size: 0.9375rem; line-height: 1.6; overflow-wrap: anywhere; }
+/* One poll on its own page: the card is the box, so the poll has no second outline inside it. */
+.poll-page { padding: 1rem; }
+.poll-page .row { align-items: center; padding: 0 0 0.75rem; }
+.poll-page .row > .av { margin-top: 0; }
+.poll-page .fp-poll { max-width: none; margin: 0; padding: 0; border: 0; }
+.poll-page .fp-q { margin-bottom: 0.75rem; }
+.poll-page .po { min-height: 3rem; }
+/* "Edit poll": the question grows with its words where the browser can. */
+.poll-edit textarea { display: block; width: 100%; min-height: 7.5rem; max-height: 40dvh; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: max(16px, 1rem); line-height: 1.45; resize: vertical; field-sizing: content; }
+.poll-edit input { font-size: max(16px, 1rem); }
+.poll-edit .btn { margin-top: 0.875rem; }
 
 /* Emoji under a line: Discord's pills, then the add pill. With no emoji only a small, dim add pill stays. */
 .rx { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.125rem; }

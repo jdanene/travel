@@ -4,7 +4,11 @@
 //
 // A source names the club as the trip's lists name it (data/places.json),
 // its destination and area, the page that lists its events, and, when the
-// events sit one to a page, the shape of a link to such a page.
+// events sit one to a page, the shape of a link to such a page. A club whose
+// list goes on past that page says how: the addresses of the rest (also), or
+// the shape of its "next page" link's query (nextPage). Look for both when
+// adding a club: a page, a month tab or a "load more" hid Savaya's nights
+// after 11 March and Zumana's HUGEL (1 Dec 2026).
 //
 // A club whose page carries schema.org Event data needs no more. A club
 // that lists its nights as plain text names its reader in event-lists.mjs
@@ -27,6 +31,8 @@ export const SOURCES = [
     // Event, and the calendar links to the nights by date.
     url: "https://www.savaya.com/event-calendar",
     eventPages: /^\/event-calendar\/[a-z]+-\d{1,2}-\d{4}$/,
+    // 100 nights to a page, so the nights after about three months are on the next one.
+    nextPage: /^\?[0-9a-z]+_page=\d+$/,
     // Its Event data has no time; the night's page says "Doors Open at 3:00 pm".
     nightTime: readDoorsOpen,
   },
@@ -48,12 +54,13 @@ export const SOURCES = [
   { venue: "Café del Mar Phuket", destination: "phuket", area: "Kamala", url: "https://phuket.cafedelmar.com/events", list: readCafeDelMarPhuket },
   // The home page's highlights; sg.celavi.com/events answers 404.
   { venue: "CÉ LA VI", destination: "singapore", area: "Marina Bay", url: "https://sg.celavi.com/", list: readCeLaVi },
-  // One night only, the coming one.
+  // The next two weeks or so.
   { venue: "Klymax", destination: "bali", area: "Seminyak", url: "https://klymax.co/", list: readKlymax },
   { venue: "Café del Mar Bali", destination: "bali", area: "Canggu", url: "https://www.cafedelmarbali.co.id/whats-on", list: readCafeDelMarBali },
   { venue: "Desa Kitsuné", destination: "bali", area: "Canggu", url: "https://desakitsune.com/events", list: readDesaKitsune },
-  // Savaya's beach club in Kuta, opened August 2026 (owner, 26 Nov 2026: "Zumana Bali").
-  { venue: "Zumana Bali", destination: "bali", area: "Kuta", url: "https://zumanabali.com/events", list: readZumana },
+  // Savaya's beach club in Kuta, opened August 2026 (owner, 26 Nov 2026: "Zumana Bali"). Its page holds the next 20
+  // nights only; the feed behind its month tabs holds January to March 2027.
+  { venue: "Zumana Bali", destination: "bali", area: "Kuta", url: zumanaMonth(1), also: [zumanaMonth(2), zumanaMonth(3)], list: readZumana },
   // The feed its "What's on" page loads, music only: from today to six months ahead.
   { venue: "Potato Head", destination: "bali", area: "Seminyak", url: "https://seminyak.potatohead.co/api/cached/experiences?type=Event&categories=music", list: readPotatoHead },
   // The feed its events page loads, for nights from 1 Feb 2027 (00:00 in Singapore) on.
@@ -101,4 +108,9 @@ export function actBeforeBar(name) {
  */
 export function onSourceSite(source, address) {
   return plainHttps(address)?.hostname === new URL(source.url).hostname;
+}
+
+// One month of 2027 in Zumana's feed; a month has at most 31 nights.
+function zumanaMonth(month) {
+  return `https://zumanabali.com/api/events?year=2027&month=${month}&page=1&load=50`;
 }

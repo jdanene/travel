@@ -1,11 +1,19 @@
 /**
- * Writes one page file per shared events address, so a link preview shows
+ * Writes one page file per shared address (events, one event, one poll), so a link preview shows
  * the event and not the invitation (owner, 25 Nov 2026: "when I share, the
  * preview should be the event"). Messages and WhatsApp read the page file's
  * og: tags before any script runs, so the event's words and picture must be
  * in a file Hosting serves at that address. Hosting serves a file before
  * its /trip/** rewrite, so these files win for their own addresses and
  * every other address still gets the app.
+ *
+ * Polls (owner, 1 Dec 2026: "any poll"): public/app/poll.html, which the build
+ * makes as a copy of the app's page and Hosting serves for every
+ * /trip/<id>/polls/… address with no file of its own, reads "Poll · Bali ·
+ * Koh Phangan" with "Tap to vote", so a poll made after the deploy still
+ * previews as a poll. Each poll that exists now gets its own file, whose
+ * title is its question's first line (pollHeadline) and whose description
+ * is its options.
  *
  * Usage, from the repo root, after the app is built and stamp-preview has
  * run, before the hosting deploy: node scripts/stamp-event-previews.mjs
@@ -15,6 +23,7 @@
  * writes copies of that page, differing only in <title> and the og: tags:
  *   public/trip/<tripId>/events/index.html           the whole list
  *   public/trip/<tripId>/events/<showId>/index.html  one event
+ *   public/trip/<tripId>/polls/<pollId>/index.html   one poll
  * The list reads "Events · Bali · Koh Phangan" with the trip's summary. An
  * event reads "Peggy Gou · Sat 13 Feb 2027" with "Savaya · Uluwatu, Bali,
  * Indonesia", and its picture is the event's own (photoUrl), else the
@@ -42,14 +51,18 @@ register(
     ),
 );
 const { showPlace, whenLine } = await import("../web/src/features/parties/lib/detail.ts");
+const { pollHeadline } = await import("../web/src/features/activity/lib/lines.ts");
 const { escapeHtml } = await import("../web/src/lib/invite.ts");
 
 const PROJECT = "travel-ca8f9";
 const SITE = `https://${PROJECT}.web.app`;
 const STATE_FILE = "local/trip.state.json";
 const PAGE = "public/app/index.html";
+const POLL_PAGE = "public/app/poll.html";
 /** A show's id as the page's route reads it (web/src/app/lib/route.ts). */
 const SHOW_ID = /^[A-Za-z0-9_-]{1,200}$/;
+/** A poll's id, the same way. */
+const POLL_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 function warn(message) {
   console.warn(`stamp-event-previews: warning: ${message}`);
@@ -121,6 +134,22 @@ else {
         written++;
       }
       console.log(`stamp-event-previews: wrote the list's preview and ${written} event previews.`);
+
+      writeFileSync(POLL_PAGE, page(html, { title: `Poll · ${name}`, description: "Tap to vote", image: fallback }));
+      const lines = read(`/trips/${tripId}/activity`);
+      if (lines !== undefined) {
+        const pollFolder = `public/trip/${tripId}/polls`;
+        rmSync(pollFolder, { recursive: true, force: true });
+        let polls = 0;
+        for (const [id, line] of Object.entries(lines ?? {})) {
+          if (!POLL_ID.test(id) || line?.kind !== "poll" || typeof line.text !== "string" || !Array.isArray(line.options)) continue;
+          const one = page(html, { title: pollHeadline(line.text), description: line.options.join(" · "), image: fallback });
+          mkdirSync(`${pollFolder}/${id}`, { recursive: true });
+          writeFileSync(`${pollFolder}/${id}/index.html`, one);
+          polls++;
+        }
+        console.log(`stamp-event-previews: wrote the polls' preview and ${polls} poll previews.`);
+      }
     }
   }
 }

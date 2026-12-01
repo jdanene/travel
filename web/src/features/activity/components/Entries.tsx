@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Face, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
+import type { WriteResult } from "../../../lib/db";
 import type { ActivityEntry, ActivityReply, MemberId } from "../../../types/trip";
-import { lineWords, tally, whenLabels } from "../lib/lines";
-import { RichText } from "./Glyph";
+import { lineWords, whenLabels, type Draft } from "../lib/lines";
 import { MessageText } from "./Player";
+import { PollBox } from "./Poll";
 
 /** What every entry needs to draw its people and its time. */
 export interface Viewer {
@@ -21,7 +22,7 @@ const person = (viewer: Viewer, id: MemberId): Person => ({ id, name: viewer.nam
 const faceClass = (viewer: Viewer, id: MemberId) => (id === viewer.memberId ? "you" : "");
 
 /** A member's circle: their photo, else their initials, in their own colour. */
-function Who({ viewer, id }: { viewer: Viewer; id: MemberId | undefined }) {
+export function Who({ viewer, id }: { viewer: Viewer; id: MemberId | undefined }) {
   if (!id)
     return (
       <span className="av sys" aria-hidden="true">
@@ -32,7 +33,7 @@ function Who({ viewer, id }: { viewer: Viewer; id: MemberId | undefined }) {
 }
 
 /** The name and the time on one line, as Discord's message header. */
-function Head({ name, at, viewer, sending = false, children }: { name: string; at: number; viewer: Viewer; sending?: boolean; children?: ReactNode }) {
+export function Head({ name, at, viewer, sending = false, children }: { name: string; at: number; viewer: Viewer; sending?: boolean; children?: ReactNode }) {
   return (
     <div className="row-head">
       <b>{name}</b>
@@ -128,6 +129,7 @@ export function LineRow({ id, entry, viewer, thumb, onOpen, thread, reactions, o
 }
 
 interface WrittenProps {
+  tripId: string;
   id: string;
   entry: ActivityEntry;
   viewer: Viewer;
@@ -137,6 +139,8 @@ interface WrittenProps {
   /** True while this device's post waits for the server. */
   sending: boolean;
   onVote: (index: number) => void;
+  /** Saves a poll's new words. */
+  onEdit: (words: Required<Draft>) => Promise<WriteResult>;
   onDelete: () => void;
   /** The reactions row; it takes the "Reply" control on its own line. */
   reactions: (after: ReactNode) => ReactNode;
@@ -146,9 +150,7 @@ interface WrittenProps {
  * A friend's message or poll, as on Discord: the face, the name with the
  * time beside it, and the words under it as plain text (no box, so only
  * the message bar looks like a field). A GIF shows as a rounded picture
- * that keeps its shape while it loads. A poll keeps a quiet box in the
- * card's thin grey, with a bar for each share, the voters' faces and the
- * count; a tap votes or changes the vote. An Instagram or TikTok video in
+ * that keeps its shape while it loads. A poll is a PollBox (Poll.tsx). An Instagram or TikTok video in
  * the words plays in place under them (exception 36). Under it, on the reactions row,
  * "Reply" puts the message bar in reply mode for it; its replies show under
  * it from the start, and "Hide replies" folds them ("3 replies" opens them
@@ -157,20 +159,19 @@ interface WrittenProps {
  * everyone?".
  *
  * Inputs: the entry and its id, the viewer, its votes, its thread, whether
- * it is still sending, what voting and deleting do, and the reactions row.
+ * it is still sending, what voting, editing a poll and deleting do, and the reactions row.
  * Output: the block.
  * Examples (checked on the emulator with two profiles):
  *   TO's poll, 4 Yes and 1 No, you voted Yes → "Yes" with a check, its bar at 80 %, "5 of 8 voted · tap to change your vote"
  *   2 replies                                 → both show under the post, "Hide replies" folds them
  *   "Reply" tapped                            → "Replying to TO" over the bar, the post lightly marked
  */
-export function Written({ id, entry, viewer, votes, thread, sending, onVote, onDelete, reactions }: WrittenProps) {
+export function Written({ tripId, id, entry, viewer, votes, thread, sending, onVote, onEdit, onDelete, reactions }: WrittenProps) {
   const [asking, setAsking] = useState(false);
   const block = useRef<HTMLElement>(null);
   const author = entry.by ? person(viewer, entry.by).name : "";
   const mayDelete = entry.by === viewer.memberId || viewer.isOrganizer;
-  const mine = votes?.[viewer.memberId];
-  const poll = entry.kind === "poll" && entry.options ? tally(entry.options, votes) : null;
+  const poll = entry.kind === "poll" && entry.options !== undefined;
 
   // Only the delete question folds on a tap outside; a thread stays open until "Hide replies".
   useFoldOutside(asking, block, thread.answering ? id : null, () => setAsking(false));
@@ -192,27 +193,7 @@ export function Written({ id, entry, viewer, votes, thread, sending, onVote, onD
         )}
         {entry.text && !poll && <MessageText className="fp-t" text={entry.text} />}
         {poll && (
-          <div className="fp-poll">
-            <RichText className="fp-q" text={entry.text ?? ""} />
-            {poll.options.map((option, index) => (
-              <button key={index} type="button" className={`po${mine === index ? " mine" : ""}`} aria-pressed={mine === index} onClick={() => mine !== index && onVote(index)}>
-                <span className="bar" style={{ transform: `scaleX(${option.share})` }} />
-                <span className="lb">
-                  {mine === index && <Icon name="check" size={16} />}
-                  {option.label}
-                </span>
-                <span className="avs" aria-label={option.voters.map((voter) => person(viewer, voter).name).join(", ")}>
-                  {option.voters.slice(0, 5).map((voter) => (
-                    <Face key={voter} person={person(viewer, voter)} className={faceClass(viewer, voter)} />
-                  ))}
-                </span>
-                <b>{option.voters.length}</b>
-              </button>
-            ))}
-            <p className="pm">
-              {poll.voted} of {Math.max(viewer.crewSize, poll.voted)} voted · {mine === undefined ? "tap to vote" : "tap to change your vote"}
-            </p>
-          </div>
+          <PollBox tripId={tripId} id={id} entry={entry} votes={votes} viewer={viewer} sending={sending} onVote={onVote} onEdit={onEdit} />
         )}
         {!sending && reactions(replyControl)}
         {!sending && panel}

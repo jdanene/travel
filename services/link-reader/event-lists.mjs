@@ -64,16 +64,23 @@ export function readCeLaVi(html, pageUrl) {
 }
 
 /**
- * Klymax's "THIS WEEK": the night's date as "Friday, 27 November 2026" and
- * its acts in one line. It shows one night, a week ahead at most.
+ * Klymax's "What's On" cards (its site as redesigned by December 2026): the
+ * name linked to /events/<slug>, the date as "Friday, 4 December 2026" and
+ * the start ("10:00 PM"). The club's own name before the act ("Klymax: …")
+ * is dropped, and its daytime sound baths are not nights. It shows the next
+ * two weeks or so.
  *
- * Examples (fixtures/klymax-home.html):
- *   → [{ name: "Cloud of Kouros., Slip D., Pete Santos", date: "2026-11-27" }]
+ * Examples (fixtures/klymax-home.html, read 1 Dec 2026):
+ *   → [{ name: "Running Hot, Camilo Miranda", date: "2026-12-04", link: "https://klymax.co/events/klymax-running-hot-camilo-miranda", startTime: "22:00" },
+ *      { name: "Live at Klymax: OFFSCRIPT", date: "2026-12-11", … }, { name: "Bali 1928: Live Score Cinema", date: "2026-12-13", … }]
  */
-export function readKlymax(html) {
+export function readKlymax(html, pageUrl) {
   const nights = [];
-  for (const [, when, acts] of html.matchAll(/<h3[^>]*>((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Za-z]+ \d{4})<\/h3>[\s\S]{0,400}?<h2[^>]*>([^<]+)<\/h2>/g)) {
-    nights.push(night(acts, dayOf(when)));
+  for (const [, path, name, rest] of html.matchAll(/<h3 class="card__title[^>]*>\s*<a href="(\/events\/[^"#?]+)"[^>]*>([^<]+)<\/a>([\s\S]*?)<\/article>/g)) {
+    const when = rest.match(/>((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Za-z]+ \d{4})</)?.[1];
+    if (!when || /^\s*sound bath/i.test(name)) continue;
+    const start = rest.match(/>(\d{1,2}:\d{2} [AP]M)/)?.[1];
+    nights.push(night(name.replace(/^\s*Klymax:\s*/i, ""), dayOf(when), path, pageUrl, undefined, start ? eventTimes(start) : {}));
   }
   return found(nights);
 }
@@ -126,30 +133,21 @@ export function readDesaKitsune(html, pageUrl, now) {
 }
 
 /**
- * Zumana Bali's events (zumanabali.com/events, the Savaya group's beach
- * club in Kuta): the month, the day and the weekday on their own lines
- * ("Nov", "27", "Fri"), then the night's name. The year is the one, from
- * last month to eleven months ahead, in which that day falls on that
- * weekday; a day that fits no year is skipped. The club's own weekly nights
- * ("Zumana Monday") are listed too, as Desa Kitsuné's are.
+ * Zumana Bali's events for one month, the JSON its events page loads for a
+ * month's tab (/api/events?year=2027&month=2): each with a title, its day,
+ * a slug and its picture. The page itself holds the next 20 nights only,
+ * which hid HUGEL on 3 February (owner, 1 Dec 2026: "our app hasn't found
+ * any more events"). The club's own weekly nights ("Zumana Monday") are
+ * listed too, as Desa Kitsuné's are. A month with nothing yet is [].
  *
- * Inputs: now, the check's time, which fixes the year.
- * Examples (event-lists.test.mjs, the page's text on 26 Nov 2026):
- *   "Nov","27","Fri","JOSEPH CAPRIATI","See Details","Nov","28","Sat","LUCH" → [{ name: "JOSEPH CAPRIATI", date: "2026-11-27" }, { name: "LUCH", date: "2026-11-28" }]
- *   "Jan","05","Tue","X" with now 26 Nov 2026 → [{ name: "X", date: "2027-01-05" }]
+ * Examples (event-lists.test.mjs, the feed's answer on 1 Dec 2026):
+ *   February 2027 → [{ name: "HUGEL", date: "2027-02-03", link: "https://zumanabali.com/events/hugel0302",
+ *     image: "https://hub.zumanabali.com/storage/454/270203_ZUMANA_PARTY_ANIMALS_HUGEL_WEB-Event-Listing_V1.webp" }]
+ *   March 2027 → []
+ *   a page that is not the feed → null
  */
-export function readZumana(html, pageUrl, now) {
-  const lines = textLines(html);
-  const nights = [];
-  for (let i = 0; i + 3 < lines.length; i++) {
-    const month = lines[i].match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/i)?.[1];
-    const day = lines[i + 1].match(/^\d{1,2}$/)?.[0];
-    const weekday = lines[i + 2].match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/i)?.[1];
-    if (!month || !day || !weekday) continue;
-    const date = yearFor(day, month, weekday, now);
-    if (date) nights.push(night(lines[i + 3], date));
-  }
-  return found(nights);
+export function readZumana(text, pageUrl) {
+  return feed(text, "data")?.map((item) => night(item?.title, dayOf(String(item?.date ?? "")), item?.slug && `/events/${encodeURIComponent(item.slug)}`, pageUrl, eventImage(item?.image, pageUrl))).filter(Boolean) ?? null;
 }
 
 /**

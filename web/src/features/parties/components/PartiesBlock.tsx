@@ -19,7 +19,7 @@ import { AddPartySheet } from "./AddPartySheet";
 import { ClubSheet } from "./ClubSheet";
 import { CountryChips, EventsFilterChips, useEventsCountry } from "./EventsFilter";
 import { LastSeason, LastYearLine } from "./LastYearLine";
-import { ShareButton } from "./ShareButton";
+import { ShareButton } from "../../../components/ShareButton";
 import { ShowRow } from "./ShowRow";
 import { ShowSheet } from "./ShowSheet";
 import { VenueIcon } from "./VenueIcon";

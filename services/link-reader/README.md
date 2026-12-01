@@ -43,13 +43,13 @@ It reads a club's schema.org Event data (JSON-LD) where the club publishes it. W
 
 | Club | Source address | Events? |
 |---|---|---|
-| Savaya | https://www.savaya.com/event-calendar | Yes. The calendar has no event data, but it links to one page per night, and each night's page carries a schema.org Event (name and date). The check reads the nights in the season: 31 today, through 3 Mar. |
+| Savaya | https://www.savaya.com/event-calendar | Yes. The calendar has no event data, but it links to one page per night, and each night's page carries a schema.org Event (name and date). A page holds 100 nights, so the check also reads the calendar's next pages (`nextPage`): on 1 Dec 2026 the nights from 12 Mar, among them FISHER on 13 Mar, were on the second. All 66 nights of the season are read. |
 | Atlas Beach Club | https://atlasbeachfest.com/event | No. The plain page holds no nights; in a browser it shows 4 (17 to 31 Dec 2026), which the page fetches with a Livewire POST that needs the page's session cookie and form token. There is no feed to GET. |
 | Atlas Super Club | https://atlasbeachfest.com/super-club/event | No, as Atlas Beach Club (in a browser, 6 nights from 24 to 29 Nov 2026 on the same page). |
-| Klymax | https://klymax.co/ | Yes, as text: "THIS WEEK" holds 1 night (27 Nov 2026). It never shows more than the coming week. |
+| Klymax | https://klymax.co/ | Yes, from its "What's On" cards, redesigned by 1 Dec 2026: 3 nights (4 to 13 Dec 2026), each with its start; its sound baths are left out. It shows about two weeks. |
 | Potato Head | https://seminyak.potatohead.co/api/cached/experiences?type=Event&categories=music (the feed its "What's on" page loads) | Yes, from the feed: 2 music nights (11 and 31 Dec 2026). The feed covers today to six months ahead. Without `categories=music` it is 3.8 MB of dinners, past the 512 KB limit. |
 | Desa Kitsuné | https://desakitsune.com/events | Yes, as text: 3 nights (26 Nov to 31 Dec 2026), written with no year; the year is the one in which the day falls on the given weekday. |
-| Zumana Bali | https://zumanabali.com/events | Yes, as text: 20 nights (27 Nov to 16 Dec 2026, read 26 Nov 2026), the month, the day and the weekday on their own lines with no year; the year is the one in which the day falls on that weekday (`readZumana`). Nothing yet in the season. |
+| Zumana Bali | https://zumanabali.com/api/events?year=2027&month=1&page=1&load=50, and months 2 and 3 (the feed behind its events page's month tabs) | Yes, from the feed, one answer a month (`also`): read 1 Dec 2026, its weekly nights in late January, HUGEL on 3 Feb, and nothing yet in March. The page itself holds only the next 20 nights. |
 | Café del Mar Bali | https://www.cafedelmarbali.co.id/whats-on | Yes, as text: 1 coming night (31 Dec 2026) and 17 past ones back to 1 May 2023. |
 | Single Fin | https://www.singlefinbali.com/event/ | No. The page is prose about the August 2024 surf contest; no list of nights. |
 | Full Moon Party (Haad Rin Beach) | https://fullmoonparty-thailand.com/schedules/ | Yes, as text: a table of 16 rows (24 Nov 2026 to 31 Dec 2027), among them 22 Feb and 22 Mar 2027, already seeded. |

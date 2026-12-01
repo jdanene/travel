@@ -14,9 +14,11 @@ import { clean, dayOf, decodeEntities, eventImage, eventTimes, ogImage } from ".
 const SEASON = { from: "2027-01-25", to: "2027-03-31" };
 const MAX_EVENTS = 100;
 /** Pages fetched at the same time, across all sources. */
-const AT_ONCE = 6;
+const AT_ONCE = 10;
 /** One page a night for the window (66 nights); a club with more pages is cut here. */
 const MAX_PAGES_PER_SOURCE = 66;
+/** List pages read per club, its own page first (its also and nextPage addresses). */
+const MAX_LISTS_PER_SOURCE = 4;
 /** No new page is opened after this; each open page has its own 6 seconds. */
 const START_PAGES_FOR_MS = 10_000;
 /** A name a club gives a night before it names the act. */
@@ -26,7 +28,7 @@ const SERIES_NIGHTS = 3;
 
 
 /**
- * Checks every source once and returns the acts it announces from 25 January
+ * Checks every source once, every page of its list (at most 4), and returns the acts it announces from 25 January
  * to 31 March 2027, so the app can add the ones it does not list yet. A
  * source that fails does not stop the others.
  *
@@ -45,7 +47,7 @@ const SERIES_NIGHTS = 3;
  *              morning); a subtitle the club adds
  *              after the act is dropped (a source's actName). A night named "Special
  *              guest" or "TBA", or a name the club gives three or more
- *              nights in the season, is left out: it is not an act.
+ *              nights in the season, or after itself and a weekday ("Zumana Monday"), is left out: it is not an act.
  *   failed     [{ venue, reason }], one entry per source that failed, with
  *              the reader's reasons ("not_allowed", "unreadable",
  *              "timeout"). "unreadable" also means the page lists no event
@@ -72,14 +74,26 @@ export async function checkEvents(sources = SOURCES) {
   // First the sources' own pages, then the event pages they link to.
   const pages = [];
   await eachAtMost(AT_ONCE, sources, async (source) => {
-    const page = await open(source, source.url);
-    if (!page.ok) return fail(source, page.reason);
-    const listed = source.list ? source.list(page.text, page.url, checkedAt) : null;
-    const events = [...readEvents(page.text, page.url), ...(listed ?? [])];
-    const links = eventLinks(page.text, page.url, source);
-    if (!events.length && !links.length && !listed) return fail(source, "unreadable");
-    found.push(...events.map((event) => ({ source, event, link: event.link ?? page.url })));
-    for (const link of links.filter((url) => inSeason(dayOf(new URL(url).pathname) ?? SEASON.from)).slice(0, MAX_PAGES_PER_SOURCE)) {
+    const lists = [source.url, ...(source.also ?? [])];
+    const nights = new Set();
+    for (let at = 0; at < Math.min(lists.length, MAX_LISTS_PER_SOURCE); at++) {
+      const page = await open(source, lists[at]);
+      if (!page.ok) {
+        fail(source, page.reason);
+        continue;
+      }
+      const listed = source.list ? source.list(page.text, page.url, checkedAt) : null;
+      const events = [...readEvents(page.text, page.url), ...(listed ?? [])];
+      const links = eventLinks(page.text, page.url, source);
+      if (!events.length && !links.length && !listed) {
+        fail(source, "unreadable");
+        continue;
+      }
+      found.push(...events.map((event) => ({ source, event, link: event.link ?? page.url })));
+      links.forEach((link) => nights.add(link));
+      for (const next of nextPages(page.text, source)) if (!lists.includes(next)) lists.push(next);
+    }
+    for (const link of [...nights].filter((url) => inSeason(dayOf(new URL(url).pathname) ?? SEASON.from)).slice(0, MAX_PAGES_PER_SOURCE)) {
       pages.push({ source, link });
     }
   });
@@ -173,6 +187,14 @@ function eventLinks(html, pageUrl, source) {
   return [...links];
 }
 
+// The rest of a club's list, from the "next page" links on one page of it (source.nextPage): the same page with
+// another query, so always the club's own host. The first page is never read twice.
+function nextPages(html, source) {
+  if (!source.nextPage) return [];
+  const queries = [...html.matchAll(/href\s*=\s*["'](\?[^"'#]+)["']/gi)].map(([, href]) => decodeEntities(href));
+  return [...new Set(queries)].filter((query) => source.nextPage.test(query) && !query.endsWith("_page=1")).map((query) => new URL(query, source.url).toString());
+}
+
 // The found events as the app wants them: inside the season, acts only,
 // each night once, by date.
 function actsInSeason(found) {
@@ -188,7 +210,7 @@ function actsInSeason(found) {
   const acts = [];
   for (const { source, event, link } of found) {
     const key = `${source.venue}|${event.name.toLowerCase()}`;
-    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || nights.get(key).size >= SERIES_NIGHTS) continue;
+    if (!inSeason(event.date) || PLACEHOLDER.test(event.name) || isHouseNight(event.name, source.venue) || nights.get(key).size >= SERIES_NIGHTS) continue;
     if (seen.has(`${key}|${event.date}`)) continue;
     seen.add(`${key}|${event.date}`);
     const artist = event.name.length > 200 ? event.name.slice(0, 199) + "…" : event.name;
@@ -196,6 +218,14 @@ function actsInSeason(found) {
     acts.push({ destination: source.destination, venue: source.venue, area: source.area, date: event.date, artist, link, ...(event.image ? { image: event.image } : {}), ...times });
   }
   return acts.sort((a, b) => a.date.localeCompare(b.date) || a.artist.localeCompare(b.artist));
+}
+
+// A club's own weekly night, named after the club and a weekday ("Zumana Monday" at Zumana Bali): not an act, even when
+// only one or two of them fall in the season.
+function isHouseNight(name, venue) {
+  const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const [, club] = plain(name).match(/^(.+) (?:mon|tues|wednes|thurs|fri|satur|sun)day$/) ?? [];
+  return club !== undefined && `${plain(venue)} `.startsWith(`${club} `);
 }
 
 function inSeason(day) {

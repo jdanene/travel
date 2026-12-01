@@ -168,3 +168,26 @@ export function splitEmotes(text: string): TextPiece[] {
 export function withEmoteTokens(text: string, picked: Record<string, string>): string {
   return text.replace(/:([A-Za-z0-9_()-]{1,40}):/g, (whole, name: string) => (picked[name] ? `<:${name}:${picked[name]}>` : whole));
 }
+
+/**
+ * The other way round, for editing a stored text: each emote token reads as
+ * its ":name:", as it did in the message bar.
+ * Inputs: the stored text. Output: the text to edit.
+ * Examples (each is a test in reactions.test.ts):
+ *   "gm <:catJAM:01FCY771D800007PQ2DF3GDTN6>" → "gm :catJAM:"
+ */
+export function plainEmotes(text: string): string {
+  return splitEmotes(text)
+    .map((part) => (part.kind === "text" ? part.text : `:${part.emote.name}:`))
+    .join("");
+}
+
+/**
+ * The emotes a stored text holds, for withEmoteTokens() after an edit.
+ * Inputs: the stored text. Output: emote name to id.
+ * Examples (each is a test in reactions.test.ts):
+ *   "gm <:catJAM:01FCY771D800007PQ2DF3GDTN6>" → { catJAM: "01FCY771D800007PQ2DF3GDTN6" }
+ */
+export function pickedEmotes(text: string): Record<string, string> {
+  return Object.fromEntries(splitEmotes(text).flatMap((part) => (part.kind === "emote" ? [[part.emote.name, part.emote.id]] : [])));
+}
