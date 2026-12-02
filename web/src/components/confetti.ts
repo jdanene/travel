@@ -140,18 +140,23 @@ function markSeen(key: string): void {
  * background bursts once it is looked at. Under reduced motion nothing
  * falls, and the moment still counts as seen.
  *
- * Inputs: key — from seenKey(), or null while there is nothing to celebrate.
+ * Inputs: key — from seenKey(), or null while there is nothing to celebrate;
+ * notBefore — a performance.now() time the burst waits for, so it can land
+ * with the element's own entrance (0: at once).
  * Output: a ref for the element that shows the moment; several elements
  * may share one key.
  * Examples (checked in Chrome at 390 px):
  *   dates confirmed, the Trip dates pill comes into view → one burst from it
  *   reload                                                  → nothing
  *   confirmed again, other dates                            → one burst
+ *   the pill's bounce lands at 1.45 s → the burst waits until then
  */
-export function useFirstSight<T extends Element>(key: string | null): (element: T | null) => void {
+export function useFirstSight<T extends Element>(key: string | null, notBefore = 0): (element: T | null) => void {
   const observer = useRef<IntersectionObserver | null>(null);
   const latest = useRef(key);
   latest.current = key;
+  const wait = useRef(notBefore);
+  wait.current = notBefore;
   const element = useRef<T | null>(null);
 
   const watch = useCallback(() => {
@@ -168,12 +173,17 @@ export function useFirstSight<T extends Element>(key: string | null): (element: 
         observer.current = null;
         if (seenBefore(now)) return;
         markSeen(now);
+        const pop = () => {
+          const left = wait.current - performance.now();
+          if (left <= 0) return burst(middleOf(entry.target));
+          window.setTimeout(() => entry.target.isConnected && burst(middleOf(entry.target)), left);
+        };
         // A page in a background tab draws no frames: the burst waits until the page is looked at.
-        if (document.visibilityState !== "hidden") return burst(middleOf(entry.target));
+        if (document.visibilityState !== "hidden") return pop();
         const shown = () => {
           if (document.visibilityState === "hidden") return;
           document.removeEventListener("visibilitychange", shown);
-          if (entry.target.isConnected) burst(middleOf(entry.target));
+          if (entry.target.isConnected) pop();
         };
         document.addEventListener("visibilitychange", shown);
       },

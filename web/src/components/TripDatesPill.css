@@ -1,12 +1,32 @@
 /* The confirmed dates under the trip's title (exception 61, option 4): a full pill with a faint light fill and a thin
    light border on the charcoal flyer, the page's light text. It gives way under the finger on the reply circles'
-   curve. It wraps between the dates and their length, never past the page's edge. */
-.trip-dates-pill { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 0.3125rem; max-width: 100%;
-  margin-top: 0.75rem; padding: 0.4375rem 1rem; border: 1px solid rgb(244 241 234 / .35); border-radius: 999px; background: rgb(244 241 234 / .1);
+   curve. It wraps between the dates and their length, never past the page's edge; its overflow clips the light. */
+.trip-dates-pill { position: relative; overflow: hidden; display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 0.3125rem; max-width: 100%;
+  padding: 0.4375rem 1rem; border: 1px solid rgb(244 241 234 / .35); border-radius: 999px; background: rgb(244 241 234 / .1);
   color: var(--on-page); text-align: center; line-height: 1.35;
   transition: transform 180ms cubic-bezier(.25, 1, .5, 1), background-color .15s ease-out; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .trip-dates-pill:active { transform: scale(0.96); background: rgb(244 241 234 / .16); }
 .trip-dates-pill:focus-visible { outline: 2px solid var(--on-page); outline-offset: 3px; }
 .tdp-range { font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; }
 .tdp-length { font-size: 0.9375rem; font-weight: 500; color: var(--on-page-mut); }
-@media (prefers-reduced-motion: reduce) { .trip-dates-pill { transition: none; } .trip-dates-pill:active { transform: none; } }
+
+/* Its motion, once, from the owner's demos (option 4: "When the person first opens the app"; then "remove the wobble
+   and only have it do the shoftsheen on open"). The first drawing of a visit (data-entrance): the date's pieces flip
+   in 120 ms apart, like a departures board, the pill bounces once, and one soft light passes across it, clipped to its
+   round shape. Then it stays still. Only transforms move, so nothing around it shifts; the wrapper bounces, so the
+   button's press never fights it. */
+.tdp-motion { display: inline-block; max-width: 100%; margin-top: 0.75rem; vertical-align: top; }
+.tdp-piece { display: inline-block; }
+.tdp-motion[data-entrance] { animation: tdp-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 1200ms both; }
+.tdp-motion[data-entrance] .tdp-piece { transform-origin: 50% 0; animation: tdp-flip 520ms cubic-bezier(.2, .9, .3, 1.3) calc(var(--k) * 120ms) both; }
+.tdp-motion[data-entrance] .trip-dates-pill::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .28) 50%, transparent 70%); animation: tdp-sheen 1.6s ease-in-out 1.8s both; }
+@keyframes tdp-flip { from { opacity: 0; transform: rotateX(-90deg); } }
+@keyframes tdp-pop { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes tdp-sheen { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) {
+  .trip-dates-pill { transition: none; }
+  .trip-dates-pill:active { transform: none; }
+  .tdp-motion[data-entrance], .tdp-motion[data-entrance] .tdp-piece { animation: none; }
+  .tdp-motion[data-entrance] .trip-dates-pill::after { content: none; animation: none; }
+}
