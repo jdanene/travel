@@ -153,3 +153,28 @@ article.pin-card { cursor: default; }
 
 /* A place's Instagram or TikTok link, played in the card. */
 .pin-video { display: flex; flex-direction: column; align-items: flex-start; margin: 0.25rem 0 0.5rem; }
+
+/* The map's search (exception 60): the first row of the suggestions runs it here; its places come as pink dots. */
+.map-hits button.map-hit-area { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.625rem; border-bottom: 1px solid var(--line); border-radius: 0.625rem 0.625rem 0 0; }
+.map-hits button.map-hit-area > span { display: flex; flex-direction: column; font-size: 0.9375rem; color: inherit; }
+.pill.map-again { display: flex; margin: 0.5rem auto 0; gap: 0.375rem; height: 2.5rem; padding: 0 1rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.16); animation: under-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; touch-action: manipulation;
+  transition: background-color .15s ease-out, transform 180ms cubic-bezier(.25, 1, .5, 1); }
+.pill.map-again:active { transform: scale(0.94); }
+.map-found { margin: 0.25rem 3rem 0.5rem 0; font-size: 0.9375rem; font-weight: 700; }
+div.map-found p { margin-bottom: 0.625rem; }
+.map-results ul { list-style: none; margin: 0; padding: 0; }
+.map-results button { display: flex; flex-direction: column; width: 100%; min-height: 2.75rem; padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--line); text-align: left; font-size: 0.9375rem; transition: background-color .15s ease-out; }
+.map-results li:last-child button { border-bottom: 0; }
+.map-more { margin: 0.375rem 0.25rem 0; font-size: 0.8125rem; color: var(--mut); }
+.map-results button span { font-size: 0.8125rem; color: var(--mut); }
+@media (hover: hover) { .map-results button:hover { background: var(--soft); } }
+.map-results button:active { background: var(--soft); }
+
+/* Add to map's "What is it?": the trip's kinds, its places' tags and "+" for a new tag, as the Events tags. */
+.place-what { margin: 0 0 0.875rem; }
+.place-what .tag-make { padding: 0; width: 2.75rem; justify-content: center; }
+.place-what .tag-make svg.i { stroke-width: 2.4; }
+.place-tag-new { display: flex; gap: 0.5rem; align-items: stretch; margin: -0.25rem 0 0.875rem; }
+.place-tag-new .field { flex: 1; min-width: 0; margin-bottom: 0; }
+.place-tag-new .place-tag-add { width: auto; height: auto; padding: 0 1.25rem; }
+@media (prefers-reduced-motion: reduce) { .pill.map-again { animation: none; transition: none; } .pill.map-again:active { transform: none; } }

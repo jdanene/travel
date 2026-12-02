@@ -1,4 +1,4 @@
-import { placeWord } from "../../features/map/lib/places";
+import { placeWhat } from "../../features/map/lib/places";
 import { venueKey } from "../../features/parties/lib/shows";
 import { idFromName } from "../../lib/ids";
 import { initials } from "../../lib/initials";
@@ -40,6 +40,7 @@ import { datesSettled } from "./modules";
  *   a stay option before the dates are confirmed    → no stay pin; after → a pin at its area's centre
  *   Savaya's show on 13 Feb, tagged big             → its pin's events: [{ when "Sat 13 Feb", name "Peggy Gou", tags ["big"] }]
  *   a stay from 15 to 21 Feb with an https listing  → when "Mon 15 – Sun 21 Feb · 6 nights", link its listing
+ *   Kai adds "Dope waterfall", tagged Waterfall     → line "Waterfall · added by KA"; with no kind or tag → "Added by KA"
  *   Kai adds "Sunset bar", Food                     → a place pin, line "Food · added by KA", even with no event anywhere
  */
 /** "6 nights", "1 night". */
@@ -100,20 +101,26 @@ export function pins(trip: Trip): Pin[] {
   });
 
   const members = trip.crew?.members ?? {};
-  const custom: Pin[] = Object.entries(trip.places?.custom ?? {}).map(([placeId, place]) => ({
-    id: `place:${placeId}`,
-    kind: "place",
-    destination: place.destination,
-    name: place.name,
-    lat: place.lat,
-    lng: place.lng,
-    line: `${placeWord(place.kind)} · added by ${initials(members[place.addedBy]?.name ?? place.addedBy)}`,
-    icon: place.kind,
-    link: place.link,
-    description: place.description,
-    photo: place.photo,
-    addedBy: place.addedBy,
-  }));
+  const custom: Pin[] = Object.entries(trip.places?.custom ?? {}).map(([placeId, place]) => {
+    const what = placeWhat(place.kind, place.tag);
+    const by = `added by ${initials(members[place.addedBy]?.name ?? place.addedBy)}`;
+    return {
+      id: `place:${placeId}`,
+      kind: "place",
+      destination: place.destination,
+      name: place.name,
+      lat: place.lat,
+      lng: place.lng,
+      // A place with no word for what it is reads "Added by KA" (owner, 1 Dec 2026: "remove other").
+      line: what ? `${what} · ${by}` : `A${by.slice(1)}`,
+      icon: place.kind,
+      ...(place.tag ? { tag: place.tag } : {}),
+      link: place.link,
+      description: place.description,
+      photo: place.photo,
+      addedBy: place.addedBy,
+    };
+  });
 
   return [...stays, ...places, ...custom];
 }

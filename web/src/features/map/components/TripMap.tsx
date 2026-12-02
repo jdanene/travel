@@ -1,4 +1,4 @@
-import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
+import maplibregl, { type GeoJSONSource, type Map as MapLibreMap, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -8,13 +8,14 @@ import { PlaceSearch } from "../../../components/PlaceSearch";
 import { buzz } from "../../../lib/buzz";
 import type { WriteResult } from "../../../lib/db";
 import { newPlaceId } from "../../../lib/ids";
-import { nearestDestination, type PlaceHit } from "../../../lib/placeSearch";
+import { nearestDestination, searchArea, searchBox, type AreaHit, type PlaceHit } from "../../../lib/placeSearch";
 import { usePlaceHits } from "../../../lib/usePlaceHits";
 import type { Pin } from "../../../types/pin";
 import type { MemberId, PlaceKind } from "../../../types/trip";
 import { addPlace, notePlace, removePlace } from "../api/places";
 import { BASEMAP_SOURCE, BASEMAP_STYLE, softenBasemap } from "../lib/basemap";
 import { groupLabel, groupPins } from "../lib/fan";
+import { readWant, type Want } from "../lib/lookFor";
 import { AddPlaceForm } from "./AddPlaceForm";
 import { PinCard } from "./PinCard";
 import "./TripMap.css";
@@ -235,6 +236,18 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
   const [full, setFull] = useState(false);
   const [tag, setTag] = useState(ALL);
   const [words, setWords] = useState("");
+  // The suggestions under the search show while the friend types, and go once a search runs.
+  const [typing, setTyping] = useState(false);
+  // An area search (owner, 1 Dec 2026: "has to work like google maps so if i search ribeye things show up"): its places,
+  // whether it is running or failed, the place whose card is open, and whether the map moved since.
+  const [results, setResults] = useState<{ want: Want; hits: AreaHit[]; wide: boolean } | null>(null);
+  const [finding, setFinding] = useState<"idle" | "searching" | "failed">("idle");
+  const [hitOn, setHitOn] = useState<string | null>(null);
+  const [moved, setMoved] = useState(false);
+  const lastWant = useRef<Want | null>(null);
+  const asking = useRef<AbortController | null>(null);
+  // What a place added from a search is, for the add form ("Waterfall").
+  const [whatFor, setWhatFor] = useState<string | undefined>(undefined);
   const shell = useRef<HTMLDialogElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const hitsId = useId();
@@ -254,7 +267,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
   // The pins on the map, by what each stands for, so a redraw changes only those that split or merged.
   const drawn = useRef(new Map<string, Marker>());
   // What a pin's tap does now; a pin outlives the render that made it.
-  const acts = useRef({ open: (_pin: Pin) => {}, zoomInto: (_members: Pin[]) => {} });
+  const acts = useRef({ open: (_pin: Pin) => {}, zoomInto: (_members: Pin[]) => {}, chooseHit: (_id: string) => {} });
   const framed = useRef(false);
   const aim = useRef<Marker | null>(null);
   const row = useRef<HTMLDivElement>(null);
@@ -306,6 +319,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
       framed.current = false;
       for (const marker of drawn.current.values()) marker.remove();
       drawn.current.clear();
+      paintResults(created, [], null);
       // Kept for the next opening, out of sight, so the Map opens at once every time.
       park().append(kept.el);
       parked = kept;
@@ -446,6 +460,11 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
       if (slot.current) slot.current.style.minHeight = "";
       setTag(ALL);
       setWords("");
+      asking.current?.abort();
+      setResults(null);
+      setFinding("idle");
+      setHitOn(null);
+      setMoved(false);
     }
     map.current?.resize();
     return () => {
@@ -462,15 +481,62 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
   useEffect(() => {
     const current = map.current;
     if (!current || !full || placing) return;
-    const bare = () => {
+    const bare = (event: maplibregl.MapMouseEvent) => {
+      // A tap on a search result opens its card; a tap on the bare map closes whatever card is open.
+      const hit = current.getLayer(TAP_LAYER) ? current.queryRenderedFeatures(event.point, { layers: [TAP_LAYER] })[0] : undefined;
+      const id = hit?.properties?.id;
+      if (typeof id === "string") return acts.current.chooseHit(id);
       setSelected(null);
       setGroup(null);
+      setHitOn(null);
     };
     current.on("click", bare);
     return () => {
       current.off("click", bare);
     };
   }, [full, placing]);
+
+  // The search's places on the map: a pink dot and the name for each, the open one larger and dark.
+  useEffect(() => {
+    const current = map.current;
+    if (!current) return;
+    const paint = () => paintResults(current, results?.hits ?? [], hitOn);
+    // A map still fetching its style gets the layers once the style is in; tiles still loading do not hold them back.
+    if (styleReady(current)) return paint();
+    current.once("style.load", paint);
+    return () => {
+      current.off("style.load", paint);
+    };
+  }, [results, hitOn]);
+
+  // A search still running when the map closes is dropped.
+  useEffect(() => () => asking.current?.abort(), []);
+
+  // A pointer over a search result shows the hand, as over a pin.
+  useEffect(() => {
+    const current = map.current;
+    if (!current || !results?.hits.length || !window.matchMedia("(hover: hover)").matches) return;
+    const over = (event: maplibregl.MapMouseEvent) => {
+      if (placing || !current.getLayer(TAP_LAYER)) return;
+      current.getCanvas().style.cursor = current.queryRenderedFeatures(event.point, { layers: [TAP_LAYER] }).length ? "pointer" : "";
+    };
+    current.on("mousemove", over);
+    return () => {
+      current.off("mousemove", over);
+      if (!placing) current.getCanvas().style.cursor = "";
+    };
+  }, [results, placing]);
+
+  // "Search this area" shows once the friend moves the map after a search, as on any map.
+  useEffect(() => {
+    const current = map.current;
+    if (!current || (!results && finding !== "failed")) return;
+    const mark = (event: { originalEvent?: unknown }) => event.originalEvent && setMoved(true);
+    current.on("moveend", mark);
+    return () => {
+      current.off("moveend", mark);
+    };
+  }, [results, finding]);
 
   /** Full screen: the room the search and the card take, which a framed view leaves clear. */
   const room = () => {
@@ -546,6 +612,8 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     setGroup(null);
     setFailure(null);
     setWords("");
+    setTyping(false);
+    setWhatFor(undefined);
     setPlacing(true);
     pick(hit);
   };
@@ -564,7 +632,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
    * one on screen, the switch moves to it without framing it, and the
    * camera goes to the new pin.
    */
-  const add = (place: { name: string; kind: PlaceKind; link?: string; description?: string; photo?: string }) => {
+  const add = (place: { name: string; kind: PlaceKind; tag?: string; link?: string; description?: string; photo?: string }) => {
     const aim = aside();
     if (!spot || !memberId) return;
     const id = newPlaceId();
@@ -572,6 +640,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     void addPlace(tripId, id, { ...place, destination: home, lat: spot.lat, lng: spot.lng, addedBy: memberId, at: Date.now() }).then(report);
     stopPlacing();
     setGroup(null);
+    setHitOn(null);
     setSelected(`place:${id}`);
     if (home !== view) setView(home);
     const current = map.current;
@@ -590,6 +659,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
    */
   const open = (pin: Pin) => {
     setGroup(null);
+    setHitOn(null);
     setSelected(pin.id);
     const far = pin.destination !== view;
     setView(pin.destination);
@@ -605,6 +675,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     const current = map.current;
     if (!current) return;
     const camera = oneSpot(members) ? undefined : current.cameraForBounds(around(members), { padding: room() ?? 64, maxZoom: 16 });
+    setHitOn(null);
     if (!camera || (camera.zoom ?? 0) - current.getZoom() < 0.5) return setGroup(members.map((pin) => pin.id));
     setGroup(null);
     const home = members[0].destination;
@@ -618,16 +689,89 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     setView(id);
     setSelected(null);
     setGroup(null);
+    setHitOn(null);
+    if (results || finding === "failed") setMoved(true);
     frame(id, 1600);
   };
-  acts.current = { open, zoomInto };
+
+  /**
+   * Runs an area search where the map is looking: its places replace the
+   * last search's, and show as Photon answers, the first within a second,
+   * later ones added at the list's foot. A search from the box frames the
+   * first places once; "Search this area" leaves the camera where the
+   * friend put it. A newer search replaces one still running, which adds
+   * nothing more.
+   */
+  const findHere = async (want: Want, fit: boolean) => {
+    const current = map.current;
+    if (!current) return;
+    asking.current?.abort();
+    const stop = new AbortController();
+    asking.current = stop;
+    lastWant.current = want;
+    (document.activeElement as HTMLElement | null)?.blur();
+    setTyping(false);
+    stopPlacing();
+    setSelected(null);
+    setGroup(null);
+    setHitOn(null);
+    setMoved(false);
+    setFinding("searching");
+    setResults(null);
+    const bounds = current.getBounds();
+    // The camera frames the first places that come, once; later ones join the map where the friend is looking.
+    let fitted = false;
+    const show = (hits: AreaHit[], wide: boolean) => {
+      setResults({ want, hits, wide });
+      if (fitted || hits.length === 0 || !(fit || wide)) return;
+      fitted = true;
+      const camera = current.cameraForBounds(around(hits), { padding: room() ?? 56, maxZoom: 15 });
+      if (camera) move(current, camera, 900);
+    };
+    try {
+      const box = searchBox([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
+      const got = await searchArea(want, box, stop.signal, (hits) => show(hits, false));
+      if (stop.signal.aborted) return;
+      if (!got) return setFinding("failed");
+      show(got.hits, got.wide);
+      setFinding("idle");
+    } catch {
+      // Aborted: a newer search, the search's ×, Escape or leaving full screen replaced it. Anything else failed it.
+      if (!stop.signal.aborted) setFinding("failed");
+    }
+  };
+  const submit = () => {
+    const want = words.trim().length >= 2 ? readWant(words) : null;
+    if (want) void findHere(want, true);
+  };
+  /** Opens a search result's card and brings it to the middle, clear of the card. */
+  const chooseHit = (id: string) => {
+    const hit = results?.hits.find((one) => one.id === id);
+    const current = map.current;
+    if (!hit || !current) return;
+    setSelected(null);
+    setGroup(null);
+    setHitOn(id);
+    move(current, { center: [hit.lng, hit.lat], zoom: Math.max(current.getZoom(), 14), offset: aside() }, 900);
+  };
+  /** "Add to map" on a search result: adding starts with its pin, its name and what it is already there. */
+  const addHit = (hit: AreaHit) => {
+    const want = results?.want;
+    // A search by a place's own name says nothing of what it is; its kind does ("Waterfall").
+    setWhatFor(!want || want.byName ? hit.kind : want.label);
+    setHitOn(null);
+    setFailure(null);
+    setPlacing(true);
+    pick(hit);
+  };
+  acts.current = { open, zoomInto, chooseHit };
 
   // Full screen's search: what the trip holds first (a pin by its name, a club by who plays there).
   const typed = words.trim().toLowerCase();
   const found =
     full && typed.length >= 2
       ? [
-          ...every.filter((pin) => pin.name.toLowerCase().includes(typed)).map((pin) => ({ key: pin.id, pin, title: pin.name, line: pin.line })),
+          ...every.filter((pin) => pin.name.toLowerCase().includes(typed) || pin.tag?.toLowerCase().includes(typed)).map((pin) => ({ key: pin.id, pin, title: pin.name, line: pin.line })),
           ...every.flatMap((pin) =>
             (pin.events ?? []).filter((event) => event.name.toLowerCase().includes(typed)).map((event) => ({ key: event.id, pin, title: event.name, line: `${event.when} · ${pin.name}` })),
           ),
@@ -639,17 +783,35 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     // The search is done: the phone's keyboard goes, so the card shows.
     (document.activeElement as HTMLElement | null)?.blur();
     setWords("");
+    setTyping(false);
     setTag(ALL);
     stopPlacing();
     open(pin);
   };
+  const clearSearch = () => {
+    asking.current?.abort();
+    setResults(null);
+    setFinding("idle");
+    setHitOn(null);
+    setMoved(false);
+  };
+  // Close: a search result's card goes back to the list; the list closes the search; anything else closes as before.
   const shut = () => {
+    if (hitOn) return setHitOn(null);
+    if ((results || finding !== "idle") && !placing && !chosen && listed.length === 0) {
+      setWords("");
+      return clearSearch();
+    }
     stopPlacing();
     setSelected(null);
     setGroup(null);
   };
-
   const listed = group ? ordered.filter((pin) => group.includes(pin.id)) : [];
+  const hitShown = results?.hits.find((one) => one.id === hitOn) ?? null;
+  // The search's list and its result cards give way to adding, a pin's card and the pins on one spot, and come back after.
+  const searchShown = full && !placing && !chosen && listed.length === 0 && (results !== null || finding !== "idle");
+  // The tags the trip's places carry, offered when a place is added.
+  const placeTags = [...new Set(every.flatMap((pin) => (pin.tag ? [pin.tag] : [])))];
   const inView = count(view);
   const hint = !placing ? null : spot ? "Drag the pin to move it." : tapping ? "Tap the map where it is." : null;
   /** Suggestions lean toward what the map shows, else the destination's centre. */
@@ -658,10 +820,12 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     return view ? { lat: view.lat, lng: view.lng } : { lat: centre?.lat ?? 0, lng: centre?.lng ?? 0 };
   };
 
-  const under = placing || chosen !== null || listed.length > 0 || tilesFailed || inView === 0;
+  const under = placing || chosen !== null || listed.length > 0 || tilesFailed || inView === 0 || searchShown;
   const startAdding = () => {
     setSelected(null);
     setGroup(null);
+    setHitOn(null);
+    setWhatFor(undefined);
     setFailure(null);
     setPlacing(true);
     // Full screen has its search on top already, so "Add to map" there asks for the tap.
@@ -678,8 +842,10 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
         onCancel={(event) => {
           // Escape: first out of the search, then out of full screen.
           event.preventDefault();
-          if (words) setWords("");
-          else leave();
+          if (words || results || finding !== "idle") {
+            setWords("");
+            clearSearch();
+          } else leave();
         }}
       >
         <div className="map-head">
@@ -693,7 +859,18 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
                 <input
                   type="search"
                   value={words}
-                  onChange={(event) => setWords(event.target.value)}
+                  onChange={(event) => {
+                    setWords(event.target.value);
+                    setTyping(true);
+                    if (!event.target.value) clearSearch();
+                  }}
+                  onFocus={() => setTyping(true)}
+                  onKeyDown={(event) => {
+                    // Enter that ends a Thai or Vietnamese keyboard's word is not a search.
+                    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    submit();
+                  }}
                   placeholder="Search the map"
                   aria-label="Search the map"
                   autoComplete="off"
@@ -705,7 +882,14 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
             </div>
           )}
           {full && (
-            <div className="map-hits" id={hitsId} aria-live="polite" hidden={typed.length < 2}>
+            <div className="map-hits" id={hitsId} aria-live="polite" hidden={!typing || typed.length < 2}>
+              <button type="button" className="map-hit-area" onClick={submit}>
+                <Icon name="search" size={18} />
+                <span>
+                  <b>Search “{words.trim()}” here</b>
+                  <span>On the map, where you are looking</span>
+                </span>
+              </button>
               {found.map(({ key, pin, title, line }) => (
                 <button key={key} type="button" onClick={() => goTo(pin)}>
                   <b>{title}</b>
@@ -727,9 +911,6 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
                   <p className="psearch-credit">Search by Photon · © OpenStreetMap</p>
                 </>
               )}
-              {found.length === 0 && world.hits.length === 0 && world.state !== "searching" && (
-                <p className="map-none">{memberId ? "No match. Use \u201cAdd to map\u201d to put it there yourself." : "No match."}</p>
-              )}
             </div>
           )}
           <div ref={row} className="pills map-pills" role="group" aria-label="Destination">
@@ -739,6 +920,12 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
               </button>
             ))}
           </div>
+          {full && moved && !placing && lastWant.current && finding !== "searching" && (
+            <button type="button" className="pill map-again" onClick={() => lastWant.current && void findHere(lastWant.current, false)}>
+              <Icon name="search" size={16} />
+              Search this area
+            </button>
+          )}
           {full && filters.length > 0 && (
             <div className="pills map-pills" role="group" aria-label="Which events">
               {[{ tag: ALL, name: "Everything" }, ...filters].map((chip) => (
@@ -794,7 +981,31 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
               ))}
             </div>
           )}
-          {placing && spot && <AddPlaceForm key={picked.key} initialName={picked.name} onAdd={add} />}
+          {searchShown && !hitShown && (
+            <SearchList
+              finding={finding}
+              results={results}
+              onPick={chooseHit}
+              onRetry={() => lastWant.current && void findHere(lastWant.current, true)}
+            />
+          )}
+          {searchShown && hitShown && (
+            <article className="pin-card" aria-label={hitShown.name}>
+              <span className="h2" style={{ display: "block" }}>
+                {hitShown.name}
+              </span>
+              <span className="sub">{[hitShown.kind, hitShown.area].filter(Boolean).join(" · ")}</span>
+              {memberId && (
+                <span className="pin-ways">
+                  <button type="button" className="pin-go" onClick={() => addHit(hitShown)}>
+                    <Icon name="plus" size={16} />
+                    Add to map
+                  </button>
+                </span>
+              )}
+            </article>
+          )}
+          {placing && spot && <AddPlaceForm key={picked.key} initialName={picked.name} initialWhat={whatFor} tags={placeTags} onAdd={add} />}
           {chosen && !placing && (
             <PinCard
               pin={chosen}
@@ -871,4 +1082,102 @@ function markOpen(element: HTMLElement, on: boolean) {
   button?.classList.toggle("on", on);
   if (on) button?.setAttribute("aria-pressed", "true");
   else button?.removeAttribute("aria-pressed");
+}
+
+/**
+ * Whether the map's style has arrived, so layers may be added. MapLibre's
+ * isStyleLoaded() also waits for every tile, which would hold a search's
+ * dots back until the camera's flight to them ends.
+ */
+const styleReady = (map: MapLibreMap) => Boolean(map.style?._loaded);
+
+/** The search results' layers, bottom to top: a wide clear circle that takes the tap, the dot, the open one, the name. */
+const RESULTS = "area-search";
+const TAP_LAYER = "area-search-tap";
+const RESULT_LAYERS = [TAP_LAYER, "area-search-dot", "area-search-on", "area-search-name"];
+
+/**
+ * Draws a search's places on the map in the map's own layers, so they move
+ * and zoom with it on the graphics card and names that would overlap are
+ * left out until there is room, as on any map: a pink dot with a white
+ * ring for each, its name beside it, and the open one larger and dark. The
+ * trip's own pins stay above them. No places takes the layers away.
+ *
+ * Inputs: the map, the places, and the id of the open one, if any.
+ * Output: none.
+ * Examples (checked at 390 px and 1650 px): "waterfall" over Bali → 40 pink dots with names; one tapped → it turns dark
+ */
+function paintResults(map: MapLibreMap, hits: AreaHit[], on: string | null) {
+  const source = map.getSource(RESULTS) as GeoJSONSource | undefined;
+  if (hits.length === 0) {
+    for (const layer of [...RESULT_LAYERS].reverse()) if (map.getLayer(layer)) map.removeLayer(layer);
+    if (source) map.removeSource(RESULTS);
+    return;
+  }
+  const data: Parameters<GeoJSONSource["setData"]>[0] = {
+    type: "FeatureCollection",
+    features: hits.map((hit) => ({ type: "Feature", geometry: { type: "Point", coordinates: [hit.lng, hit.lat] }, properties: { id: hit.id, name: hit.name } })),
+  };
+  if (source) source.setData(data);
+  else {
+    map.addSource(RESULTS, { type: "geojson", data });
+    map.addLayer({ id: TAP_LAYER, type: "circle", source: RESULTS, paint: { "circle-radius": 20, "circle-opacity": 0 } });
+    map.addLayer({ id: "area-search-dot", type: "circle", source: RESULTS, paint: { "circle-radius": 7, "circle-color": "#ff3cac", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "area-search-on", type: "circle", source: RESULTS, filter: ["==", ["get", "id"], ""], paint: { "circle-radius": 11, "circle-color": "#111", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+    map.addLayer({
+      id: "area-search-name",
+      type: "symbol",
+      source: RESULTS,
+      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12.5, "text-anchor": "left", "text-offset": [1, 0], "text-max-width": 11, "text-optional": true },
+      paint: { "text-color": "#1c1c1e", "text-halo-color": "#fff", "text-halo-width": 1.6 },
+    });
+  }
+  map.setFilter("area-search-on", ["==", ["get", "id"], on ?? ""]);
+}
+
+/**
+ * The list under a search: how many it found and where, then one row per
+ * place (its name, then what it is and where), each opening its card. Until
+ * the first places come: "Searching this area…"; while more may come, the
+ * list grows at its foot over a quiet "Searching for more…". With none:
+ * what to try. When the search failed: why, and "Try again".
+ *
+ * Inputs: the search's state, its results, what a row does, what "Try again" does.
+ * Output: the list.
+ * Examples (checked at 390 px and 1650 px):
+ *   "waterfall" over Bali → "40 waterfalls here", "Leke Leke Waterfall / Waterfall · Tabanan", …; one place → "1 place here"
+ *   "ribeye" over Bali → at 1.4 s "20 steak places here" and "Searching for more…", then 58, then 60 at 3.8 s, the new rows below (timings checked against Photon)
+ *   "ribeye" over Koh Phangan, none → "No steak places in this area. Move the map or zoom out, then tap Search this area."
+ */
+function SearchList({ finding, results, onPick, onRetry }: { finding: "idle" | "searching" | "failed"; results: { want: Want; hits: AreaHit[]; wide: boolean } | null; onPick: (id: string) => void; onRetry: () => void }) {
+  const more = finding === "searching";
+  if (more && !results?.hits.length) return <p className="map-found" role="status">Searching this area…</p>;
+  if (finding === "failed" || !results) {
+    return (
+      <div className="map-found" role="alert">
+        <p>The search did not answer. Check the connection.</p>
+        <button type="button" className="pin-go" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  const { want, hits, wide } = results;
+  if (hits.length === 0) return <p className="map-found" role="status">No {want.plural} in this area. Move the map or zoom out, then tap Search this area.</p>;
+  return (
+    <div className="map-results" aria-busy={more}>
+      <p className="map-found" role="status">{wide ? "None in this area. The nearest matches:" : hits.length === 1 ? "1 place here" : `${hits.length} ${want.plural} here`}</p>
+      <ul>
+        {hits.map((hit) => (
+          <li key={hit.id}>
+            <button type="button" onClick={() => onPick(hit.id)}>
+              <b>{hit.name}</b>
+              <span>{[hit.kind, hit.area].filter(Boolean).join(" · ")}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more && <p className="map-more">Searching for more…</p>}
+    </div>
+  );
 }

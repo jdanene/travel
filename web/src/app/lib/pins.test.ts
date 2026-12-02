@@ -40,5 +40,8 @@ describe("pins", () => {
     const custom = { p1: { name: "Sunset bar", kind: "food" as const, destination: "bali", lat: -8.8, lng: 115.1, addedBy: "ka", at: 1 } };
     const found = pins({ crew: { members: { ka: { name: "Kai Adams" } } }, places: { custom } } as never);
     expect(found.map((pin) => [pin.id, pin.line])).toEqual([["place:p1", "Food · added by KA"]]);
+    const fall = { p2: { name: "Dope waterfall", kind: "other" as const, tag: "Waterfall", destination: "bali", lat: -8.5, lng: 115.3, addedBy: "ka", at: 2 } };
+    const tagged = pins({ crew: { members: { ka: { name: "Kai Adams" } } }, places: { custom: { ...fall, p3: { ...fall.p2, tag: undefined } } } } as never);
+    expect(tagged.map((pin) => pin.line)).toEqual(["Waterfall · added by KA", "Added by KA"]);
   });
 });

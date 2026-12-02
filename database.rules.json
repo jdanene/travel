@@ -173,6 +173,8 @@
               ".validate": "$placeId.length <= 200 && newData.hasChildren(['name', 'kind', 'destination', 'lat', 'lng', 'addedBy', 'at']) && root.child('trips').child($tripId).child('info').child('destinations').child(newData.child('destination').val()).exists()",
               "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
               "kind": { ".validate": "newData.isString() && newData.val().matches(/^(event|food|beach|activity|other)$/)" },
+              /* A tag the friend made when the place is none of the trip's kinds (owner, 1 Dec 2026: "give the option to create a tag"). */
+              "tag": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
               "destination": { ".validate": "newData.isString()" },
               "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
               "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },

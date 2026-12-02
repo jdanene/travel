@@ -168,6 +168,9 @@ describe("database rules", () => {
     // The note alone may change, by the friend who added the place and nobody else's device (owner, 1 Dec 2026).
     await assertSucceeds(set(ref(a, `${paths.customPlace(T, "ph1")}/description`), "Must arrive 7am-7pm on Tuesday"));
     await assertFails(set(ref(db("uid-c"), `${paths.customPlace(T, "ph1")}/description`), "Not mine"));
+    // A place may carry a tag the friend made, of 1 to 24 characters.
+    await assertSucceeds(set(ref(a, paths.customPlace(T, "tg1")), place({ addedBy: "alice", kind: "other", tag: "Waterfall" })));
+    await assertFails(set(ref(a, paths.customPlace(T, "tg2")), place({ addedBy: "alice", kind: "other", tag: "x".repeat(25) })));
   });
 
   it("21. lets only an organizer write the invite title, of 1 to 60 characters", async () => {

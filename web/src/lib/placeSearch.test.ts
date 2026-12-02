@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRank, nearestDestination, orderHits, placeHits } from "./placeSearch";
+import { areaHits, matchRank, nearestDestination, orderHits, placeHits, searchBox } from "./placeSearch";
 
 // The header examples of placeSearch.ts: each typical case and its surprising one.
 const hit = (props: Record<string, unknown>, lng: number, lat: number) => ({ geometry: { coordinates: [lng, lat] }, properties: { osm_value: "bar", ...props } });
@@ -66,4 +66,24 @@ describe("nearestDestination", () => {
   it("groups Phnom Penh, in Cambodia, under Ho Chi Minh City", () => expect(nearestDestination(trip, { lat: 11.56, lng: 104.92 })).toBe("hoChiMinhCity"));
   it("groups Ivy under Sydney", () => expect(nearestDestination(trip, { lat: -33.86632, lng: 151.20757 })).toBe("sydney"));
   it("groups Byron Bay, in Sydney's state, under Brisbane", () => expect(nearestDestination(trip, { lat: -28.64, lng: 153.61 })).toBe("brisbane"));
+});
+
+describe("searchBox", () => {
+  it("keeps a small view, and cuts a large one to about Bali's size around its middle", () => {
+    expect(searchBox([115.1, -8.8, 115.3, -8.6])).toEqual([115.1, -8.8, 115.3, -8.6]);
+    expect(searchBox([-180, -85, 180, 85])).toEqual([-0.6, -0.6, 0.6, 0.6]);
+  });
+});
+
+describe("areaHits", () => {
+  const fall = (id: number, name?: string) => ({ geometry: { coordinates: [115.3, -8.5] }, properties: { osm_type: "N", osm_id: id, osm_key: "waterway", osm_value: "waterfall", ...(name ? { name } : {}), district: "Ubud" } });
+  it("keeps a place two words found once, and names an unnamed one by what it is", () => {
+    const hits = areaHits([{ features: [fall(1, "Leke Leke Waterfall")] }, { features: [fall(1, "Leke Leke Waterfall"), fall(2)] }]);
+    expect(hits.map((hit) => [hit.name, hit.kind, hit.area])).toEqual([["Leke Leke Waterfall", "Waterfall", "Ubud"], ["Waterfall", "Waterfall", "Ubud"]]);
+  });
+
+  it("says a kind in words", () => {
+    const gym = { geometry: { coordinates: [115.1, -8.7] }, properties: { osm_type: "W", osm_id: 9, osm_key: "leisure", osm_value: "fitness_centre", name: "Celebrity Fitness" } };
+    expect(areaHits([{ features: [gym] }])[0].kind).toBe("Fitness centre");
+  });
 });

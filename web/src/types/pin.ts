@@ -28,6 +28,8 @@ export interface Pin {
   line: string;
   /** A friend's place only: what it is, for its icon. */
   icon?: PlaceKind;
+  /** A friend's place only: its tag, when it has one ("Waterfall"). */
+  tag?: string;
   /** A venue only: its events this season, weekly nights first, then by date. */
   events?: PinEvent[];
   /** A stay only: its nights, "Mon 15 – Sun 21 Feb · 6 nights", when the friend gave them. */

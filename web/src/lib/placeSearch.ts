@@ -14,6 +14,17 @@
  * friend is looking at, and one unbiased when the first finds fewer than
  * five. It sends the words typed and that point, nothing else: no referrer,
  * so the trip's address never leaves the page.
+ *
+ * The full-screen map's area search (searchArea) asks for a kind of place in
+ * the part of the map on screen. It runs only when the friend asks (Enter,
+ * "Search “x” here", "Search this area"), never while they type, and sends
+ * at most five requests (one per word, and one for every place of a whole
+ * kind), with the same privacy.
+ *
+ * Every request from this page waits its turn, one a second (photon()).
+ * Photon's public server answers a burst with "503" and then refuses this
+ * network for about an hour (seen on 1 Dec 2026 after five requests at once,
+ * twice), which would also stop "Add a place" for that hour.
  */
 
 /** A point on the map. */
@@ -207,8 +218,8 @@ export async function searchPlaces(words: string, near: Spot, region: Spot[], si
   return orderHits(hits, words, region);
 }
 
-/** One Photon request; null when it failed, was slow or there is no connection. An abort by the friend rejects. */
-async function ask(words: string, near: Spot | null, signal: AbortSignal): Promise<{ features?: unknown[] } | null> {
+/** One suggestion request to Photon, near a point or anywhere; null when it failed. An abort by the friend rejects. */
+function ask(words: string, near: Spot | null, signal: AbortSignal): Promise<{ features?: unknown[] } | null> {
   const url = new URL(PHOTON);
   url.searchParams.set("q", words.trim());
   url.searchParams.set("limit", String(ASK));
@@ -217,6 +228,30 @@ async function ask(words: string, near: Spot | null, signal: AbortSignal): Promi
     url.searchParams.set("lat", String(near.lat));
     url.searchParams.set("lon", String(near.lng));
   }
+  return photon(url, signal);
+}
+
+/** The least time between two requests from this page to Photon, which refuses bursts. */
+const PHOTON_GAP_MS = 1200;
+
+/** When this page may next send a request to Photon. */
+let photonFree = 0;
+
+/**
+ * Sends one request to Photon when its turn comes, one a second for the
+ * whole page, so two searches close together never burst. A request
+ * aborted while it waits takes no turn. Each gives up after five seconds.
+ *
+ * Inputs: url — the request; signal — the friend's abort.
+ * Output: Photon's GeoJSON, or null when it failed, refused (503), was
+ * slow or there is no connection. An abort by the friend rejects.
+ * Examples (checked against Photon on 1 Dec 2026):
+ *   five requests at once → "503" from the second, then no answer at all for about an hour
+ *   38 searches, a second apart → 97 requests, 1 answered "503" and its second try answered
+ */
+async function photon(url: URL, signal: AbortSignal): Promise<{ features?: unknown[] } | null> {
+  for (let wait = photonFree - Date.now(); wait > 0; wait = photonFree - Date.now()) await pause(wait, signal);
+  photonFree = Date.now() + PHOTON_GAP_MS;
   // One controller for both endings (older phones lack AbortSignal.any).
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), SEARCH_WAIT_MS);
@@ -233,4 +268,187 @@ async function ask(words: string, near: Spot | null, signal: AbortSignal): Promi
     clearTimeout(timer);
     signal.removeEventListener("abort", cancel);
   }
+}
+
+/** Waits some milliseconds; rejects at once when the friend aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((done, fail) => {
+    if (signal.aborted) return fail(signal.reason);
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      done();
+    }, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      fail(signal.reason);
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/** A part of the map to search: west, south, east, north, in degrees. */
+export type Box = [west: number, south: number, east: number, north: number];
+
+/** One place an area search found: what it is called, what kind of place it is, where. */
+export interface AreaHit {
+  /** OpenStreetMap's own id, so a place found by two of the search's words shows once. */
+  id: string;
+  name: string;
+  /** Its kind, in words: "Waterfall", "Fitness centre". */
+  kind: string;
+  area?: string;
+  lat: number;
+  lng: number;
+}
+
+/** The most places one area search shows, so the map stays readable. */
+export const AREA_MAX = 60;
+
+/** How many places one area request asks Photon for. */
+const AREA_ASK = 40;
+
+/** The widest part of the map one search covers, in degrees: about the size of Bali. */
+const AREA_SPAN = 1.2;
+
+/**
+ * The part of the map to search: what the map shows, or, when it shows more
+ * than about Bali's size, that size around its middle.
+ *
+ * Inputs: view — the map's bounds as [west, south, east, north].
+ * Output: the box to search.
+ * Examples (each is a test in placeSearch.test.ts):
+ *   [115.1, -8.8, 115.3, -8.6] → the same box
+ *   the whole world            → a 1.2° box around its middle
+ */
+export function searchBox([west, south, east, north]: Box): Box {
+  const midLng = (west + east) / 2;
+  const midLat = (south + north) / 2;
+  const half = AREA_SPAN / 2;
+  return [Math.max(west, midLng - half), Math.max(south, midLat - half), Math.min(east, midLng + half), Math.min(north, midLat + half)];
+}
+
+/** "fitness_centre" → "Fitness centre"; a bare "yes" says the key instead ("building" → "Building"). */
+function kindWords(key: unknown, value: unknown): string {
+  const word = typeof value === "string" && value !== "yes" ? value : typeof key === "string" ? key : "place";
+  const spaced = word.replace(/_/g, " ").trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/**
+ * Turns Photon's answers to an area search into places, each once.
+ *
+ * Inputs: answers — Photon's GeoJSON, one per request, in the order the
+ * answers came.
+ * Output: the first answer's places in Photon's order, then each later
+ * answer's new places after them, so a list already on screen only grows
+ * at its foot as answers come. A place two answers share is kept once, and
+ * a place with no name is called by its kind. At most AREA_MAX.
+ * Examples (each is a test in placeSearch.test.ts):
+ *   a named waterfall in two answers and an unnamed one → two places, the second called "Waterfall"
+ *   a fitness centre → kind "Fitness centre"
+ */
+export function areaHits(answers: Array<{ features?: unknown[] } | null>): AreaHit[] {
+  type Feature = { geometry?: { coordinates?: number[] }; properties?: Record<string, unknown> };
+  const features = answers.flatMap((answer) => (answer?.features ?? []) as Feature[]);
+  const hits: AreaHit[] = [];
+  const seen = new Set<string>();
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  for (const feature of features) {
+    const [lng, lat] = feature.geometry?.coordinates ?? [];
+    const props = feature.properties ?? {};
+    if (typeof lat !== "number" || typeof lng !== "number") continue;
+    const id = `${text(props.osm_type)}${text(String(props.osm_id ?? ""))}` || `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    const kind = kindWords(props.osm_key, props.osm_value);
+    const name = text(props.name) || kind;
+    const near = `${name}|${lat.toFixed(3)},${lng.toFixed(3)}`;
+    if (seen.has(id) || seen.has(near)) continue;
+    seen.add(id);
+    seen.add(near);
+    const area = [props.district, props.locality, props.city]
+      .map((value) => text(value).split(",")[0].trim())
+      .find((value) => value !== "" && value !== name && READABLE.test(value));
+    hits.push({ id, name, kind, ...(area ? { area } : {}), lat, lng });
+    if (hits.length >= AREA_MAX) return hits;
+  }
+  return hits;
+}
+
+/**
+ * Searches one part of the map for the kind of place a friend means, as a
+ * map search does, with requests to Photon one after another, each kept to
+ * the box: first one for every place of the Want's whole kinds, whatever
+ * its name ("every"), when it has any, then one per word, kept to the
+ * Want's kinds of place. It stops early once it holds AREA_MAX places, or
+ * when the first request found every place of the kinds the words could
+ * find. A request that fails is asked once more; when it fails again the
+ * search ends there, with what it has, and fails when it has nothing. A
+ * place's own name (the Want is byName) that finds nothing in the box is
+ * asked once more without the box, near its middle, so the place is found
+ * wherever it is. Requests wait their turn (photon()), so a five-request
+ * search takes about six seconds; the places found so far are handed on
+ * after each answer, so the friend sees the first ones in under a second.
+ *
+ * Inputs: want — from readWant(); box — from searchBox(); signal — aborts
+ * a search the friend replaced; onSome — called after each answer that
+ * brought new places while more requests are still to come, with every
+ * place so far (earlier ones first and in the same order, as areaHits()).
+ * Output: { hits, wide } (wide when the places came from outside the box),
+ * or null when Photon failed, was slow, or there is no connection. An
+ * aborted search rejects and calls onSome no more.
+ * Examples (checked against Photon on 1 Dec 2026):
+ *   "waterfall" over Bali         → 60 waterfalls (every request's places, kept once)
+ *   "gym" over Bali               → fitness centres whatever their names ("Celebrity Fitness", "Soma Fight Club")
+ *   "Tegenungan" over Koh Phangan → the Tegenungan waterfall in Bali, wide
+ *   "ribeye" over Bali            → onSome with 20 places at 1.4 s, 58 at 2.7 s; 60 at 3.8 s, the first 58 unmoved
+ */
+export async function searchArea(
+  want: { ask: string[]; kinds: string[]; every: string[]; byName: boolean },
+  box: Box,
+  signal: AbortSignal,
+  onSome: (hits: AreaHit[]) => void = () => {},
+): Promise<{ hits: AreaHit[]; wide: boolean } | null> {
+  const once = (ask: Ask, inBox: boolean) => askArea(ask, inBox ? box : null, box, signal);
+  const asks: Ask[] = [...(want.every.length > 0 ? [{ every: want.every }] : []), ...want.ask.map((word) => ({ word, kinds: want.kinds }))];
+  // The words find nothing the first request missed when their kinds are all among its kinds and it was not cut short.
+  // No kinds means any kind of place, which the first request never covers.
+  const wordsAddNothing = (answer: { features?: unknown[] }) =>
+    (answer.features?.length ?? 0) < AREA_ASK && want.kinds.length > 0 && want.kinds.every((kind) => want.every.includes(kind));
+  const answers: Array<{ features?: unknown[] }> = [];
+  let shown = 0;
+  for (const [at, ask] of asks.entries()) {
+    const answer = (await once(ask, true)) ?? (await once(ask, true));
+    if (answer === null) break;
+    answers.push(answer);
+    const sofar = areaHits(answers);
+    if (sofar.length >= AREA_MAX || ("every" in ask && wordsAddNothing(answer)) || at === asks.length - 1) break;
+    if (sofar.length > shown && !signal.aborted) onSome(sofar);
+    shown = sofar.length;
+  }
+  if (answers.length === 0) return null;
+  const hits = areaHits(answers);
+  if (hits.length > 0 || !want.byName) return { hits, wide: false };
+  const wider = await once({ word: want.ask[0], kinds: [] }, false);
+  return wider ? { hits: areaHits([wider]).slice(0, HITS_MAX), wide: true } : { hits: [], wide: false };
+}
+
+/** One area request: words among some kinds of place, or every place of some kinds ("waterway:waterfall"), whatever its name. */
+type Ask = { word: string; kinds: string[] } | { every: string[] };
+
+/** One area request to Photon, in the box or near its middle; null when it failed. An abort by the friend rejects. */
+function askArea(ask: Ask, box: Box | null, around: Box, signal: AbortSignal): Promise<{ features?: unknown[] } | null> {
+  const url = new URL(PHOTON);
+  // Photon's categories take "osm.key.value"; a search with categories needs no words.
+  if ("every" in ask) url.searchParams.set("include", ask.every.map((kind) => `osm.${kind.replace(":", ".")}`).join(","));
+  else {
+    url.searchParams.set("q", ask.word);
+    for (const kind of ask.kinds) url.searchParams.append("osm_tag", kind);
+  }
+  url.searchParams.set("limit", String(AREA_ASK));
+  url.searchParams.set("lang", "en");
+  if (box) url.searchParams.set("bbox", box.map((value) => value.toFixed(5)).join(","));
+  else {
+    url.searchParams.set("lat", String((around[1] + around[3]) / 2));
+    url.searchParams.set("lon", String((around[0] + around[2]) / 2));
+  }
+  return photon(url, signal);
 }

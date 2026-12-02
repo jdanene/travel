@@ -193,6 +193,8 @@ export type PlaceKind = "event" | "food" | "beach" | "activity" | "other";
 export interface CustomPlace {
   name: string;
   kind: PlaceKind;
+  /** The tag the friend gave it when it is none of the trip's own kinds ("Waterfall"), at most 24 characters. */
+  tag?: string;
   destination: DestinationId;
   lat: number;
   lng: number;
