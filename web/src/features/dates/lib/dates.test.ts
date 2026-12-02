@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDates, mostYes, notAnswered, summary } from "./dates";
+import { checkDates, confirmedDates, confirmedOption, mostYes, notAnswered, summary } from "./dates";
 
 // The header examples of the date counts: the typical case and the surprising one.
 const option = { from: "2027-02-13", to: "2027-02-23" };
@@ -36,5 +36,18 @@ describe("date counts", () => {
 
   it("checkDates refuses a To before From, next to To", () => {
     expect(checkDates({ from: "2027-02-13", to: "2027-02-10" })).toEqual({ to: "Pick a day on or after From." });
+  });
+
+  const confirmed = { options: { o1: option }, confirmed: { optionId: "o1", by: "dom", at: 5 } };
+  const removed = { options: {}, confirmed: { optionId: "o1", by: "dom", at: 5 } };
+
+  it("confirmedOption names the confirmed option, and none once it is removed", () => {
+    expect(confirmedOption(confirmed)).toBe("o1");
+    expect(confirmedOption(removed)).toBeNull();
+  });
+
+  it("confirmedDates gives the pill its range and one key per confirm, and nothing once the option is removed", () => {
+    expect(confirmedDates(confirmed)).toEqual({ from: "2027-02-13", to: "2027-02-23", seenKey: "travel.seen.dates.o1.5" });
+    expect(confirmedDates(removed)).toBeNull();
   });
 });

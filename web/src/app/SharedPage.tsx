@@ -4,6 +4,7 @@ import { FlyerTitle } from "../components/FlyerHead";
 import { Notice } from "../components/Notice";
 import { PollPage } from "../features/activity/components/PollPage";
 import { crewOf } from "../features/crew/api/crew";
+import { confirmedDates } from "../features/dates/lib/dates";
 import { useEventsFilter, useOpenCities } from "../features/parties/components/EventsFilter";
 import { EventPage } from "../features/parties/components/EventPage";
 import { PartiesBlock } from "../features/parties/components/PartiesBlock";
@@ -87,7 +88,7 @@ function SharedFrame({ tripId, trip, uid, offline, onJoin, children }: SharedTri
   return (
     <div className="shared">
       {offline && <Notice>No connection</Notice>}
-      <header className="shared-head">{trip.info && <FlyerTitle info={trip.info} />}</header>
+      <header className="shared-head">{trip.info && <FlyerTitle info={trip.info} dates={confirmedDates(trip.dates)} />}</header>
       {children}
       <JoinNudge tripId={tripId} nudge={nudgeFor(trip.crew, uid)} onJoin={onJoin} />
     </div>

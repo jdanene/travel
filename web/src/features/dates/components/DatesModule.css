@@ -8,8 +8,6 @@
 .tag { display: inline-flex; align-items: center; gap: 0.25rem; height: 1.625rem; padding: 0 0.625rem; border-radius: 0.8125rem; font-size: 0.7812rem; font-weight: 700; flex: none; }
 .tag.acc { background: var(--acc); color: var(--on-acc); }
 .btn.sm { height: 2.625rem; font-size: 0.9375rem; border-radius: 0.75rem; padding: 0 1rem; margin-top: 0.625rem; }
-.dates-done { display: flex; align-items: center; gap: 0.375rem; font-size: 0.9062rem; margin-bottom: 0.75rem; color: var(--acc-ink); }
-.dates-done b { color: var(--ink); }
 .dates-missing { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
 .opt-actions { display: flex; align-items: center; gap: 0.75rem; }
 .opt-actions .btn.sm { flex: 1; }
@@ -19,3 +17,6 @@
 .dates-sheet .cal { margin-top: 0.375rem; }
 .dates-picked { margin: 0 0 0.625rem 0.25rem; font-variant-numeric: tabular-nums; }
 
+/* "Change the dates", open: "Keep …" first, "Open the vote again" last, quiet. */
+.btn.sm.dates-keep { margin: 0 0 0.75rem; }
+.dates-reopen { display: block; min-height: 2.75rem; margin: 0.25rem auto 0; padding: 0 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--mut); text-decoration: underline; text-underline-offset: 3px; }

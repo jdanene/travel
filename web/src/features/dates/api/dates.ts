@@ -55,16 +55,29 @@ export async function removeOption(tripId: string, optionId: string): Promise<Wr
  * Confirms one date option, for everyone, with its Activity line in the
  * same write. Only an organizer may; the rules accept a confirm only where
  * none stands, so the first confirm wins (case 11), and an option nobody
- * said yes to is allowed (case 12).
- * Inputs: the trip, the option's id and its days, the organizer's member.
+ * said yes to is allowed (case 12). From "Change the dates" the organizer
+ * confirms other dates in place of the standing confirm by naming it (its
+ * `at`): the rules accept that only while it still stands, so a confirm
+ * another organizer made meanwhile wins, and the crew never sees the dates
+ * unconfirmed in between (exception 61).
+ * Inputs: the trip, the option's id and its days, the organizer's member,
+ * and replaces — the standing confirm's `at`, or nothing when none stands.
  * Output: { ok: true, won: true }, or { ok: true, won: false } when the
  * rules refused it (the button shows to organizers only, so a refusal
- * means another organizer confirmed first), or a failure.
- * Examples (checked on the emulator): the organizer confirms 13–23 Feb → the Stay button appears on every phone; "Dom confirmed the dates: 13–23 Feb"
+ * means another organizer confirmed or reopened first), or a failure.
+ * Examples (checked on the emulator):
+ *   the organizer confirms 13–23 Feb → the Stay button appears on every phone; "Dom confirmed the dates: 13–23 Feb"
+ *   from "Change the dates", 18–24 Feb in place of 13–23 Feb → every phone shows 18–24 Feb; "Dom confirmed the dates: 18–24 Feb"
  */
-export async function confirmDates(tripId: string, optionId: string, option: { from: string; to: string }, by: MemberId): Promise<WriteResult & { won?: boolean }> {
+export async function confirmDates(
+  tripId: string,
+  optionId: string,
+  option: { from: string; to: string },
+  by: MemberId,
+  replaces?: number,
+): Promise<WriteResult & { won?: boolean }> {
   const result = await write({
-    [paths.datesConfirmed(tripId)]: { optionId, by, at: Date.now() },
+    [paths.datesConfirmed(tripId)]: { optionId, by, at: Date.now(), ...(replaces === undefined ? {} : { replaces }) },
     ...activityLine(tripId, { kind: "dates-confirmed", by, text: dayRange(option.from, option.to), ref: optionId }),
   });
   if (!result.ok && result.reason === "refused") return { ok: true, won: false };
@@ -72,11 +85,13 @@ export async function confirmDates(tripId: string, optionId: string, option: { f
 }
 
 /**
- * Undoes the date confirm: the Stay button goes again, with its data kept
- * (case 42). Only an organizer may. Its Activity line goes in the same write.
+ * Undoes the date confirm, so the crew votes again: "Open the vote again"
+ * under "Change the dates" (exception 61). The Stay button goes again, with
+ * its data kept (case 42). Only an organizer may. Its Activity line goes in
+ * the same write.
  * Inputs: the trip and the organizer's member.
  * Output: the write result.
- * Examples (checked on the emulator): "Change the dates" → the Dates button reads "Tap to answer" again; "Dom changed the dates"
+ * Examples (checked on the emulator): "Open the vote again" → the button reads "Potential dates", "Tap to answer"; "Dom changed the dates"
  */
 export function undoDates(tripId: string, by: MemberId): Promise<WriteResult> {
   return write({ [paths.datesConfirmed(tripId)]: null, ...activityLine(tripId, { kind: "dates-changed", by }) });

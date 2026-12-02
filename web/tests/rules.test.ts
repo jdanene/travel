@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37) and of an event's times (38), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) and of changing confirmed dates (39), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -339,5 +339,18 @@ describe("database rules", () => {
     await assertSucceeds(update(ref(a, paths.show(T, "p2")), { startTime: "22:30" }));
     await assertFails(set(ref(a, paths.show(T, "p2")), show({ source: "friend", addedBy: "alice", artist: "Late night", endTime: "04:00" })));
     await assertFails(update(ref(a, paths.show(T, "p2")), { startTime: "10 pm" }));
+  });
+
+  it("39. lets an organizer put other dates in place of the standing confirm only by naming it, never a friend", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), `trips/${T}/dates`), { "options/o2": { from: "2027-02-18", to: "2027-02-24" }, confirmed: { optionId: "o1", by: "olga", at: 5 } }),
+    );
+    const o = db("uid-o");
+    await assertFails(set(ref(db("uid-a"), paths.datesConfirmed(T)), { optionId: "o2", by: "alice", at: 6, replaces: 5 }));
+    await assertFails(set(ref(o, paths.datesConfirmed(T)), { optionId: "o2", by: "olga", at: 6 }));
+    await assertSucceeds(set(ref(o, paths.datesConfirmed(T)), { optionId: "o2", by: "olga", at: 6, replaces: 5 }));
+    // A second organizer who still saw the confirm of at 5 loses to the one made meanwhile.
+    await assertFails(set(ref(o, paths.datesConfirmed(T)), { optionId: "o1", by: "olga", at: 7, replaces: 5 }));
+    await assertSucceeds(set(ref(o, paths.datesConfirmed(T)), null));
   });
 });

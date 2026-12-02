@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { seasonLine } from "../lib/format";
 import type { TripInfo } from "../types/trip";
+import { TripDatesPill, type TripDates } from "./TripDatesPill";
 import "./FlyerHead.css";
 
 /** The cover photo of design 12, from the project's media bucket; it stays under the collage, so the box is never blank. */
@@ -17,6 +18,8 @@ interface FlyerHeadProps {
   info: TripInfo | undefined;
   /** The photo's height: tall on the invitation (12/1); short on the home page once a friend has joined. */
   photo?: "tall" | "short";
+  /** The confirmed dates, shown as a pill under the title; none before the confirm. */
+  dates?: TripDates | null;
   /** Lines under the title block: the note, the crew (mock 5), or "All set". */
   children?: ReactNode;
 }
@@ -34,7 +37,8 @@ interface FlyerHeadProps {
  * months in the hype script; it is the page's one h1, and screen readers
  * hear it as one sentence. On a phone the title overlaps the photo's foot.
  *
- * Inputs: the trip's info, the photo height, and any lines below.
+ * Inputs: the trip's info, the photo height, the confirmed dates if any,
+ * and any lines below.
  * Output: the head of the page. From 900 px up the cover is a rounded
  * picture in the left column.
  * Examples (checked at 375 px and at 1650 px on the emulator):
@@ -42,7 +46,7 @@ interface FlyerHeadProps {
  *   home page  → the title over the photo's foot, the crew under it
  *   reduced motion           → the cliff photo, no collage
  */
-export function FlyerHead({ info, photo, children }: FlyerHeadProps) {
+export function FlyerHead({ info, photo, dates, children }: FlyerHeadProps) {
   const [still] = useState(prefersStill);
 
   return (
@@ -51,7 +55,7 @@ export function FlyerHead({ info, photo, children }: FlyerHeadProps) {
         {!still && <iframe className="flyer-collage" src={COLLAGE} title="Trip photos" aria-hidden="true" tabIndex={-1} scrolling="no" />}
       </div>
       <div className="flyer-name">
-        {info && <FlyerTitle info={info} />}
+        {info && <FlyerTitle info={info} dates={dates} />}
         {children}
       </div>
     </header>
@@ -60,23 +64,27 @@ export function FlyerHead({ info, photo, children }: FlyerHeadProps) {
 
 /**
  * The title block alone: the trip's name in the hype title's face, then the
- * countries and the months in the hype script. The flyer head draws it;
+ * countries and the months in the hype script, then, once the dates are
+ * confirmed, the Trip dates pill (exception 61). The flyer head draws it;
  * the shared events pages draw it with no photo above it.
  *
- * Inputs: info — the trip's info.
- * Output: the page's one h1, heard as one sentence.
- * Examples (checked on screen): "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027"
+ * Inputs: info — the trip's info; dates — the confirmed dates, if any.
+ * Output: the page's one h1, heard as one sentence, and the pill after it.
+ * Examples (checked on screen): "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", then "Mon 15 Feb – Mon 15 Mar · 28 nights · 4 weeks"
  */
-export function FlyerTitle({ info }: { info: TripInfo }) {
+export function FlyerTitle({ info, dates }: { info: TripInfo; dates?: TripDates | null }) {
   return (
-    <h1 className="flyer-title" aria-label={`${info.name.split(" · ").join(" and ")}, ${COUNTRIES.spoken}, ${seasonLine(info.anchor.date, info.anchor.date, "long")}`}>
-      <span className="flyer-trip">{info.name}</span>
-      <span className="flyer-where">
-        <span>{COUNTRIES.shown}</span>
-        <span className="flyer-dot" aria-hidden="true"> · </span>
-        <span>{seasonLine(info.anchor.date, info.anchor.date, "short")}</span>
-      </span>
-    </h1>
+    <>
+      <h1 className="flyer-title" aria-label={`${info.name.split(" · ").join(" and ")}, ${COUNTRIES.spoken}, ${seasonLine(info.anchor.date, info.anchor.date, "long")}`}>
+        <span className="flyer-trip">{info.name}</span>
+        <span className="flyer-where">
+          <span>{COUNTRIES.shown}</span>
+          <span className="flyer-dot" aria-hidden="true"> · </span>
+          <span>{seasonLine(info.anchor.date, info.anchor.date, "short")}</span>
+        </span>
+      </h1>
+      {dates && <TripDatesPill dates={dates} />}
+    </>
   );
 }
 

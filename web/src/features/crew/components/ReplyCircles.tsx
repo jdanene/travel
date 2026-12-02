@@ -3,7 +3,7 @@ import { Icon, type IconName } from "../../../components/Icon";
 import { buzz } from "../../../lib/buzz";
 import type { Reply } from "../../../types/trip";
 import { REPLIES } from "../lib/crew";
-import { burst } from "./confetti";
+import { burst } from "../../../components/confetti";
 import "./ReplyCircles.css";
 
 const ICONS: Record<Reply, IconName> = { in: "check", maybe: "ask", out: "close" };

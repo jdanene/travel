@@ -3,7 +3,7 @@ import { Notice } from "../../../components/Notice";
 import type { WriteResult } from "../../../lib/db";
 import type { Member, MemberId, Reply } from "../../../types/trip";
 import { saveReply } from "../api/crew";
-import { burst } from "./confetti";
+import { burst } from "../../../components/confetti";
 import { ReplyCircles } from "./ReplyCircles";
 import "./YourReply.css";
 

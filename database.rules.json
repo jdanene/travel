@@ -86,12 +86,15 @@
             }
           },
           "confirmed": {
-            /* An organizer confirms where nothing is confirmed, or undoes the confirm; so of two organizers the first wins (case 11). */
-            ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && (!data.exists() || !newData.exists())",
+            /* An organizer confirms where nothing is confirmed, or undoes the confirm; so of two organizers the first wins (case 11).
+               "Change the dates" puts other dates in place of the standing confirm by naming its at (replaces), so a confirm
+               another organizer made meanwhile wins (exception 61). */
+            ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && (!data.exists() || !newData.exists() || newData.child('replaces').val() === data.child('at').val())",
             ".validate": "newData.hasChildren(['optionId', 'by', 'at']) && root.child('trips').child($tripId).child('dates').child('options').child(newData.child('optionId').val()).exists()",
             "optionId": { ".validate": "newData.isString()" },
             "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "at": { ".validate": "newData.isNumber()" },
+            "replaces": { ".validate": "newData.isNumber()" },
             "$other": { ".validate": false }
           }
         },

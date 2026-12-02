@@ -13,6 +13,7 @@ import { TextCrew } from "../features/crew/components/TextCrew";
 import { YourReply } from "../features/crew/components/YourReply";
 import { Activity } from "../features/activity/components/Activity";
 import { DatesModule } from "../features/dates/components/DatesModule";
+import { confirmedDates } from "../features/dates/lib/dates";
 import { StayModule } from "../features/stay/components/StayModule";
 import { LinksModule } from "../features/links/components/LinksModule";
 import type { MapDestination } from "../features/map/components/TripMap";
@@ -138,13 +139,14 @@ function ReadyPage({
           invitation again, with that reply pressed (owner, 25 Nov 2026: "the bottom part should be removed");
           "I'm in" or "Maybe" brings the trip back. */}
       {(!crew.member || out) && (
-        <Invitation tripId={tripId} uid={uid} info={trip.info} crew={crew} />
+        <Invitation tripId={tripId} uid={uid} info={trip.info} dates={confirmedDates(trip.dates)} crew={crew} />
       )}
       {crew.member && !out && (
         <>
           <Home
             trip={trip}
             memberId={crew.memberId}
+            canChangeDates={crew.isOrganizer}
             crew={
               you && (
                 <CrewTitle
@@ -300,7 +302,7 @@ function moduleSlots(
   tripId: string,
   trip: Trip,
   crew: CrewView,
-  openModule: (id: ModuleId) => void,
+  openModule: (id: ModuleId | null) => void,
   [filter, setFilter]: [EventsFilter, (next: EventsFilter) => void],
   cities: OpenCities,
   mapFocus: { pin: string | null; clear: () => void },
@@ -316,6 +318,7 @@ function moduleSlots(
         members={crew.byId}
         memberId={crew.memberId}
         isOrganizer={crew.isOrganizer}
+        onClose={() => openModule(null)}
       />
     ), // Trip 7: the Dates module.
     stay: crew.memberId && (

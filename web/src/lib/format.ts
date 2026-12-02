@@ -70,24 +70,32 @@ export function dayMonth(day: string): string {
 /**
  * A range of days, short, as on the confirmed Dates button.
  * Inputs: from and to — "YYYY-MM-DD", from first.
- * Output: "13–23 Feb" inside one month; "19 Feb – 1 Mar" across two.
- * Examples: dayRange("2027-02-13", "2027-02-23") → "13–23 Feb"
+ * Output: "13–23 Feb" inside one month; "19 Feb – 1 Mar" across two; each
+ * day with its year across a new year, so a long range is never ambiguous.
+ * Examples:
+ *   dayRange("2027-02-13", "2027-02-23") → "13–23 Feb"
+ *   dayRange("2026-12-28", "2027-01-03") → "28 Dec 2026 – 3 Jan 2027"
  */
 export function dayRange(from: string, to: string): string {
   const a = parts(from);
   const b = parts(to);
+  if (a.year !== b.year) return `${dayMonth(from)} ${a.year} – ${dayMonth(to)} ${b.year}`;
   return a.month === b.month ? `${a.date}–${b.date} ${MONTHS[b.month]}` : `${dayMonth(from)} – ${dayMonth(to)}`;
 }
 
 /**
  * A range of days with weekdays, as the date options read on screen 20/2.
  * Inputs: from and to — "YYYY-MM-DD", from first.
- * Output: "Sat 13 – Tue 23 Feb" inside one month; "Fri 19 Feb – Mon 1 Mar" across two.
- * Examples: weekdayRange("2027-02-13", "2027-02-23") → "Sat 13 – Tue 23 Feb"
+ * Output: "Sat 13 – Tue 23 Feb" inside one month; "Fri 19 Feb – Mon 1 Mar"
+ * across two; each day with its year across a new year.
+ * Examples (the second is a test in format.test.ts):
+ *   weekdayRange("2027-02-13", "2027-02-23") → "Sat 13 – Tue 23 Feb"
+ *   weekdayRange("2026-12-28", "2027-01-03") → "Mon 28 Dec 2026 – Sun 3 Jan 2027"
  */
 export function weekdayRange(from: string, to: string): string {
   const a = parts(from);
   const b = parts(to);
+  if (a.year !== b.year) return `${weekdayDate(from)} ${a.year} – ${weekdayDate(to)} ${b.year}`;
   const start = a.month === b.month ? `${WEEKDAYS[a.weekday]} ${a.date}` : weekdayDate(from);
   return `${start} – ${weekdayDate(to)}`;
 }

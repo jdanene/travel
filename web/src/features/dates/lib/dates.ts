@@ -1,6 +1,8 @@
+import { seenKey } from "../../../components/confetti";
+import type { TripDates } from "../../../components/TripDatesPill";
 import { isDay } from "../../../lib/calendar";
 import { nights } from "../../../lib/format";
-import type { Answer, DateOption, Member, MemberId } from "../../../types/trip";
+import type { Answer, DateOption, Dates, Member, MemberId } from "../../../types/trip";
 
 const ANSWERS: readonly Answer[] = ["yes", "maybe", "no"];
 const isAnswer = (value: unknown): value is Answer => ANSWERS.includes(value as Answer);
@@ -98,4 +100,38 @@ export function checkDates(draft: { from: string; to: string }): Partial<Record<
   if (!isDay(draft.to)) found.to = "Pick a day.";
   else if (!found.from && draft.to < draft.from) found.to = "Pick a day on or after From.";
   return found;
+}
+
+/**
+ * The confirmed option, when the confirm still names an option that exists.
+ * A confirm whose option was removed counts as none, so the crew votes
+ * again (as datesSettled() on the home page).
+ *
+ * Inputs: dates — the trip's dates branch, possibly missing.
+ * Output: the option's id, or null.
+ * Examples (tests in dates.test.ts):
+ *   confirmed o1, o1 listed  → "o1"
+ *   confirmed o1, o1 removed → null
+ */
+export function confirmedOption(dates: Dates | undefined): string | null {
+  const optionId = dates?.confirmed?.optionId;
+  return optionId !== undefined && dates?.options?.[optionId] !== undefined ? optionId : null;
+}
+
+/**
+ * The confirmed dates as the flyer's pill shows them, with the key that
+ * remembers on one device that it celebrated them: one key per confirm, so
+ * the confetti pops again when the organizer confirms anew.
+ *
+ * Inputs: dates — the trip's dates branch, possibly missing.
+ * Output: { from, to, seenKey }, or null when no dates are confirmed.
+ * Examples (tests in dates.test.ts):
+ *   o1 (13–23 Feb) confirmed at 5 → { from: "2027-02-13", to: "2027-02-23", seenKey: "travel.seen.dates.o1.5" }
+ *   o1 removed                    → null
+ */
+export function confirmedDates(dates: Dates | undefined): TripDates | null {
+  const optionId = confirmedOption(dates);
+  if (optionId === null) return null;
+  const { from, to } = dates!.options![optionId];
+  return { from, to, seenKey: seenKey("dates", optionId, dates!.confirmed!.at) };
 }

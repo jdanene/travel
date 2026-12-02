@@ -66,7 +66,8 @@ export interface DateOption {
 export interface Dates {
   options?: Record<string, DateOption>;
   answers?: Record<string, Record<MemberId, Answer>>;
-  confirmed?: Confirmation & { optionId: string };
+  /** replaces: the `at` of the confirm this one took the place of, from "Change the dates" (exception 61). */
+  confirmed?: Confirmation & { optionId: string; replaces?: number };
 }
 
 export interface StayOption {

@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Face } from "../../../components/Avatars";
 import { FlyerHead } from "../../../components/FlyerHead";
 import { Notice } from "../../../components/Notice";
+import type { TripDates } from "../../../components/TripDatesPill";
 import type { WriteResult } from "../../../lib/db";
 import type { Reply, TripInfo } from "../../../types/trip";
 import { comeBack, join, saveReply, type CrewView, type Person } from "../api/crew";
 import { savePhoto } from "../api/photo";
 import { savePhone } from "../api/phone";
-import { burst } from "./confetti";
+import { burst } from "../../../components/confetti";
 import { JoinSheet } from "./JoinSheet";
 import { repliedLine } from "../lib/crew";
 import { ReplyCircles } from "./ReplyCircles";
@@ -17,6 +18,8 @@ interface InvitationProps {
   tripId: string;
   uid: string;
   info: TripInfo | undefined;
+  /** The confirmed dates, shown under the title as on the home page; none before the confirm. */
+  dates?: TripDates | null;
   crew: CrewView;
 }
 
@@ -38,7 +41,8 @@ interface InvitationProps {
  * reply.
  *
  * Inputs: the trip, this device, the trip's info (absent on a half-written
- * trip) and the crew view.
+ * trip), the confirmed dates for the pill under the title (exception 61),
+ * and the crew view.
  * Output: the invitation. With no note, the quotation is left out (Trip 5,
  * case 5). "I'm in" is the main button, filled in the accent colour, as on
  * 12/1; "Maybe" and "Can't" are secondary. From 900 px up the photo takes
@@ -49,7 +53,7 @@ interface InvitationProps {
  *   1650 px                          → the photo on the left; the trip, the note and the buttons on the right
  *   Dom replied on a phone; the laptop taps "Dom" under "Been here before?" → the home page as Dom, Dom's reply kept
  */
-export function Invitation({ tripId, uid, info, crew }: InvitationProps) {
+export function Invitation({ tripId, uid, info, dates, crew }: InvitationProps) {
   const [joining, setJoining] = useState<Reply | null>(null);
   const [failure, setFailure] = useState<WriteResult | null>(null);
 
@@ -81,7 +85,7 @@ export function Invitation({ tripId, uid, info, crew }: InvitationProps) {
 
   return (
     <div className="invite">
-      <FlyerHead info={info} photo="tall">
+      <FlyerHead info={info} photo="tall" dates={dates}>
         {info?.note && (
           <p className="invite-note">
             “{info.note}”{info.noteBy && ` — ${info.noteBy}`}
