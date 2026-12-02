@@ -1,5 +1,4 @@
-import { seenKey } from "../../../components/confetti";
-import type { TripDates } from "../../../components/TripDatesPill";
+import type { TripDates } from "../../../components/TripDatesStamp";
 import { isDay } from "../../../lib/calendar";
 import { nights } from "../../../lib/format";
 import type { Answer, DateOption, Dates, Member, MemberId } from "../../../types/trip";
@@ -119,19 +118,17 @@ export function confirmedOption(dates: Dates | undefined): string | null {
 }
 
 /**
- * The confirmed dates as the flyer's pill shows them, with the key that
- * remembers on one device that it celebrated them: one key per confirm, so
- * the confetti pops again when the organizer confirms anew.
+ * The confirmed dates as the flyer's pill shows them.
  *
  * Inputs: dates — the trip's dates branch, possibly missing.
- * Output: { from, to, seenKey }, or null when no dates are confirmed.
+ * Output: { from, to }, or null when no dates are confirmed.
  * Examples (tests in dates.test.ts):
- *   o1 (13–23 Feb) confirmed at 5 → { from: "2027-02-13", to: "2027-02-23", seenKey: "travel.seen.dates.o1.5" }
- *   o1 removed                    → null
+ *   o1 (13–23 Feb) confirmed → { from: "2027-02-13", to: "2027-02-23" }
+ *   o1 removed               → null
  */
 export function confirmedDates(dates: Dates | undefined): TripDates | null {
   const optionId = confirmedOption(dates);
   if (optionId === null) return null;
   const { from, to } = dates!.options![optionId];
-  return { from, to, seenKey: seenKey("dates", optionId, dates!.confirmed!.at) };
+  return { from, to };
 }

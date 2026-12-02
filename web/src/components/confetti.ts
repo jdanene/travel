@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef } from "react";
-
 /** The burst's length in milliseconds. */
-const LENGTH = 1500;
+const LENGTH = 1400;
+
+/** How many pieces one burst throws. */
+const PIECES = 60;
+
+/** The points of each piece's path, as fractions of the burst: denser early, where it turns fastest. */
+const STOPS = [0, 0.08, 0.18, 0.3, 0.44, 0.6, 0.78, 1];
 
 /** The pieces' colours: the app's accent, the hype yellow and pink, and the page's ink. */
 const COLOURS = ["#ffd23d", "#ff3cac", "#000000", "#ffd23d", "#ff3cac"];
@@ -12,76 +16,133 @@ export interface Origin {
   y: number;
 }
 
+/** How many sets of pieces stand ready: two, so a second burst can start while the first still falls. */
+const SETS = 2;
+
+/**
+ * One piece's path from where the burst starts: it flies up and out, slows, turns and falls, as it did on the old
+ * canvas (per 60 Hz frame: gravity 0.35 px, drag 1.5 %), sampled at STOPS as keyframes, fading over the last 40 %.
+ */
+function path(): Keyframe[] {
+  const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
+  const speed = 7 + Math.random() * 9;
+  const turn = (Math.random() - 0.5) * 0.4;
+  let [x, y, vx, vy, spin] = [0, 0, Math.cos(angle) * speed, Math.sin(angle) * speed, Math.random() * Math.PI];
+  const frames = Math.round(LENGTH / 16.7);
+  const at = new Map(STOPS.map((stop) => [Math.round(stop * frames), stop]));
+  const keyframes: Keyframe[] = [];
+  for (let frame = 0; frame <= frames; frame += 1) {
+    const stop = at.get(frame);
+    if (stop !== undefined)
+      keyframes.push({
+        offset: stop,
+        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${spin.toFixed(2)}rad)`,
+        opacity: stop <= 0.6 ? 1 : Number((1 - (stop - 0.6) / 0.4).toFixed(2)),
+      });
+    vy += 0.35;
+    vx *= 0.985;
+    x += vx;
+    y += vy;
+    spin += turn;
+  }
+  return keyframes;
+}
+
+/** A set of pieces, built once: a box set at the burst's origin, and each piece's animation, ready to play. */
+interface PieceSet {
+  box: HTMLDivElement;
+  moves: Animation[];
+}
+
+/** The one layer every burst draws in: fixed over the page, takes no taps, hidden between bursts. */
+let layer: HTMLDivElement | null = null;
+const sets: PieceSet[] = [];
+let nextSet = 0;
+let falling = 0;
+
+/**
+ * Builds the confetti ahead of time, so a burst only starts animations that
+ * are ready and the frame it starts in stays short: one hidden layer over
+ * the page, and two sets of 60 pieces with their paths and animations. It
+ * runs once; later calls do nothing. The Trip dates pill calls it when the
+ * browser is idle after it mounts; burst() calls it too, in case nothing
+ * did. A browser without element animations, or a device asking for
+ * reduced motion, gets nothing.
+ *
+ * Inputs: none.
+ * Output: none; the layer is in the page, hidden.
+ * Examples (build and tests only, not yet checked on screen):
+ *   the pill mounts, the browser goes idle → 120 hidden pieces in one layer, their animations built
+ *   called again                           → nothing
+ */
+export function prepareConfetti(): void {
+  if (layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof Element.prototype.animate !== "function" || typeof KeyframeEffect === "undefined") return;
+  layer = document.createElement("div");
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:1000;overflow:hidden;contain:strict;visibility:hidden";
+  for (let n = 0; n < SETS; n += 1) {
+    const box = document.createElement("div");
+    box.style.cssText = "position:absolute;left:0;top:0";
+    const moves: Animation[] = [];
+    for (let k = 0; k < PIECES; k += 1) {
+      const size = 5 + Math.random() * 5;
+      const piece = document.createElement("div");
+      piece.style.cssText = `position:absolute;left:0;top:0;opacity:0;width:${size.toFixed(1)}px;height:${(size / 2).toFixed(1)}px;margin:${(-size / 4).toFixed(1)}px 0 0 ${(-size / 2).toFixed(1)}px;background:${COLOURS[k % COLOURS.length]}`;
+      box.append(piece);
+      moves.push(new Animation(new KeyframeEffect(piece, path(), { duration: LENGTH, easing: "linear", fill: "forwards" }), document.timeline));
+    }
+    layer.append(box);
+    sets.push({ box, moves });
+  }
+  document.body.append(layer);
+}
+
 /**
  * One short burst of confetti: when a friend's "I'm in" saves, and when the
- * trip's dates are seen or tapped. It draws on a canvas laid over the page
- * for about 1.5 s and removes it; the canvas takes no taps, so the page
- * stays usable while it falls. Under prefers-reduced-motion it does nothing.
+ * trip's dates open or are tapped. About 60 small pieces fly up from the
+ * origin and fall for about 1.4 s. The pieces are built ahead of time
+ * (prepareConfetti), so a burst only moves one box to the origin and
+ * starts animations that are ready: no element is made and nothing on the
+ * page is measured. The browser's compositor moves the pieces (transform
+ * and opacity only), so the burst stays smooth while the page is busy
+ * loading photos and video. Each burst takes the next of two sets, turned
+ * left or right at random, so a burst during another starts the older set
+ * over. The layer takes no taps and is hidden between bursts. Under
+ * prefers-reduced-motion it does nothing.
  *
  * Inputs: origin — where the pieces fly up from; by default a little above
  * the middle of the window, where the home page opens after the reply.
- * Output: none; the canvas is gone after the burst.
- * Examples (checked in Chrome at 375 px and 1650 px):
- *   RB taps "I'm in" and it saves → about 90 pieces fly up and fall; gone after 1.5 s
+ * Output: none; the pieces are faded out after the burst.
+ * Examples (build and tests only, not yet checked on screen):
+ *   RB taps "I'm in" and it saves → about 60 pieces fly up and fall; gone after 1.4 s
  *   a tap on the Trip dates pill  → the pieces fly up from under the finger
- *   reduced motion                 → nothing moves
+ *   two taps in a row             → two bursts at once; a third starts the first set over
+ *   reduced motion                → nothing moves
  */
 export function burst(origin?: Origin): void {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1000";
-  document.body.append(canvas);
-  context.scale(ratio, ratio);
-
-  const from = origin ?? { x: width / 2, y: height * 0.35 };
-  const pieces = Array.from({ length: 90 }, (_, k) => {
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
-    const speed = 7 + Math.random() * 9;
-    return {
-      x: from.x,
-      y: from.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      size: 5 + Math.random() * 5,
-      spin: Math.random() * Math.PI,
-      turn: (Math.random() - 0.5) * 0.4,
-      colour: COLOURS[k % COLOURS.length],
-    };
-  });
-
-  const start = performance.now();
-  let last = start;
-  const frame = (now: number) => {
-    const elapsed = now - start;
-    const step = Math.min((now - last) / 16.7, 3);
-    last = now;
-    context.clearRect(0, 0, width, height);
-    context.globalAlpha = Math.max(0, 1 - Math.max(0, elapsed - LENGTH * 0.6) / (LENGTH * 0.4));
-    for (const piece of pieces) {
-      piece.vy += 0.35 * step;
-      piece.vx *= 0.985;
-      piece.x += piece.vx * step;
-      piece.y += piece.vy * step;
-      piece.spin += piece.turn * step;
-      context.save();
-      context.translate(piece.x, piece.y);
-      context.rotate(piece.spin);
-      context.fillStyle = piece.colour;
-      context.fillRect(-piece.size / 2, -piece.size / 4, piece.size, piece.size / 2);
-      context.restore();
-    }
-    if (elapsed < LENGTH) requestAnimationFrame(frame);
-    else canvas.remove();
-  };
-  requestAnimationFrame(frame);
+  prepareConfetti();
+  if (!layer || sets.length === 0) return;
+  if (!layer.isConnected) document.body.append(layer);
+  const from = origin ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.35 };
+  const set = sets[nextSet];
+  nextSet = (nextSet + 1) % sets.length;
+  set.box.style.transform = `translate3d(${from.x}px, ${from.y}px, 0) scaleX(${Math.random() < 0.5 ? -1 : 1})`;
+  layer.style.visibility = "visible";
+  layer.style.willChange = "transform";
+  for (const move of set.moves) {
+    move.cancel();
+    move.play();
+  }
+  // The layer hides again, and gives back its layer, once every burst started has fallen.
+  falling += 1;
+  window.setTimeout(() => {
+    falling -= 1;
+    if (falling > 0 || !layer) return;
+    layer.style.visibility = "hidden";
+    layer.style.willChange = "auto";
+  }, LENGTH + 50);
 }
 
 /**
@@ -93,115 +154,4 @@ export function burst(origin?: Origin): void {
 export function middleOf(element: Element): Origin {
   const box = element.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-}
-
-/** The first sights this page has celebrated already, for a browser that keeps no storage (a private window). */
-const seenHere = new Set<string>();
-
-/**
- * The storage key that remembers, on one device, that a moment was
- * celebrated: the moment's kind, then its id and the time it was made, so
- * the same moment made again (dates confirmed anew) celebrates again.
- *
- * Inputs: kind — what is celebrated ("dates"); id — which one; at — when it
- * was made, in ms.
- * Output: the localStorage key.
- * Examples (tested through confirmedDates, features/dates/lib/dates.test.ts):
- *   ("dates", "o1", 5)  → "travel.seen.dates.o1.5"
- *   ("dates", "o1", 9)  → a new key: the same dates confirmed again celebrate again
- */
-export function seenKey(kind: string, id: string, at: number): string {
-  return `travel.seen.${kind}.${id}.${at}`;
-}
-
-function seenBefore(key: string): boolean {
-  if (seenHere.has(key)) return true;
-  try {
-    return window.localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function markSeen(key: string): void {
-  seenHere.add(key);
-  try {
-    window.localStorage.setItem(key, "1");
-  } catch {
-    /* Private mode or full storage: this page remembers, a reload may celebrate again. */
-  }
-}
-
-/**
- * Celebrates a moment the first time this device shows it: once an element
- * given the returned ref is at least half on screen, confetti bursts from
- * its middle, and the key is remembered on the device, so a reload or a
- * second element with the same key does not burst again. A page in the
- * background bursts once it is looked at. Under reduced motion nothing
- * falls, and the moment still counts as seen.
- *
- * Inputs: key — from seenKey(), or null while there is nothing to celebrate;
- * notBefore — a performance.now() time the burst waits for, so it can land
- * with the element's own entrance (0: at once).
- * Output: a ref for the element that shows the moment; several elements
- * may share one key.
- * Examples (checked in Chrome at 390 px):
- *   dates confirmed, the Trip dates pill comes into view → one burst from it
- *   reload                                                  → nothing
- *   confirmed again, other dates                            → one burst
- *   the pill's bounce lands at 1.45 s → the burst waits until then
- */
-export function useFirstSight<T extends Element>(key: string | null, notBefore = 0): (element: T | null) => void {
-  const observer = useRef<IntersectionObserver | null>(null);
-  const latest = useRef(key);
-  latest.current = key;
-  const wait = useRef(notBefore);
-  wait.current = notBefore;
-  const element = useRef<T | null>(null);
-
-  const watch = useCallback(() => {
-    observer.current?.disconnect();
-    observer.current = null;
-    const target = element.current;
-    if (!target || !latest.current || seenBefore(latest.current) || typeof IntersectionObserver === "undefined") return;
-    observer.current = new IntersectionObserver(
-      (entries) => {
-        const now = latest.current;
-        const entry = entries.find((one) => one.isIntersecting);
-        if (!entry || !now) return;
-        observer.current?.disconnect();
-        observer.current = null;
-        if (seenBefore(now)) return;
-        markSeen(now);
-        const pop = () => {
-          const left = wait.current - performance.now();
-          if (left <= 0) return burst(middleOf(entry.target));
-          window.setTimeout(() => entry.target.isConnected && burst(middleOf(entry.target)), left);
-        };
-        // A page in a background tab draws no frames: the burst waits until the page is looked at.
-        if (document.visibilityState !== "hidden") return pop();
-        const shown = () => {
-          if (document.visibilityState === "hidden") return;
-          document.removeEventListener("visibilitychange", shown);
-          if (entry.target.isConnected) pop();
-        };
-        document.addEventListener("visibilitychange", shown);
-      },
-      { threshold: 0.5 },
-    );
-    observer.current.observe(target);
-  }, []);
-
-  useEffect(() => {
-    watch();
-    return () => observer.current?.disconnect();
-  }, [key, watch]);
-
-  return useCallback(
-    (node: T | null) => {
-      element.current = node;
-      watch();
-    },
-    [watch],
-  );
 }

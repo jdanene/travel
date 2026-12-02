@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { seasonLine } from "../lib/format";
 import type { TripInfo } from "../types/trip";
-import { TripDatesPill, type TripDates } from "./TripDatesPill";
+import { TripDatesStamp, type TripDates } from "./TripDatesStamp";
 import "./FlyerHead.css";
 
 /** The cover photo of design 12, from the project's media bucket; it stays under the collage, so the box is never blank. */
@@ -18,7 +18,7 @@ interface FlyerHeadProps {
   info: TripInfo | undefined;
   /** The photo's height: tall on the invitation (12/1); short on the home page once a friend has joined. */
   photo?: "tall" | "short";
-  /** The confirmed dates, shown as a pill under the title; none before the confirm. */
+  /** The confirmed dates, shown as a stamp under the title; none before the confirm. */
   dates?: TripDates | null;
   /** Lines under the title block: the note, the crew (mock 5), or "All set". */
   children?: ReactNode;
@@ -65,12 +65,12 @@ export function FlyerHead({ info, photo, dates, children }: FlyerHeadProps) {
 /**
  * The title block alone: the trip's name in the hype title's face, then the
  * countries and the months in the hype script, then, once the dates are
- * confirmed, the Trip dates pill (exception 61). The flyer head draws it;
+ * confirmed, the Trip dates stamp (exception 61). The flyer head draws it;
  * the shared events pages draw it with no photo above it.
  *
  * Inputs: info — the trip's info; dates — the confirmed dates, if any.
- * Output: the page's one h1, heard as one sentence, and the pill after it.
- * Examples (checked on screen): "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", then "Mon 15 Feb – Mon 15 Mar · 28 nights · 4 weeks"
+ * Output: the page's one h1, heard as one sentence, and the stamp after it.
+ * Examples (checked on screen): "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", then the stamp "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS"
  */
 export function FlyerTitle({ info, dates }: { info: TripInfo; dates?: TripDates | null }) {
   return (
@@ -83,7 +83,7 @@ export function FlyerTitle({ info, dates }: { info: TripInfo; dates?: TripDates 
           <span>{seasonLine(info.anchor.date, info.anchor.date, "short")}</span>
         </span>
       </h1>
-      {dates && <TripDatesPill dates={dates} />}
+      {dates && <TripDatesStamp dates={dates} />}
     </>
   );
 }

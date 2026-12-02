@@ -1,0 +1,59 @@
+/* The confirmed dates under the trip's title (exception 61, the owner's demo F): a white-ink rubber stamp, tilted.
+   A double border (a thin outer line, a 3 px gap, a 3 px inner line), the range in heavy spaced capitals, the
+   nights and weeks small under it, rough uneven ink from a fractal-noise mask, and a faint singe round it, left by the
+   hot iron. It stays a stamp at rest.
+
+   The stage is the stamp's line: room above and below for the tilt, and a sideways-only clip for the stamp's big
+   start and for the smoke, so the page never scrolls sideways. The slot holds the smoke over the stamp. While the page appears
+   (data-play="pending") the slot keeps its place unseen, so nothing shifts and nothing flashes. */
+.tds-stage { display: block; padding: 0.875rem 0 0.625rem; overflow-x: clip; overflow-clip-margin: 1.25rem; text-align: center; }
+.tds-slot { position: relative; display: inline-grid; max-width: calc(100% - 2rem); vertical-align: top; }
+.tds-slot > * { grid-area: 1 / 1; }
+.tds-slot[data-play="pending"] { opacity: 0; }
+.tds-motion { position: relative; z-index: 1; display: flex; justify-content: center; min-width: 0; }
+
+.tds-mark { display: block; min-width: 0; max-width: 100%; padding: 0; border-radius: 0.875rem; color: #fff; transform: rotate(-7deg);
+  transition: transform 180ms cubic-bezier(.25, 1, .5, 1); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tds-mark:active { transform: rotate(-7deg) scale(0.96); }
+.tds-mark:focus-visible { outline: 2px solid var(--on-page); outline-offset: 4px; }
+.tds-ink { display: block; padding: 3px; border: 1.5px solid #fff; border-radius: 0.875rem;
+  --grunge: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.75'/></filter><rect width='180' height='120' filter='url(%23n)'/></svg>");
+  -webkit-mask-image: var(--grunge); mask-image: var(--grunge); -webkit-mask-size: 180px 120px; mask-size: 180px 120px;
+  filter: drop-shadow(0 0 1px rgb(90 35 12 / .45)); }
+.tds-face { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 18px 6px; border: 3px solid #fff; border-radius: 10px;
+  text-transform: uppercase; text-align: center; }
+.tds-range { font: 900 clamp(0.9375rem, 4.4vw, 1.125rem)/1.1 "Plus Jakarta Sans", sans-serif; letter-spacing: .08em; text-wrap: balance; overflow-wrap: anywhere; }
+.tds-length { font-size: 0.6875rem; font-weight: 800; letter-spacing: .18em; }
+
+/* The smoke: four soft wisps over the mark, unseen at rest; they take no taps. */
+.tds-smoke { position: absolute; top: 20%; z-index: 3; width: 38px; height: 38px; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(220 214 205 / .55), transparent); filter: blur(4px); }
+
+/* The entrance, the owner's demo "1 · Hot iron", played while data-play="run": on every opening of the page and on
+   every tap. Its timing is the ENTRANCE constant in TripDatesStamp.tsx (--tds-*). The stamp comes straight down,
+   from big and faint to its place, speeding up, and hits at the end (the title's jolt and the confetti are in the
+   script). It comes down warm, and from the hit it cools to white with its faint singe; the cooling's first frame,
+   held during the press, is the warm glow. Smoke wisps rise from it, one after the other. The demo's outline is the
+   ink's outer line here (.tds-ink's border), and its border the inner line (.tds-face's). Only these elements get
+   their own layers while it plays. */
+.tds-slot[data-play="run"] .tds-motion { will-change: transform, opacity; animation: tds-press var(--tds-press) cubic-bezier(.7, 0, 1, .5) both; }
+.tds-slot[data-play="run"] .tds-ink { animation: tds-cool-ink var(--tds-cool) ease-out var(--tds-press) both; }
+.tds-slot[data-play="run"] .tds-face { animation: tds-cool-face var(--tds-cool) ease-out var(--tds-press) both; }
+.tds-slot[data-play="run"] .tds-smoke { will-change: transform, opacity;
+  animation: tds-rise var(--tds-smoke) ease-out calc(var(--tds-smokeAt) + var(--k) * var(--tds-smokeStep)) both; }
+@keyframes tds-press { 0% { opacity: 0; transform: scale(2.4); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+@keyframes tds-cool-ink { 0% { border-color: #ffe2c2; filter: drop-shadow(0 0 3px rgb(255 170 90 / .55)); }
+  35% { border-color: #e9a888; filter: drop-shadow(0 0 2px rgb(190 70 40 / .45)); }
+  70% { border-color: #e0c4b2; filter: drop-shadow(0 0 1.5px rgb(110 45 20 / .45)); }
+  100% { border-color: #fff; filter: drop-shadow(0 0 1px rgb(90 35 12 / .45)); } }
+@keyframes tds-cool-face { 0% { color: #fff4e6; border-color: #ffe2c2; } 35% { color: #ffe9d8; border-color: #f2b896; }
+  70% { color: #fbf3ec; border-color: #e6cfc0; } 100% { color: #fff; border-color: #fff; } }
+@keyframes tds-rise { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -70px) scale(2.2); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tds-mark { transition: none; }
+  .tds-mark:active { transform: rotate(-7deg); }
+  .tds-slot[data-play] { opacity: 1; }
+  .tds-slot[data-play] .tds-motion, .tds-slot[data-play] .tds-ink, .tds-slot[data-play] .tds-face { animation: none; }
+  .tds-smoke { display: none; }
+}

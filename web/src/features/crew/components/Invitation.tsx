@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Face } from "../../../components/Avatars";
 import { FlyerHead } from "../../../components/FlyerHead";
 import { Notice } from "../../../components/Notice";
-import type { TripDates } from "../../../components/TripDatesPill";
+import type { TripDates } from "../../../components/TripDatesStamp";
 import type { WriteResult } from "../../../lib/db";
 import type { Reply, TripInfo } from "../../../types/trip";
 import { comeBack, join, saveReply, type CrewView, type Person } from "../api/crew";

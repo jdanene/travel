@@ -46,8 +46,8 @@ describe("date counts", () => {
     expect(confirmedOption(removed)).toBeNull();
   });
 
-  it("confirmedDates gives the pill its range and one key per confirm, and nothing once the option is removed", () => {
-    expect(confirmedDates(confirmed)).toEqual({ from: "2027-02-13", to: "2027-02-23", seenKey: "travel.seen.dates.o1.5" });
+  it("confirmedDates gives the pill its range, and nothing once the option is removed", () => {
+    expect(confirmedDates(confirmed)).toEqual({ from: "2027-02-13", to: "2027-02-23" });
     expect(confirmedDates(removed)).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
    name never wraps. Once confirmed the dates move to the flyer, under the title (exception 61). */
 #fb-dates .fb-state span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
 .fb-name b { font-size: 1.125rem; }
-/* The organizer's way into the confirmed dates, quiet, right under the pill in the flyer (exception 61). */
+/* The organizer's way into the confirmed dates, quiet, right under the stamp in the flyer (exception 61). */
 .dates-change-link { display: block; min-height: 2.75rem; margin: 0 auto; padding: 0 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--on-page-mut);
   text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) { .dates-change-link:hover { color: var(--on-page); } }

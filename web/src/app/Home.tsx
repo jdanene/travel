@@ -45,18 +45,18 @@ interface HomeProps {
  * mark turns in); closing one while opening another runs together, and the
  * scroll aims where the opened module will stand once both finish. With
  * prefers-reduced-motion it opens and shuts at once. Once the dates are
- * confirmed they show as a pill under the trip's title, and the column has
- * no Dates button; a call to open Dates scrolls to the pill. An organizer
- * sees "Change the dates" under the pill, which opens the module, first in
+ * confirmed they show as a stamp under the trip's title, and the column has
+ * no Dates button; a call to open Dates scrolls to the stamp. An organizer
+ * sees "Change the dates" under the stamp, which opens the module, first in
  * the column, until it is closed again (exception 61).
  * Examples (checked on the emulator at 375 px against 12/2 and 12/3, and at 1650 px):
  *   dates open      → Dates "Tap to answer", Events, Links, Map; no Stay
  *   tap "Potential dates" → it eases open at the top of the window; tap again, or another module, and it eases shut
  *   Dates open, tap "Map" → Dates folds as Map unfolds; Map ends at the top of the window, the warm map already drawn
  *   1650 px         → the flyer on the left, the module buttons on the right
- *   dates confirmed on another phone → the Potential dates button goes; "Mon 15 Feb – Mon 15 Mar · 28 nights · 4 weeks" shows under the title
+ *   dates confirmed on another phone → the Potential dates button goes; the stamp "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS" comes down under the title
  *   an organizer taps "Change the dates" → "Trip dates" opens first in the column, with the options
- *   a Feed line about the dates, once confirmed → the page scrolls to the pill
+ *   a Feed line about the dates, once confirmed → the page scrolls to the stamp
  */
 export function Home({ trip, memberId, crew, canChangeDates = false, lead, content }: HomeProps) {
   const [open, setOpen] = useState<ModuleId | null>(null);
@@ -87,7 +87,7 @@ export function Home({ trip, memberId, crew, canChangeDates = false, lead, conte
   const toggle = (id: ModuleId | null) => {
     if (id === null || !shown.some((module) => module.id === id && module.inFlyer)) return fold(id);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    page.current?.querySelector(".trip-dates-pill")?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    page.current?.querySelector(".tds-mark")?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
   };
   const filled = content?.(toggle) ?? {};
 
