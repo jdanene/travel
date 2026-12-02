@@ -257,3 +257,46 @@ test("Goabase: a party with its own hours and what its name may hold; an empty l
   assert.equal(lists.readGoabase("<html>", url), null);
 });
 // ---- end of Asia, added 1 Dec 2026 ----
+
+// ---- Vietnam, added 1 Dec 2026 ----
+test("APLUS Saigon: every night in its feed, DRAFT or not, linked to its tickets page; an empty feed and a page that is not the feed", () => {
+  const url = "https://aplussaigon.com/api/events";
+  reads(lists.readAplusSaigon(page("aplus-saigon-events.json"), url), 5, "2026-01-30", "2026-05-16",
+    { name: "WADE | A+ GLOBAL", date: "2026-03-15", link: "https://aplussaigon.com/tickets", image: "https://aplussaigon.com/upload/events/4_5-copy3.jpg", startTime: "21:00" });
+  assert.deepEqual(lists.readAplusSaigon('{"code":200,"data":{"items":[]}}', url), []);
+  assert.equal(lists.readAplusSaigon("<html>", url), null);
+});
+
+test("Ciné Saigon: each card's full date and start, a night posted twice read twice, and a card whose name gives another day skipped", () => {
+  const url = "https://cinesaigon.vn/event/";
+  const html = page("cine-saigon-events.html");
+  const nights = lists.readCineSaigon(html, url);
+  reads(nights, 4, "2026-11-28", "2026-12-05",
+    { name: "AFTER HOURS: JOVYNN | Saturday, 05.12", date: "2026-12-05", link: "https://cinesaigon.vn/event/after-hours-jovynn-saturday-05-12/",
+      image: "https://cinesaigon.vn/wp-content/uploads/2026/11/JOVYNN-POSTER-768x960.png", startTime: "21:00" });
+  assert.equal(nights.filter((night) => night.name.startsWith("RAVEX")).length, 2);
+  assert.equal(lists.readCineSaigon(html.replace("05/12/2026", "06/12/2026"), url).length, 3);
+  assert.equal(lists.readCineSaigon("<p>Nothing here</p>", url), null);
+});
+
+test("APLUS Hanoi: the act without the date and the club, a year fixed from when the card was posted, and a date that cannot be fixed skipped", () => {
+  const url = "https://aplushanoi.com/events-calendar/";
+  const nights = lists.readAplusHanoi(page("aplus-hanoi-events.html"), url);
+  assert.deepEqual(nights.map(({ name, date }) => `${date} ${name}`), [
+    "2026-11-11 JAGER MUSIC x B RAY",
+    "2026-11-08 MUSEUM OF SOUND pres. 7 SKIES",
+    "2026-08-16 GIUSEPPE OTTAVIANI",
+    "2026-06-05 A+GLOBAL #4 pres. FIDELES",
+    "2026-05-12 MIKENCO & APLUS HANOI Present: Decade of Glory",
+    "2026-05-10 MUSEUM OF SOUND",
+    "2026-01-24 ARGY IN VIETNAM | FIRST TIME EVER | THE WORLD-CLASS TECHNO NIGHT",
+    "2026-04-03 A+GLOBAL #3: GOOM GUM",
+  ]);
+  const card = (title, picture = '<img src="https://aplushanoi.com/wp-content/uploads/2026/12/x.jpg">') =>
+    `<div class="e-loop-item"><h3 class="t"><a href="https://aplushanoi.com/x/">${title}</a></h3>${picture}</div>`;
+  assert.deepEqual(lists.readAplusHanoi(card("A+GLOBAL #6 pres. TUNGEVAAG | SAT 13.02 | APLUS HANOI"), url), [{ name: "A+GLOBAL #6 pres. TUNGEVAAG", date: "2027-02-13", link: "https://aplushanoi.com/x/" }]);
+  assert.equal(lists.readAplusHanoi(card("A+GLOBAL #6 pres. TUNGEVAAG | SAT 13.02 | APLUS HANOI", ""), url), null);
+  assert.equal(lists.readAplusHanoi(card("A+GLOBAL #6 pres. TUNGEVAAG | SUN 13.02 | APLUS HANOI"), url), null);
+  assert.equal(lists.readAplusHanoi("<p>Nothing here</p>", url), null);
+});
+// ---- end of Vietnam, added 1 Dec 2026 ----

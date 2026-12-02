@@ -1813,6 +1813,21 @@
    "source": "https://zoukgroup.com/singapore/events/",
    "verified": false,
    "big": false
+  },
+  {
+   "date": "2027-01-29",
+   "artist": "Bakey",
+   "note": "Listed as \"Unmute with Bakey\" on Techno Airlines only, which copies it from Resident Advisor; the club has no site of its own",
+   "venue": "Unmute",
+   "area": "Hoan Kiem",
+   "place": "Hanoi",
+   "source": "https://www.technoairlines.com/event/unmute-with-bakey-unmute-2027-01-29",
+   "link": "https://www.technoairlines.com/event/unmute-with-bakey-unmute-2027-01-29",
+   "verified": false,
+   "about": "British DJ Bakey plays a night at Unmute, from 10 pm to 4 am.",
+   "startTime": "22:00",
+   "endTime": "04:00",
+   "big": true
   }
  ],
  "not_announced": [
@@ -1848,7 +1863,8 @@
   "ANTS: no Australian date; only Savaya on 27 Feb 2027. In February 2025 it was billed at 170 Russell in Melbourne on the 14th and at Ivy in Sydney on the 15th",
   "FISHER's Out 2 Lunch: moved from May 2026 to 2027, with no dates yet",
   "Pitch Music & Arts, 5 to 9 Mar 2027: on, but at Moyston in country Victoria, outside the four cities, so it is not listed",
-  "Peggy Gou, Baby J, HUGEL, Brunello, Ben Böhmer, FISHER and Adam Ten: no Australian date found for 25 Jan to 31 Mar 2027"
+  "Peggy Gou, Baby J, HUGEL, Brunello, Ben Böhmer, FISHER and Adam Ten: no Australian date found for 25 Jan to 31 Mar 2027",
+  "Vietnam, checked 1 Dec 2026: of its five clubs, only Unmute has announced a night from 25 Jan to 31 Mar 2027 (Bakey, 29 Jan). APLUS Saigon, Ciné Saigon and APLUS Hanoi list nothing after 5 Dec 2026, and Luu Bar's last listed night is 9 Jan 2027"
  ],
  "kept": [
   "Full Moon Party on 2027-03-22: the events check found it, and the owner keeps it (1 Dec 2026). It replaces the owner's earlier choice to leave it out."

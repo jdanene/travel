@@ -203,6 +203,7 @@ test("actAlone takes the presenter, country, tour, city, venue and date off a na
   assert.equal(actAlone("Charlie Sparks - Elektra"), "Charlie Sparks - Elektra");
   assert.equal(actAlone("Baby J (Sunset Set)", "Savaya"), "Baby J");
   assert.equal(actAlone("Retox Sessions proudly presents LATMUN at Baccarat", "Baccarat"), "LATMUN");
+  assert.equal(actAlone("Ồn Ào presents Oppidan (UK) - Hà Nội"), "Oppidan");
   assert.equal(actAlone("Sydney"), "Sydney");
 });
 
@@ -346,3 +347,35 @@ test("Asia's venues are found under the names the pages use", () => {
   }
 });
 // ---- end of Asia, added 1 Dec 2026 ----
+
+// ---- Vietnam, added 1 Dec 2026 ----
+test("checkEvents reads APLUS Saigon's feed as JSON, keeps a night posted twice once, and reports the feed when it answers with a page", async (t) => {
+  const aplus = SOURCES.find((source) => source.venue === "APLUS Saigon");
+  const feed = JSON.parse(page("aplus-saigon-events.json"));
+  const night = { name: "TUNGEVAAG | A+ GLOBAL", startTime: "2027-02-19 21:00:00", endTime: null, imageUrl: null, status: "DRAFT" };
+  feed.data.items.push(night, { ...night, id: 99 });
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => (asked.push(init.headers.accept), new Response(JSON.stringify(feed), { status: 200 })));
+  const answer = await checkEvents([aplus]);
+  assert.deepEqual(asked, ["application/json"]);
+  assert.deepEqual(answer.events, [
+    { destination: "hoChiMinhCity", venue: "APLUS Saigon", area: "Cau Ong Lanh", date: "2027-02-19", artist: "TUNGEVAAG", link: "https://aplussaigon.com/tickets", startTime: "21:00", big: true },
+  ]);
+
+  t.mock.method(globalThis, "fetch", async () => new Response("<!doctype html><title>Maintenance</title>", { status: 200 }));
+  assert.deepEqual((await checkEvents([aplus])).failed, [{ venue: "APLUS Saigon", reason: "unreadable", page: "https://aplussaigon.com/api/events" }]);
+});
+
+test("checkEvents puts Techno Airlines' Hanoi rows at Unmute, the trip's venue, and nowhere else: Bakey is a Big night", async (t) => {
+  const january = SOURCES.find((source) => source.venue === "Techno Airlines (hanoi 2027-01)");
+  // A row at Mirage, which the trip does not list, moved into the season.
+  const html = page("techno-airlines-hanoi.html").replace("<b>22</b>", "<b>30</b>");
+  t.mock.method(globalThis, "fetch", async () => new Response(html, { status: 200 }));
+  const answer = await checkEvents([january]);
+  assert.deepEqual(answer.events, [
+    { destination: "hanoi", venue: "Unmute", area: "Hoan Kiem", date: "2027-01-29", artist: "Unmute with Bakey", link: "https://www.technoairlines.com/event/unmute-with-bakey-unmute-2027-01-29", startTime: "22:00", big: true },
+  ]);
+  assert.equal(placeNamed(january.places, "Lưu Bar"), undefined);
+  assert.equal(placeNamed(SOURCES.find((source) => source.venue === "Techno Airlines (hoChiMinhCity 2027-01)").places, "Lưu Bar")?.venue, "Luu Bar");
+});
+// ---- end of Vietnam, added 1 Dec 2026 ----

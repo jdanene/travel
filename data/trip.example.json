@@ -40,6 +40,12 @@
     },
     "brisbane": {
       "name": "Brisbane"
+    },
+    "hoChiMinhCity": {
+      "name": "Ho Chi Minh City"
+    },
+    "hanoi": {
+      "name": "Hanoi"
     }
   },
   "dateOptions": [

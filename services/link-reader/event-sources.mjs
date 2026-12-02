@@ -28,13 +28,15 @@
 // tour's dates, or that have no Event data, names the reader of those pages
 // (showsOn). A source whose page is a JSON feed of the links to them says so
 // (feed). A party that is itself the show, so its name is its venue's ("Half
-// Moon Festival"), is kept (parties).
+// Moon Festival"), is kept (parties). A JSON feed that answers only a
+// request for JSON names the Accept header its own page sends (accept).
 // Checked from a Mac from 23 Nov 2026 on; README.md lists every club in
 // data/places.json, what its page showed, and why a club is not read.
 
 import { plainHttps } from "./sites.mjs";
 import { readCafeDelMarBali, readCafeDelMarPhuket, readCeLaVi, readDesaKitsune, readDoorsOpen, readFullMoonParty, readKlymax, readEventsCalendar, readConcerts50, readFuzzy, readMarquee, readPica, readPotatoHead, readRiviera, readRoundhouse, readTechnoAirlines, readUntitled, readZumana } from "./event-lists.mjs";
 import { readBaligasm, readBarfunkNight, readGoabase, readHalfMoon, readMixmagAsia, readPhuketNet, readRetoxSessions, readSamuiTravelHub, readWaterfall, readZamna, readZouk } from "./event-lists.mjs";
+import { readAplusHanoi, readAplusSaigon, readCineSaigon } from "./event-lists.mjs";
 
 export const SOURCES = [
   {
@@ -95,6 +97,7 @@ export const SOURCES = [
   { venue: "Mustache Bangkok", destination: "bangkok", area: "Silom", url: "https://mustachebangkok.com/tickets/", actName: actBeforeBar },
   ...australia(),
   ...asia(),
+  ...vietnam(),
 ];
 
 /**
@@ -136,10 +139,11 @@ export function actBeforeBar(name) {
  *   actAlone("Charlie Sparks - Elektra")                                             → "Charlie Sparks - Elektra"
  *   actAlone("Baby J (Sunset Set)", "Savaya")                                        → "Baby J"
  *   actAlone("Retox Sessions proudly presents LATMUN at Baccarat", "Baccarat")       → "LATMUN"
+ *   actAlone("Ồn Ào presents Oppidan (UK) - Hà Nội")                                 → "Oppidan"
  *   actAlone("Sydney")                                                               → "Sydney"   (nothing else in the name)
  */
 export function actAlone(name, venue = "") {
-  const cities = "sydney|melbourne|brisbane|perth|fremantle|australia";
+  const cities = "sydney|melbourne|brisbane|perth|fremantle|australia|hanoi|ha noi|hà nội|saigon|sai gon|sài gòn|ho chi minh city|hcmc";
   const extra = `\\btour\\b|\\b(?:${cities}|syd|mel|bne)\\b|\\b20\\d\\d\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b`;
   // NFKC turns the bold letters some names are written in into plain ones.
   const whole = name.normalize("NFKC").replace(/[®™]/g, "").trim();
@@ -398,17 +402,53 @@ function asia() {
 }
 // ---- end of Asia, added 1 Dec 2026 ----
 
+// ---- Vietnam, added 1 Dec 2026 (design/app/README.md, exception 59) ----
+
+// The trip's five venues in Vietnam, as data/places.json names them. aliases are the other names the pages use.
+function vietnamesePlaces() {
+  return [
+    ...inCity("hoChiMinhCity", [
+      ["APLUS Saigon", "Cau Ong Lanh", "A+ Saigon", "APLUS Club Saigon"],
+      ["Ciné Saigon", "Ben Thanh", "Ciné", "Cine Saigon Club"],
+      ["Luu Bar", "Binh Thanh", "Lưu Bar", "Luu Club", "Luu Bar Saigon"],
+    ]),
+    ...inCity("hanoi", [
+      ["APLUS Hanoi", "Ba Dinh", "A+ Hanoi", "APLUS Club", "APLUS Club Hanoi"],
+      ["Unmute", "Hoan Kiem", "Unmute Hanoi", "Unmute Club"],
+    ]),
+  ];
+}
+
+// The clubs' own pages first, then the listings, in australia()'s order. Luu Bar and Unmute have no page of their
+// own that lists nights; Techno Airlines has what they post on Resident Advisor, which refuses the check.
+function vietnam() {
+  const places = vietnamesePlaces();
+  const vietnamese = (name) => places.find(({ venue }) => venue === name);
+  return [
+    // The feed its tickets page loads, every night it has held, newest first; it answers 403 to a browser's Accept.
+    { ...vietnamese("APLUS Saigon"), url: "https://aplussaigon.com/api/events", accept: "application/json", list: readAplusSaigon, actName: actBeforeBar },
+    // Ten cards a page, newest post first: a night posted early can fall to the second page.
+    { ...vietnamese("Ciné Saigon"), url: "https://cinesaigon.vn/event/", also: ["https://cinesaigon.vn/event/page/2/"], list: readCineSaigon, actName: actBeforeBar },
+    // Its ticketed headline nights, six a page; "Load More" opens the next page.
+    { ...vietnamese("APLUS Hanoi"), url: "https://aplushanoi.com/events-calendar/", also: ["https://aplushanoi.com/events-calendar/2/"], list: readAplusHanoi, actName: actAlone },
+    ...listedMonths("hoChiMinhCity", places, "ho-chi-minh-city"),
+    ...listedMonths("hanoi", places),
+  ];
+}
+// ---- end of Vietnam, added 1 Dec 2026 ----
+
 // The venues of one destination, each written as [venue, area, ...aliases].
 function inCity(destination, venues) {
   return venues.map(([venue, area, ...aliases]) => ({ venue, destination, area, aliases }));
 }
 
 // A city's club nights at Techno Airlines, one page a month for the window, at those of the places in that city.
-function listedMonths(city, places) {
+// slug is the city in the site's addresses when it is not the destination's id ("ho-chi-minh-city").
+function listedMonths(city, places, slug = city) {
   return ["2027-01", "2027-02", "2027-03"].map((month) => ({
     venue: `Techno Airlines (${city} ${month})`,
     places: places.filter(({ destination }) => destination === city),
-    url: `https://www.technoairlines.com/events/${city}/${month}`,
+    url: `https://www.technoairlines.com/events/${slug}/${month}`,
     list: readTechnoAirlines,
     actName: actAlone,
   }));

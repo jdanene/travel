@@ -3190,6 +3190,236 @@
    "place": "Brisbane",
    "source": "https://megatix.com.au/events/summa-classics-ft-felix-da-housecat-digitalism",
    "verified": true
+  },
+  {
+   "date": "2026-01-17",
+   "artist": "Dombresky",
+   "note": "Soft-opening weekends",
+   "venue": "APLUS Saigon",
+   "area": "Cau Ong Lanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://aplussaigon.com/api/events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-23",
+   "artist": "ARGY",
+   "note": "Soft-opening weekends",
+   "venue": "APLUS Saigon",
+   "area": "Cau Ong Lanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://aplussaigon.com/api/events",
+   "verified": true
+  },
+  {
+   "date": "2026-02-20",
+   "artist": "Tungevaag",
+   "note": "A+ Global",
+   "venue": "APLUS Saigon",
+   "area": "Cau Ong Lanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://aplussaigon.com/api/events",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "Olympe",
+   "note": "A+ Global",
+   "venue": "APLUS Saigon",
+   "area": "Cau Ong Lanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://aplussaigon.com/api/events",
+   "verified": true
+  },
+  {
+   "date": "2026-03-15",
+   "artist": "Wade",
+   "note": "A+ Global",
+   "venue": "APLUS Saigon",
+   "area": "Cau Ong Lanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://aplussaigon.com/api/events",
+   "verified": true
+  },
+  {
+   "date": "2026-01-03",
+   "artist": "Matisse & Sadko",
+   "note": "Roadtrip to Ciné #9",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/roadtrip-to-cine-9-matisse-sadko-saturday-03-01/",
+   "verified": true
+  },
+  {
+   "date": "2026-01-16",
+   "artist": "Valy Mo",
+   "note": "Weekend Fiesta",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/weekend-fiesta-valy-mo-friday-16-01/",
+   "verified": true
+  },
+  {
+   "date": "2026-01-31",
+   "artist": "Youna",
+   "note": "Roadtrip to Ciné #10; the date is in the page's text, not its title",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/roadtrip-to-cine-10-youna/",
+   "verified": true
+  },
+  {
+   "date": "2026-02-28",
+   "artist": "Marnik",
+   "note": "Roadtrip to Ciné #11",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/roadtrip-to-cine-11-marnik-saturday-28-02/",
+   "verified": true
+  },
+  {
+   "date": "2026-03-07",
+   "artist": "Hypaton",
+   "note": "Roadtrip to Ciné #12",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/roadtrip-to-cine-12-hypaton-saturday-07-03/",
+   "verified": true
+  },
+  {
+   "date": "2026-03-21",
+   "artist": "Tchami",
+   "note": "Roadtrip to Ciné #13",
+   "venue": "Ciné Saigon",
+   "area": "Ben Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://cinesaigon.vn/event/roadtrip-to-cine-13-tchami-saturday-21-03/",
+   "verified": true
+  },
+  {
+   "date": "2026-02-14",
+   "artist": "Make A Dance",
+   "note": "Resident Advisor listing, seen in search results only",
+   "venue": "Luu Bar",
+   "area": "Binh Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://ra.co/events/2358452",
+   "verified": false
+  },
+  {
+   "date": "2026-02-21",
+   "artist": "Juan Mejia",
+   "note": "Resident Advisor listing, seen in search results only",
+   "venue": "Luu Bar",
+   "area": "Binh Thanh",
+   "place": "Ho Chi Minh City",
+   "source": "https://ra.co/events/2372018",
+   "verified": false
+  },
+  {
+   "date": "2026-01-10",
+   "artist": "Sielo",
+   "note": "A-drenaline night",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/news/special-a-drenaline-sielo-the-tech-house-storm-10-01/",
+   "verified": true
+  },
+  {
+   "date": "2026-01-24",
+   "artist": "ARGY",
+   "note": "The club's own ticket page, found on 1 Dec 2026; its news feed has no post for it",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/argy-in-vietnam-first-time-ever-the-world-class-techno-night-24-01-2026-aplus-hanoi/",
+   "verified": true
+  },
+  {
+   "date": "2026-02-06",
+   "artist": "Ramsey Westwood",
+   "note": "Special guest",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/news/special-guest-ramsey-westwood-fre-06-02-26-aplus-hanoi/",
+   "verified": true
+  },
+  {
+   "date": "2026-02-21",
+   "artist": "Tungevaag",
+   "note": "A+ Global #1",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/news/aplus-hnaoi-presents-aglobal-1-tungevaag-21-02-2026-mung-5-tet/",
+   "verified": true
+  },
+  {
+   "date": "2026-03-06",
+   "artist": "Olympe",
+   "note": "A+ Global #2",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/news/aplus-hanoi-presents-aglobal-2-olympe-fri-06-03-2026/",
+   "verified": true
+  },
+  {
+   "date": "2026-03-21",
+   "artist": "Juntaro",
+   "note": "A-drenaline night; special guest",
+   "venue": "APLUS Hanoi",
+   "area": "Ba Dinh",
+   "place": "Hanoi",
+   "source": "https://aplushanoi.com/news/a-drenaline-aplus-hanoi-21-03-special-guest-juntaro/",
+   "verified": true
+  },
+  {
+   "date": "2026-01-23",
+   "artist": "dispari",
+   "note": "A dispari night at Unmute and oBJECTS; no act named. From a Mixmag Asia post seen in search results only",
+   "venue": "Unmute",
+   "area": "Hoan Kiem",
+   "place": "Hanoi",
+   "source": "Mixmag Asia events post (search result)",
+   "verified": false
+  },
+  {
+   "date": "2026-02-07",
+   "artist": "u.r.trax",
+   "note": "Resident Advisor listing, seen in search results only; from France",
+   "venue": "Unmute",
+   "area": "Hoan Kiem",
+   "place": "Hanoi",
+   "source": "https://ra.co/events/2254808",
+   "verified": false
+  },
+  {
+   "date": "2026-02-14",
+   "artist": "D1S Takeover",
+   "note": "Resident Advisor listing, seen in search results only",
+   "venue": "Unmute",
+   "area": "Hoan Kiem",
+   "place": "Hanoi",
+   "source": "https://ra.co/events/2333864",
+   "verified": false
+  },
+  {
+   "date": "2026-03-06",
+   "artist": "Aquarian",
+   "note": "Resident Advisor listing, seen in search results only; from Germany",
+   "venue": "Unmute",
+   "area": "Hoan Kiem",
+   "place": "Hanoi",
+   "source": "https://ra.co/events/2318720",
+   "verified": false
   }
  ],
  "nothing_found": [

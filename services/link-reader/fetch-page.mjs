@@ -13,6 +13,7 @@ const DEADLINE_MS = 6000;
 const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 // A phone gets the redirect of a share link, and Instagram's embed page with its words in the page itself.
 const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const PAGE = "text/html,application/xhtml+xml";
 
 /**
  * Fetches one page within the reader's limits, so no caller can open more
@@ -25,6 +26,10 @@ const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Appl
  *   asPhone, true to ask as an iPhone (Instagram's embed page holds the
  *     post's account and caption only then; checked 26 Nov 2026).
  *   maxBytes, how much of the body to read; 512 KB when left out.
+ *   accept, the Accept header; a browser's for a page when left out. A
+ *     club's JSON feed that answers only a request for JSON (APLUS Saigon's
+ *     gives 403 to a browser's Accept) is asked with "application/json",
+ *     as the club's own page asks.
  *
  * Output: { ok: true, text, url, cut } with the first maxBytes of the body as
  *   text, the address after redirects, and cut true when the body was
@@ -36,7 +41,7 @@ const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Appl
  *   fetchPage("https://www.airbnb.com/rooms/1", sameSite)  → { ok: true, text: "<!doctype html>…", url: "https://www.airbnb.com/rooms/1", cut: false }
  *   a redirect to https://evil.example/                     → { ok: false, reason: "not_allowed" }, the target never opened
  */
-export async function fetchPage(address, allows, asPhone = false, maxBytes = MAX_BYTES) {
+export async function fetchPage(address, allows, asPhone = false, maxBytes = MAX_BYTES, accept = PAGE) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), DEADLINE_MS);
   try {
@@ -46,7 +51,7 @@ export async function fetchPage(address, allows, asPhone = false, maxBytes = MAX
       response = await fetch(url, {
         redirect: "manual",
         signal: abort.signal,
-        headers: { "user-agent": asPhone ? PHONE_AGENT : USER_AGENT, accept: "text/html,application/xhtml+xml", "accept-language": "en-US,en;q=0.9" },
+        headers: { "user-agent": asPhone ? PHONE_AGENT : USER_AGENT, accept, "accept-language": "en-US,en;q=0.9" },
       });
       if (response.status < 300 || response.status >= 400) break;
       const next = response.headers.get("location") && new URL(response.headers.get("location"), url).toString();

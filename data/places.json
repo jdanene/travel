@@ -1,5 +1,5 @@
 {
- "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one where international DJs play (design/app/README.md, exception 54), judged on last season's and this season's line-ups. Potato Head is judged on its September 2026 night and its New Year's Eve. Haad Rin Beach keeps it for the Full Moon Party, a special case. It puts the venue under \"Big nights\" when it has no Big night of its own. Every listed show has its own \"big\"; the venue's is only the default for a future show without one. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok). Australia's centres, areas and venues were read on 1 Dec 2026. The centre of Darling Harbour is Cockle Bay Wharf, because OpenStreetMap maps Darling Harbour itself as the water. Riviera Beach Club sits at its old name, Riva. Four more sit at the place that holds them: Port Beach Brewery (the Railway Hotel, by one guide), Selina's (The Coogee Bay Hotel), Felons Barrel Hall (Howard Smith Wharves) and The Wool Store (Goldsborough Mort Wool Store). Roundhouse, whose building OpenStreetMap does not name, and OASIS, a boat with no fixed mooring, sit at their area's centre. Ivy's Instagram is the one its promoters name on their ticket pages. Port Beach Brewery has no working site, so its website is its Linktree, which links its Instagram. Ivy, Carriageworks, Home The Venue, Revolver Upstairs, PICA, Port Beach Brewery and Ice Cream Factory have no picture, because no photograph of the venue was found that could be used. The venues that only host one of the season's shows were not searched for pictures.",
+ "source": "Positions from OpenStreetMap, read with the Nominatim search on 23, 24 and 25 Nov 2026. A venue with \"big\": true is one where international DJs play (design/app/README.md, exception 54), judged on last season's and this season's line-ups. Potato Head is judged on its September 2026 night and its New Year's Eve. Haad Rin Beach keeps it for the Full Moon Party, a special case. It puts the venue under \"Big nights\" when it has no Big night of its own. Every listed show has its own \"big\"; the venue's is only the default for a future show without one. A venue with \"onMap\": false is not on OpenStreetMap; it sits at its area's centre, or at the island's centre when the lineup gives no area. Marquee is not on OpenStreetMap either; it sits at The Shoppes at Marina Bay Sands, the mall that holds it. photoUrl is the venue's link-preview picture (og:image) or the main photo on its own website, read on 24 Nov 2026 (CLUB SEEN's on 25 Nov 2026); a venue without one has no website picture that loads. website is the venue's own site and instagram its Instagram profile as that site links it, read on 25 Nov 2026; a venue without one has none that could be confirmed. On 25 Nov 2026 the pictures that were a logo, a share card, a text banner or another business's were replaced with a photograph from the venue's own site. Bangkok's centre, areas and clubs were read on 1 Dec 2026. AETHER, Sphere Hall, Baccarat, LEVELS and FVTURE are not on OpenStreetMap; each sits at the building that holds it (Dusit Central Park, EMSPHERE, The Davis Bangkok, Aloft Bangkok Sukhumvit 11, Bravo BKK). Phrom Phong and Nana are the centres of their BTS stations. Where a Bangkok club has no working site, its Instagram is the one Time Out links (Baccarat, Bar Temp.) or its own ticket page names (APT 101, ONYX Bangkok). Australia's centres, areas and venues were read on 1 Dec 2026. The centre of Darling Harbour is Cockle Bay Wharf, because OpenStreetMap maps Darling Harbour itself as the water. Riviera Beach Club sits at its old name, Riva. Four more sit at the place that holds them: Port Beach Brewery (the Railway Hotel, by one guide), Selina's (The Coogee Bay Hotel), Felons Barrel Hall (Howard Smith Wharves) and The Wool Store (Goldsborough Mort Wool Store). Roundhouse, whose building OpenStreetMap does not name, and OASIS, a boat with no fixed mooring, sit at their area's centre. Ivy's Instagram is the one its promoters name on their ticket pages. Port Beach Brewery has no working site, so its website is its Linktree, which links its Instagram. Ivy, Carriageworks, Home The Venue, Revolver Upstairs, PICA, Port Beach Brewery and Ice Cream Factory have no picture, because no photograph of the venue was found that could be used. The venues that only host one of the season's shows were not searched for pictures. Ho Chi Minh City's and Hanoi's centres, areas and clubs were read on 1 Dec 2026. Ho Chi Minh City's centre is its Opera House, because OpenStreetMap puts the city's own point across the river. APLUS Saigon is not on OpenStreetMap, and neither is its number, 492 Vo Van Kiet: its point is an estimate, on that street in Cau Ong Lanh. Binh Thanh's centre is Luu Bar's own point. Unmute has no site, and its Instagram could not be confirmed. The Vietnamese clubs were not searched for pictures. A Vietnamese club is \"big\" by the evidence in design/app/README.md, exception 59.",
  "destinations": {
   "bali": {
    "country": "Indonesia",
@@ -50,6 +50,16 @@
    "country": "Australia",
    "lat": -27.46896,
    "lng": 153.0235
+  },
+  "hoChiMinhCity": {
+   "country": "Vietnam",
+   "lat": 10.77674,
+   "lng": 106.70325
+  },
+  "hanoi": {
+   "country": "Vietnam",
+   "lat": 21.02833,
+   "lng": 105.85404
   }
  },
  "areas": {
@@ -394,6 +404,36 @@
    "destination": "brisbane",
    "lat": -27.44343,
    "lng": 153.03731
+  },
+  "cau-ong-lanh": {
+   "name": "Cau Ong Lanh",
+   "destination": "hoChiMinhCity",
+   "lat": 10.76297,
+   "lng": 106.69109
+  },
+  "ben-thanh": {
+   "name": "Ben Thanh",
+   "destination": "hoChiMinhCity",
+   "lat": 10.77038,
+   "lng": 106.69511
+  },
+  "binh-thanh": {
+   "name": "Binh Thanh",
+   "destination": "hoChiMinhCity",
+   "lat": 10.79005,
+   "lng": 106.71217
+  },
+  "ba-dinh": {
+   "name": "Ba Dinh",
+   "destination": "hanoi",
+   "lat": 21.03953,
+   "lng": 105.83642
+  },
+  "hoan-kiem": {
+   "name": "Hoan Kiem",
+   "destination": "hanoi",
+   "lat": 21.0323,
+   "lng": 105.85069
   }
  },
  "venues": {
@@ -1284,6 +1324,57 @@
    "lng": 153.03295,
    "line": "Showgrounds used for large concerts",
    "big": true
+  },
+  "aplus-saigon": {
+   "name": "APLUS Saigon",
+   "destination": "hoChiMinhCity",
+   "areaId": "cau-ong-lanh",
+   "lat": 10.7581,
+   "lng": 106.6918,
+   "line": "Large EDM and house club on Vo Van Kiet, open since January 2026",
+   "big": true,
+   "website": "https://aplussaigon.com/",
+   "instagram": "https://www.instagram.com/aplus.saigon"
+  },
+  "cine-saigon": {
+   "name": "Ciné Saigon",
+   "destination": "hoChiMinhCity",
+   "areaId": "ben-thanh",
+   "lat": 10.76584,
+   "lng": 106.69007,
+   "line": "EDM club in an old cinema on Cong Quynh",
+   "big": true,
+   "website": "https://cinesaigon.vn/",
+   "instagram": "https://www.instagram.com/cine.sgn"
+  },
+  "luu-bar": {
+   "name": "Luu Bar",
+   "destination": "hoChiMinhCity",
+   "areaId": "binh-thanh",
+   "lat": 10.79005,
+   "lng": 106.71217,
+   "line": "Cocktail bar with a small house and techno room at weekends",
+   "website": "https://luubar.com/",
+   "instagram": "https://www.instagram.com/luubarsaigon"
+  },
+  "aplus-hanoi": {
+   "name": "APLUS Hanoi",
+   "destination": "hanoi",
+   "areaId": "ba-dinh",
+   "lat": 21.04213,
+   "lng": 105.84817,
+   "line": "Large EDM club on Yen Phu that books touring DJs",
+   "big": true,
+   "website": "https://aplushanoi.com/",
+   "instagram": "https://www.instagram.com/aplus.hanoi"
+  },
+  "unmute": {
+   "name": "Unmute",
+   "destination": "hanoi",
+   "areaId": "hoan-kiem",
+   "lat": 21.03637,
+   "lng": 105.85524,
+   "line": "House and techno club on floors 4 to 6 on Phuc Tan"
   }
  }
 }

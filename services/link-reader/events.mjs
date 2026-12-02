@@ -78,7 +78,7 @@ export async function checkEvents(sources = SOURCES) {
   };
 
   const open = (source, url) =>
-    Date.now() > stopAt ? { ok: false, reason: "timeout" } : fetchPage(url, (next) => onSourceSite(source, next), false, MAX_EVENT_PAGE_BYTES);
+    Date.now() > stopAt ? { ok: false, reason: "timeout" } : fetchPage(url, (next) => onSourceSite(source, next), false, MAX_EVENT_PAGE_BYTES, source.accept);
 
   // First the sources' own pages, then the event pages they link to.
   const pages = [];

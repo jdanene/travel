@@ -15,6 +15,8 @@ const australia = { brisbane: "Brisbane", melbourne: "Melbourne", perth: "Perth"
 const ten = {
   ...destinations,
   ...Object.fromEntries(Object.entries(australia).map(([id, name]) => [id, { name, country: "Australia" }])),
+  hoChiMinhCity: { name: "Ho Chi Minh City", country: "Vietnam" },
+  hanoi: { name: "Hanoi", country: "Vietnam" },
 };
 
 describe("byCountryThenCity", () => {
@@ -22,6 +24,7 @@ describe("byCountryThenCity", () => {
     const ids = Object.keys(ten).filter((id) => id !== "old").sort();
     expect(ids.sort(byCountryThenCity(ten))).toEqual([
       ...["bali", "singapore", "bangkok", "kohPhangan", "kohSamui", "phuket"],
+      ...["hanoi", "hoChiMinhCity"],
       ...["brisbane", "melbourne", "perth", "sydney"],
     ]);
   });
@@ -49,9 +52,9 @@ describe("countryChips", () => {
     expect(countryChips(destinations, listed)).toEqual(["Indonesia", "Singapore", "Thailand"]);
   });
 
-  it("puts Australia last", () => {
+  it("puts Vietnam after Thailand, and Australia last", () => {
     const listed = Object.keys(ten).map((destination) => ({ destination }));
-    expect(countryChips(ten, listed)).toEqual(["Indonesia", "Singapore", "Thailand", "Australia"]);
+    expect(countryChips(ten, listed)).toEqual(["Indonesia", "Singapore", "Thailand", "Vietnam", "Australia"]);
   });
 
   it("makes no chip for a destination with no country or one the trip lacks", () => {

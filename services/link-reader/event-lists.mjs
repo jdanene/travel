@@ -646,13 +646,132 @@ function pieces(text) {
 }
 // ---- end of Asia, added 1 Dec 2026 ----
 
+// ---- Vietnam, added 1 Dec 2026 ----
+
+/**
+ * APLUS Saigon's events feed, the JSON its tickets page loads
+ * (/api/events): every night the club has held or sells, newest first, each
+ * with a name ("WADE | A+ GLOBAL"), a start ("2026-03-15 21:00:00", the
+ * club's clock), an end or null, and a picture. No night has a page of its
+ * own, so each links to the tickets page. Every item says status "DRAFT",
+ * past ones too, so the field says nothing and is not read.
+ *
+ * Examples (fixtures/aplus-saigon-events.json, cut from the feed of 1 Dec 2026; each is a test in event-lists.test.mjs):
+ *   → 5 nights, among them { name: "WADE | A+ GLOBAL", date: "2026-03-15", link: "https://aplussaigon.com/tickets",
+ *     image: "https://aplussaigon.com/upload/events/4_5-copy3.jpg", startTime: "21:00" }
+ *     and { name: "SOEL | A+ GLOBAL", date: "2026-04-18", …, startTime: "20:30", endTime: "00:30" }
+ *   '{"code":200,"data":{"items":[]}}' → []
+ *   "<html>"                            → null   (the feed is down and the server answers with a page)
+ */
+export function readAplusSaigon(text, pageUrl) {
+  return feed(text, "data.items")?.map((item) =>
+    night(item?.name, dayOf(String(item?.startTime ?? "")), "/tickets", pageUrl, eventImage(item?.imageUrl, pageUrl), eventTimes(item?.startTime, item?.endTime ?? undefined)),
+  ).filter(Boolean) ?? null;
+}
+
+/**
+ * Ciné Saigon's events page (/event/): one card per night, newest post
+ * first, each with its name and day ("ROADTRIP TO CINÉ #20: BASSJACKERS |
+ * Friday, 20.11"), its full date and start ("20/11/2026 9:00 pm", day
+ * first), its page and its poster. The coming nights also sit in a slider
+ * at the top, so a night can be read twice; the check keeps it once. A card
+ * whose name gives another day than its date is skipped: the date cannot be
+ * trusted.
+ *
+ * Examples (fixtures/cine-saigon-events.html, cut from the page of 1 Dec 2026; each is a test in event-lists.test.mjs):
+ *   → 4 cards, among them { name: "AFTER HOURS: JOVYNN | Saturday, 05.12", date: "2026-12-05",
+ *     link: "https://cinesaigon.vn/event/after-hours-jovynn-saturday-05-12/", image: "https://cinesaigon.vn/…JOVYNN-POSTER-768x960.png",
+ *     startTime: "21:00" }, and RAVEX on 28 Nov twice, posted under two addresses
+ *   the JOVYNN card dated 06/12/2026 → skipped
+ *   a page with no card → null
+ */
+export function readCineSaigon(html, pageUrl) {
+  return found(html.split(/<div class="archive-event_item">/).slice(1).map((card) => {
+    const name = card.match(/class="archive-event_item_title">([^<]+)</)?.[1];
+    const when = card.match(/class="archive-event_item_date">(?:<i\b[^>]*><\/i>)?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})([^<]*)</);
+    const link = card.match(/<a class="btn-buy" href="(https:\/\/cinesaigon\.vn\/event\/[^"#?]+)"/)?.[1];
+    if (!name || !when) return null;
+    const [, day, month, year, clock] = when;
+    const named = decodeEntities(name).match(/(\d{1,2})\.(\d{1,2})\s*$/);
+    if (named && (Number(named[1]) !== Number(day) || Number(named[2]) !== Number(month))) return null;
+    const date = dayOf(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`);
+    const image = eventImage(card.match(/<img src="([^"]+)"/)?.[1], pageUrl);
+    return night(name, date, link, pageUrl, image, eventTimes(clock));
+  }));
+}
+
+/**
+ * APLUS Hanoi's events calendar (/events-calendar/): one card per ticketed
+ * headline night, linked to its ticket page, named in one of several ways:
+ * "MUSEUM OF SOUND pres. 7 SKIES | APLUS HANOI | 08.11", "A+GLOBAL #4 pres.
+ * FIDELES | FRI 05 JUNE | APLUS HANOI x DJ MAG", "MUSEUM OF SOUND | SUNDAY
+ * 16.08.2026 | SPECIAL GUEST: GIUSEPPE OTTAVIANI (DJ MAG TOP 89)". The name
+ * is what is left without the date, the weekday and the club ("APLUS HANOI",
+ * "APLUS HANOI x DJ MAG", "APLUS HANOI present"); a special guest, when
+ * named, is the act. A date with no year takes the year that puts it
+ * between a month before and eleven months after the card was posted, which
+ * its picture's address gives (/wp-content/uploads/2026/10/): the list goes
+ * back years, so today cannot decide. A named weekday must fall on that
+ * date. A card is skipped when its date cannot be fixed that way: no date,
+ * no year and no picture, or the wrong weekday. Six cards a page; its
+ * resident nights are not here. Its pictures are not taken.
+ *
+ * Examples (fixtures/aplus-hanoi-events.html, cut from the page and its second page on 1 Dec 2026; each is a test in
+ * event-lists.test.mjs):
+ *   → 8 nights, among them { name: "JAGER MUSIC x B RAY", date: "2026-11-11", link: "https://aplushanoi.com/jager-music-x-b-ray-11-11-aplus-hanoi/" },
+ *     { name: "GIUSEPPE OTTAVIANI", date: "2026-08-16", … }, { name: "A+GLOBAL #3: GOOM GUM", date: "2026-04-03", … }
+ *     and ARGY on 2026-01-24; not "Museum of Sound presents CRISTOPH | SUNDAY, 02.10", posted in October 2025,
+ *     since 2 October 2025 is a Thursday
+ *   "… | SAT 13.02 | APLUS HANOI", posted 2026/12      → 2027-02-13
+ *   the same with no picture, or posted 2026/12 as "SUN 13.02" → skipped
+ *   a page with no card → null
+ */
+export function readAplusHanoi(html, pageUrl) {
+  const cards = html.split(/<div\b[^>]*\bclass="[^"]*\be-loop-item\b/).slice(1);
+  return found(cards.map((card) => {
+    const [, link, title] = card.match(/<h3\b[^>]*><a href="([^"]+)">([^<]+)<\/a><\/h3>/) ?? [];
+    if (!title) return null;
+    const parts = decodeEntities(title).split(/\s*\|\s*|\s+[–—-]\s+/).map((part) => part.trim()).filter(Boolean);
+    const [, year, month] = card.match(/\/wp-content\/uploads\/(\d{4})\/(\d{2})\//) ?? [];
+    const posted = year ? Date.UTC(Number(year), Number(month) - 1, 1) : undefined;
+    const date = hanoiDate(parts.join(" "), posted);
+    const kept = parts.filter((part) => !DATE_ONLY.test(part) && !/^aplus hanoi(?: x .*)?$/i.test(part)).map((part) => part.replace(/^aplus hanoi presents?:?\s+/i, ""));
+    const guest = kept.map((part) => part.match(/^special guests?:\s*(.+?)(?:\s*\([^)]*\))?$/i)?.[1]).find(Boolean);
+    return night(guest ?? kept.join(" | "), date, link, pageUrl);
+  }));
+}
+
+// A part of an APLUS Hanoi name that holds only a weekday, a date, or both.
+const WEEKDAY = "(?:mon|tue|tues|wed|wednes|thu|thur|thurs|fri|sat|satur|sun)(?:day)?";
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+const DATE_ONLY = new RegExp(`^(?:${WEEKDAY}|\\d{1,2}\\.\\d{1,2}(?:\\.\\d{2,4})?|\\d{1,2} ${MONTH}|tonight|[\\s,])+$`, "i");
+
+// The day an APLUS Hanoi name gives, "YYYY-MM-DD", or null: "16.08.2026", "12.05.26", or "08.11" and "05 JUNE" in the
+// year after the card was posted (posted, in ms; none gives null), checked against its weekday when it names one.
+function hanoiDate(name, posted) {
+  const weekday = name.match(new RegExp(`\\b(${WEEKDAY})\\b`, "i"))?.[1];
+  const full = name.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b/);
+  const dayMonth = name.match(/\b(\d{1,2})\.(\d{1,2})\b/);
+  const named = name.match(new RegExp(`\\b(\\d{1,2}) (${MONTH})\\b`, "i"));
+  if (full) {
+    const year = full[3].length === 2 ? `20${full[3]}` : full[3];
+    const date = dayOf(`${year}-${full[2].padStart(2, "0")}-${full[1].padStart(2, "0")}`);
+    return date && (!weekday || WEEKDAYS[new Date(date).getUTCDay()] === weekday.slice(0, 3).toLowerCase()) ? date : null;
+  }
+  if (posted === undefined) return null;
+  if (dayMonth) return yearFor(dayMonth[1], Number(dayMonth[2]), weekday, posted);
+  if (named) return yearFor(named[1], named[2], weekday, posted);
+  return null;
+}
+// ---- end of Vietnam, added 1 Dec 2026 ----
+
 // ---- Shared by the readers ----
 
-// The list in a JSON answer (at key, when given), or null for anything else.
+// The list in a JSON answer (at key, when given; "data.items" goes two deep), or null for anything else.
 function feed(text, key) {
   try {
     const value = JSON.parse(text);
-    const list = key ? value?.[key] : value;
+    const list = key ? key.split(".").reduce((inner, step) => inner?.[step], value) : value;
     return Array.isArray(list) ? list : null;
   } catch {
     return null;
@@ -687,16 +806,17 @@ function textLines(html) {
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-// "YYYY-MM-DD" for a day and month with no year, from the weekday it falls on.
+// "YYYY-MM-DD" for a day and month with no year (month as a name, or a number from 1), between a month ago and eleven
+// months ahead. When a weekday is given, the date must fall on it; null when no year fits.
 function yearFor(day, month, weekday, now) {
-  const m = MONTHS.indexOf(month.toLowerCase());
-  const w = WEEKDAYS.indexOf(weekday.slice(0, 3).toLowerCase());
+  const m = typeof month === "number" ? month - 1 : MONTHS.indexOf(month.slice(0, 3).toLowerCase());
+  const w = weekday ? WEEKDAYS.indexOf(weekday.slice(0, 3).toLowerCase()) : -1;
   const from = now - 31 * 86_400_000;
   const to = now + 335 * 86_400_000;
   for (const year of [new Date(now).getUTCFullYear(), new Date(now).getUTCFullYear() + 1]) {
     const at = Date.UTC(year, m, Number(day));
     const date = new Date(at);
-    if (m >= 0 && date.getUTCDate() === Number(day) && date.getUTCDay() === w && at >= from && at <= to) return date.toISOString().slice(0, 10);
+    if (m >= 0 && date.getUTCDate() === Number(day) && (!weekday || date.getUTCDay() === w) && at >= from && at <= to) return date.toISOString().slice(0, 10);
   }
   return null;
 }

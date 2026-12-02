@@ -55,11 +55,15 @@ describe("nearestDestination", () => {
     { id: "melbourne", lat: -37.81425, lng: 144.96317 },
     { id: "perth", lat: -31.9559, lng: 115.86058 },
     { id: "brisbane", lat: -27.46896, lng: 153.0235 },
+    { id: "hoChiMinhCity", lat: 10.77674, lng: 106.70325 },
+    { id: "hanoi", lat: 21.02833, lng: 105.85404 },
   ];
   it("groups Canggu under Bali", () => expect(nearestDestination(trip, { lat: -8.65, lng: 115.13 })).toBe("bali"));
   it("groups Chaweng under Koh Samui, not Koh Phangan 25 km north", () => expect(nearestDestination(trip, { lat: 9.5215, lng: 100.05863 })).toBe("kohSamui"));
   it("groups AETHER in Silom under Bangkok", () => expect(nearestDestination(trip, { lat: 13.72832, lng: 100.53781 })).toBe("bangkok"));
-  it("groups Chiang Mai, far from all ten, under Bangkok", () => expect(nearestDestination(trip, { lat: 18.79, lng: 98.99 })).toBe("bangkok"));
+  it("groups Chiang Mai, far from all twelve, under Bangkok", () => expect(nearestDestination(trip, { lat: 18.79, lng: 98.99 })).toBe("bangkok"));
+  it("groups APLUS Hanoi under Hanoi", () => expect(nearestDestination(trip, { lat: 21.04213, lng: 105.84817 })).toBe("hanoi"));
+  it("groups Phnom Penh, in Cambodia, under Ho Chi Minh City", () => expect(nearestDestination(trip, { lat: 11.56, lng: 104.92 })).toBe("hoChiMinhCity"));
   it("groups Ivy under Sydney", () => expect(nearestDestination(trip, { lat: -33.86632, lng: 151.20757 })).toBe("sydney"));
   it("groups Byron Bay, in Sydney's state, under Brisbane", () => expect(nearestDestination(trip, { lat: -28.64, lng: 153.61 })).toBe("brisbane"));
 });
