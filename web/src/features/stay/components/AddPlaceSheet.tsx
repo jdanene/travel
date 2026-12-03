@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DateField } from "../../../components/Calendar";
 import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
@@ -12,8 +12,13 @@ interface AddPlaceSheetProps {
   destinations: Array<{ id: string; name: string }>;
   /** Every city to offer: the destinations, then the cities friends added. */
   cities: string[];
-  /** The city the sheet opens with: the city group the friend tapped Add in, else the only city so far, else the first. */
+  /** The city the sheet opens with: the bucket the friend tapped Add in, else the only city so far, else the first; "" for none (a "No stay yet" row). */
   city?: string;
+  /** The nights the sheet opens with: those of the bucket or the "No stay yet" row the friend tapped Add in (design exception 65). */
+  from?: string;
+  to?: string;
+  /** The city a listing's area is in (cityOfArea), so the reader's answer picks the city. */
+  cityOfArea: (area: string | undefined) => string | null;
   /** The month the calendar opens on: the trip season's first month. */
   startMonth?: string;
   areas: Area[];
@@ -30,10 +35,16 @@ interface AddPlaceSheetProps {
 type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: "read"; url: string; found: ReadLink | null };
 
 /**
- * Add a place (20/5): paste a link, pick the city or type a new one (it
- * opens on the city the friend added from), give
- * the dates if you have them, check what the
- * reader found, and add it. When the reader finds nothing (Booking.com
+ * Add a place (20/5): paste a link, check the city, give the dates if you
+ * have them, check what the reader found, and add it. The city comes from
+ * the link: the area the reader read names it (cityOfArea; design
+ * exception 65), unless the friend picked or typed one since pasting; the
+ * pills still change it, and when the reader finds nothing the city is the
+ * friend's to pick, as before. The sheet opens on the city and nights of
+ * the bucket the friend tapped Add in, on the nights alone from a "No
+ * stay yet" row, and on the only city, else the first, from "Add a place".
+ * The new stay lands in its bucket by the bucket rule, with no step to
+ * choose one. When the reader finds nothing (Booking.com
  * always), the same positions hold inputs for the name, the area and
  * "sleeps"; that is a normal path, not a failure (exception 4).
  *
@@ -44,7 +55,7 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  * already in the list closes the sheet and brings its card into view.
  * "Add to Bali" works with a name alone. Any city is allowed (owner, 24
  * Nov 2026); the dates are optional, picked on the shared calendar (any
- * day, opening on the season's first month), and check-out is never before check-in.
+ * day, opening on the season's first month), and check-out is after check-in ("Check-out is after check-in.").
  * An Airbnb link fills check-in, check-out and "Guests" from its own
  * check_in, check_out and guests (datesAndGuests), as days typed by hand,
  * even outside the trip's season; the friend may change them before
@@ -63,11 +74,33 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  *   a Booking.com hotel  → "Add the name and area.", the Name, Area and Sleeps inputs
  *   "about 2k" in the price, then Tab → "Type the total in dollars, like 2140" (seen at 390 px, 1 Dec 2026); "$2,140" → saved as 2140 (readPrice test)
  *   "Add" in the Koh Phangan group → the sheet opens with Koh Phangan picked
+ *   "Add" in the Bali bucket of 15–22 Feb → Bali picked, check-in Mon 15 Feb, check-out Mon 22 Feb (3 Dec 2026)
+ *   "Add" on "No stay yet", then a room the reader places in a Phuket area → Sun 28 Feb – Mon 1 Mar and no city, then "Phuket"
+ *     and "Add to Phuket" once the reader answers (3 Dec 2026, the reader's answer stubbed on the emulator)
  */
-export function AddPlaceSheet({ open, destinations, cities, city: startCity, startMonth, areas, known, memberId, onClose, onAdd, onShow }: AddPlaceSheetProps) {
+export function AddPlaceSheet({
+  open,
+  destinations,
+  cities,
+  city: startCity,
+  from: startFrom,
+  to: startTo,
+  cityOfArea,
+  startMonth,
+  areas,
+  known,
+  memberId,
+  onClose,
+  onAdd,
+  onShow,
+}: AddPlaceSheetProps) {
   const [text, setText] = useState("");
   const [city, setCity] = useState(startCity ?? cities[0] ?? "");
   const [typing, setTyping] = useState(false);
+  /** True once the friend picks or types a city after pasting: the reader's answer then leaves their choice alone. */
+  const cityChosen = useRef(false);
+  /** The link being read; a late answer for another link, or after the sheet closed, changes nothing. */
+  const readingUrl = useRef<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reading, setReading] = useState<Reading>({ state: "idle" });
@@ -79,18 +112,22 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
   const [priceChecked, setPriceChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   // Each opening starts on the city it was opened from (owner, 24 Nov 2026: "we are at the city.. it should auto show city"); a pill still changes it.
+  // An Add in a bucket or a "No stay yet" row also starts on its nights (design exception 65).
   useEffect(() => {
     if (!open) return;
     setCity(startCity ?? cities[0] ?? "");
     setTyping(false);
-    // Only a new opening resets the city; a new list of cities while open does not.
-  }, [open, startCity]);
+    cityChosen.current = false;
+    setFrom(startFrom ?? "");
+    setTo(startFrom && startTo ? startTo : "");
+    // Only a new opening resets the city and the nights; a new list of cities while open does not.
+  }, [open, startCity, startFrom, startTo]);
 
   const url = listingLink(text);
   const place = city.trim().slice(0, 60);
   const destination = destinations.find((candidate) => idFromName(candidate.name) === idFromName(place))?.id;
   const here = areas.filter((candidate) => candidate.destination === destination);
-  const datesOk = !to || (from !== "" && from <= to);
+  const datesOk = !to || (from !== "" && from < to);
   const found = reading.state === "read" ? reading.found : null;
   const readArea = found?.area && here.find((candidate) => idFromName(candidate.name) === idFromName(found.area!))?.name;
   const finalName = (found?.name ?? name).trim().slice(0, 120);
@@ -107,6 +144,7 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
   const reset = () => {
     setText("");
     setReading({ state: "idle" });
+    readingUrl.current = null;
     setName("");
     setTyping(false);
     setFrom("");
@@ -125,7 +163,10 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
   const paste = (value: string) => {
     setText(value);
     const link = listingLink(value);
-    if (!link) return setReading({ state: "idle" });
+    if (!link) {
+      readingUrl.current = null;
+      return setReading({ state: "idle" });
+    }
     const id = stayId(link.href);
     if (known.includes(id)) {
       close();
@@ -140,9 +181,17 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
     if (carried.guests) setGuests(String(carried.guests));
     const href = link.href;
     setReading({ state: "reading", url: href });
-    void readLink(href).then((result) =>
-      setReading((current) => (current.state === "reading" && current.url === href ? { state: "read", url: href, found: result } : current)),
-    );
+    readingUrl.current = href;
+    cityChosen.current = false;
+    void readLink(href).then((result) => {
+      if (readingUrl.current !== href) return;
+      setReading({ state: "read", url: href, found: result });
+      // The listing's area names its city, unless the friend picked one since pasting; a reader that found nothing leaves it to them.
+      const where = cityOfArea(result?.area);
+      if (!where || cityChosen.current) return;
+      setTyping(false);
+      setCity(where);
+    });
   };
 
   const add = async () => {
@@ -194,6 +243,7 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
             aria-pressed={!typing && idFromName(candidate) === idFromName(place)}
             onClick={() => {
               setTyping(false);
+              cityChosen.current = true;
               setCity(candidate);
             }}
           >
@@ -206,6 +256,7 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
           aria-pressed={typing}
           onClick={() => {
             setTyping(true);
+            cityChosen.current = true;
             setCity("");
           }}
         >

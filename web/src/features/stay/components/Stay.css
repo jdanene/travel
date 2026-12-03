@@ -55,10 +55,48 @@
 .add-facts { display: grid; grid-template-columns: 1fr 6.875rem; gap: 0.5rem; }
 
 /* Check-in and check-out, side by side; 16px keeps iOS from zooming. */
-/* A city's heading with its own Add, which opens Add a place on that city. */
-.stay-city { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.75rem 0 0.125rem; }
-.stay-city .sect { margin: 0; }
-.stay-city-add { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; padding: 0 0.25rem; font-size: 0.8125rem; font-weight: 700; color: var(--acc-ink); }
+
+/* The Stay list as itinerary folds (design exception 65, the owner's mock 5): one soft grey row per bucket, the Events
+   city row (CityFold) with a small photo of the leading stay. The row holds the city, the nights and how many, how many
+   stays, and "Locked in"; it folds open to the cards, then the bucket's "+ Add". */
+.bf-list { margin-top: 0.625rem; }
+.bf-list + .stay-add { margin-top: 1.25rem; }
+.bf .city-head { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto 1.125rem; grid-template-areas: "thumb top count chev" "thumb when when chev";
+  align-items: center; column-gap: 0.75rem; row-gap: 0.0625rem; min-height: 3.75rem; padding: 0.5rem 0.75rem 0.5rem 0.5rem; }
+.bf-thumb { grid-area: thumb; width: 2.75rem; height: 2.75rem; border-radius: 0.625rem; object-fit: cover; background: #ddd; }
+.bf-top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; row-gap: 0.25rem; min-width: 0; }
+.bf .city-name { flex: none; max-width: 100%; font-size: 1.0625rem; line-height: 1.3; }
+.bf-when { grid-area: when; font-size: 0.8125rem; font-weight: 400; line-height: 1.35; color: var(--mut); font-variant-numeric: tabular-nums; }
+.bf-when span { white-space: nowrap; }
+.bf .city-head > .sub { grid-area: count; font-size: 0.8125rem; }
+.bf .city-head > svg.i { grid-area: chev; }
+.bf .city-body { padding: 0.875rem 0 0.25rem; }
+.bf .stay-grid { margin-top: 0; }
+.bf-add { margin-top: 0.75rem; }
+/* "Locked in": a status, not a button. On the row, white on the grey, no outline; on a card's photo, square-cornered
+   and smaller than the heart, so it never reads as the heart's twin. Neither takes a tap. */
+.locked-chip { display: inline-flex; align-items: center; gap: 0.25rem; height: 1.375rem; padding: 0 0.4375rem 0 0.3125rem; border-radius: 0.375rem;
+  background: #fff; font-size: 0.75rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.locked-chip svg.i { width: 0.875rem; height: 0.875rem; stroke-width: 2.2; }
+.locked-tag { position: absolute; top: 0.625rem; left: 0.625rem; display: inline-flex; align-items: center; gap: 0.3125rem; height: 1.75rem;
+  padding: 0 0.625rem 0 0.5rem; border-radius: 0.5rem; background: rgba(255,255,255,.94); font-size: 0.8125rem; font-weight: 700; color: var(--ink);
+  pointer-events: none; }
+.locked-tag svg.i { width: 1rem; height: 1rem; stroke-width: 2.1; }
+/* The other stays of a bucket with a lock go quieter; their heart and "Open listing" still work. */
+.srw.quiet .strip, .srw.quiet .srw-name, .srw.quiet .srw-price { opacity: .5; }
+/* Nights inside the trip's dates that no stay covers: a quiet dashed row, never a card. */
+.no-stay { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.375rem; min-height: 3.75rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem; border: 1.5px dashed #c9c9cc; border-radius: 0.875rem; }
+.no-stay-what { font-size: 0.9375rem; font-weight: 700; color: var(--ink2); line-height: 1.3; }
+.no-stay-when { font-size: 0.8125rem; color: var(--mut); font-variant-numeric: tabular-nums; }
+/* "+ Add": the quiet text button, which gives under the finger like the rows. */
+.stay-city-add { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; padding: 0 0.25rem; border-radius: 0.75rem;
+  font-size: 0.8125rem; font-weight: 700; color: var(--acc-ink); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform 180ms cubic-bezier(.25, 1, .5, 1), background-color .15s ease-out; }
+.stay-city-add svg.i { stroke-width: 2.2; }
+.stay-city-add:active { transform: scale(0.94); }
+@media (hover: hover) { .stay-city-add:hover { background: var(--soft); } }
+@media (prefers-reduced-motion: reduce) { .stay-city-add { transition: none; } .stay-city-add:active { transform: none; } }
 
 /* The stay sheet (exception 62): the shared Sheet, sized for photos. On a phone it rises over most of the screen and
    scrolls inside; from 900 px it is a centred dialog about 720 px wide. */
@@ -85,6 +123,15 @@
 /* Hearted shows by its word and a filled heart; the button stays white, so "Open listing" is the one main button. */
 .stay-heart[aria-pressed="true"] svg { fill: currentColor; }
 .stay-heart-count { font-variant-numeric: tabular-nums; }
+/* The lock (design exception 65): "Lock in" for an organizer under the two actions; once locked, "Locked in" for
+   everyone, with the organizer's quiet "Change" at the far end, away from where "Lock in" was tapped. */
+.stay-lock-in { width: 100%; height: 3.125rem; margin-top: 0.625rem; font-size: 1rem; }
+.stay-lock-in svg.i { width: 1.25rem; height: 1.25rem; }
+.stay-lock { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.125rem; margin-top: 0.625rem; user-select: none; -webkit-user-select: none; }
+.stay-locked { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.9688rem; font-weight: 700; color: var(--ink); }
+.stay-locked svg.i { width: 1.125rem; height: 1.125rem; stroke-width: 2.1; }
+.stay-change { min-height: 2.75rem; padding: 0 0.25rem; font-size: 0.9375rem; font-weight: 700; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+.stay-detail > .notice { margin-top: 0.75rem; }
 .stay-detail .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* From 900 px the stay sheet fits the window with both buttons in view (owner's screen, 1650 x 1000), as the event
    sheet does (exception 41): the sheet is a column and the photo gives up height first, down to 13rem, so the

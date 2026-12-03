@@ -1,3 +1,4 @@
+import { useRef, type ReactNode } from "react";
 import { Avatars, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { Sheet } from "../../../components/Sheet";
@@ -6,6 +7,7 @@ import { initials } from "../../../lib/initials";
 import type { StayOption } from "../../../types/trip";
 import { priceParts, ratingParts, reviewsPage, roomLine, stayPhotos, stayWhen } from "../lib/stay";
 import { PhotoStrip } from "./PhotoStrip";
+import { LockedIn } from "./StayCard";
 import { scenery } from "./scenery";
 
 interface StaySheetProps {
@@ -19,6 +21,12 @@ interface StaySheetProps {
   you: string;
   onHeart: (on: boolean) => void;
   onClose: () => void;
+  /** True when an organizer locked this stay in (design exception 65). */
+  locked: boolean;
+  /** For an organizer only: locks the stay in for its bucket ("Lock in"), or undoes it ("Change"). */
+  lock?: { on: () => void; off: () => void };
+  /** A refused or failed write, shown at the foot of the sheet, where the organizer looks after "Lock in". */
+  notice?: ReactNode;
 }
 
 /**
@@ -41,7 +49,12 @@ interface StaySheetProps {
  * the number of reviews opens the listing's reviews in a new tab
  * (reviewsPage); "Added by DO" with the faces of who hearted it; then the
  * two actions: the heart, "Heart it" or "Hearted" with the count, and
- * "Open listing", the main button.
+ * "Open listing", the main button. Under them, once a stay is locked in,
+ * everyone reads "Locked in" with the padlock; an organizer reads "Change"
+ * beside it, which undoes the lock, and on a stay that is not locked has
+ * "Lock in", which locks it in for its bucket of city and nights (design
+ * exception 65). A second tap within 600 ms of the first is ignored, so a
+ * double tap on "Lock in" never lands on the "Change" that replaces it.
  *
  * Inputs: the stay (or none), its city, who added it, who hearted it, this
  * member, and what a heart tap and closing do.
@@ -55,16 +68,28 @@ interface StaySheetProps {
  *   swipe the photos → the next photo, its dot filled; Escape or a tap outside → closed
  *   at 1650 x 1000 → photo 656 x 413, both buttons in view, no scroll; at 1650 x 800 → photo 656 x 237, still no scroll
  *   a stay with no price, no rating and one photo → the photo alone, the name, the nights and room, "Added by …", the actions
+ *   the organizer, Haad Rin not locked → "Lock in" under the actions; a tap → "Locked in" and "Change" (3 Dec 2026)
+ *   a friend, Haad Rin locked          → "Locked in", no control
  */
-export function StaySheet({ option, city, addedBy, hearted, you, onHeart, onClose }: StaySheetProps) {
+export function StaySheet({ option, city, addedBy, hearted, you, onHeart, onClose, locked, lock, notice }: StaySheetProps) {
   return (
     <Sheet open={option !== undefined} title={option?.name ?? ""} titleHidden onClose={onClose}>
-      {option && <StayDetail option={option} city={city} addedBy={addedBy} hearted={hearted} you={you} onHeart={onHeart} />}
+      {option && (
+        <StayDetail option={option} city={city} addedBy={addedBy} hearted={hearted} you={you} onHeart={onHeart} locked={locked} lock={lock} notice={notice} />
+      )}
     </Sheet>
   );
 }
 
-function StayDetail({ option, city, addedBy, hearted, you, onHeart }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
+function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
+  // The last tap on "Lock in" or "Change": a second tap within 600 ms is the same tap, so it never undoes the first.
+  const lastTap = useRef(0);
+  const once = (act: () => void) => () => {
+    const now = Date.now();
+    if (now - lastTap.current < 600) return;
+    lastTap.current = now;
+    act();
+  };
   const on = hearted.some((person) => person.id === you);
   const where = [...new Set([option.area, city].filter(Boolean))].join(", ");
   const price = priceParts(option);
@@ -123,6 +148,24 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart }: Omit<StayS
           <Icon name="out" size={18} />
         </a>
       </div>
+      {locked ? (
+        <div className="stay-lock">
+          <LockedIn className="stay-locked" />
+          {lock && (
+            <button type="button" className="stay-change" onClick={once(lock.off)}>
+              Change
+            </button>
+          )}
+        </div>
+      ) : (
+        lock && (
+          <button type="button" className="btn sec stay-lock-in" onClick={once(lock.on)}>
+            <Icon name="lock" />
+            Lock in
+          </button>
+        )
+      )}
+      {notice}
     </div>
   );
 }

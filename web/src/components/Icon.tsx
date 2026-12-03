@@ -28,6 +28,8 @@ const PATHS = {
   expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
   // Not in the mocks; drawn in their style for Edit in the event sheet (design exception 43).
   edit: <><path d="M5 19h3.5L18.5 9a2.5 2.5 0 0 0-3.5-3.5L5 15.5V19z" /><path d="m13.5 7 3.5 3.5" /></>,
+  // The Stay timeline mock's padlock, for "Locked in" (design exception 65).
+  lock: <><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
 };
 
 export type IconName = keyof typeof PATHS;

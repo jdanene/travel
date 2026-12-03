@@ -19,7 +19,7 @@ describe("lineWords", () => {
     expect(said(line("dates-changed"), "Dom")).toBe("Dom changed the dates");
     expect(said(line("stay-added", "Cliffside villa"), "KA")).toBe("KA added a place: Cliffside villa");
     expect(said(line("stay-added", "a stay in Kuta: Villa · 15–22 Feb · $428 each"), "DO")).toBe("DO added a stay in Kuta: Villa · 15–22 Feb · $428 each");
-    expect(said(line("stay-confirmed", "Cliffside villa"), "Dom")).toBe("Dom confirmed the stay: Cliffside villa");
+    expect(said(line("stay-confirmed", "Cliffside villa"), "Dom")).toBe("Dom locked in the stay: Cliffside villa");
     expect(said(line("event-added", "Boat party at Bottle Beach"), "KA")).toBe("KA added an event: Boat party at Bottle Beach");
     expect(said(line("event-in", "Peggy Gou at Savaya"), "TO")).toBe("TO is in for Peggy Gou at Savaya");
     expect(said(line("link-added", "TikTok"), "LC")).toBe("LC added a link: TikTok");

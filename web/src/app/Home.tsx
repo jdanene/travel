@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FlyerHead } from "../components/FlyerHead";
 import { Icon, type IconName } from "../components/Icon";
 import { confirmedDates } from "../features/dates/lib/dates";
+import { TripFactsProvider } from "../lib/tripFacts";
 import type { Trip } from "../types/trip";
 import { allSet, modules, type ModuleId } from "./lib/modules";
 import "./Home.css";
@@ -66,6 +67,8 @@ export function Home({ trip, memberId, crew, canChangeDates = false, lead, conte
   const shown = modules(trip, memberId);
   const openId = shown.some((module) => module.id === open) ? open : null;
   const dates = confirmedDates(trip.dates);
+  // What a module's body may need from the page (lib/tripFacts.ts): Stay's lock and its "No stay yet" rows (exception 65).
+  const facts = useMemo(() => ({ organizer: canChangeDates, dates }), [canChangeDates, dates?.from, dates?.to]);
   const page = useRef<HTMLDivElement>(null);
   const sections = useRef<Partial<Record<ModuleId, HTMLElement | null>>>({});
   const list = useRef<HTMLDivElement>(null);
@@ -187,7 +190,9 @@ export function Home({ trip, memberId, crew, canChangeDates = false, lead, conte
               {drawn && (
                 <div className="fb-fold" id={`fb-body-${id}`}>
                   <div className="fb-fold-in">
-                    <div className="fb-body">{filled[id]}</div>
+                    <div className="fb-body">
+                      <TripFactsProvider value={facts}>{filled[id]}</TripFactsProvider>
+                    </div>
                   </div>
                 </div>
               )}

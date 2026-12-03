@@ -14,6 +14,12 @@ interface StayCardProps {
   onHeart: (on: boolean) => void;
   /** Opens this stay's sheet (StaySheet), where its photos and every fact are large. */
   onOpen: () => void;
+  /** False when the stay's nights are its bucket's: its row says them, so the card's where line is the area alone (exception 65). */
+  datesShown: boolean;
+  /** True when an organizer locked this stay in: "Locked in" sits on its photo. */
+  locked: boolean;
+  /** True for the other stays of a bucket with a lock: their photo, name and price go quieter; the heart still works. */
+  quiet: boolean;
 }
 
 /**
@@ -37,23 +43,29 @@ interface StayCardProps {
  * a row line up, photo and name on top, "Open listing" at the foot. A
  * photo that fails to load gives way to the next, then to the area's
  * scenery (case 18). The module lays cards one per row on a phone and two
- * per row in the desktop column.
+ * per row in the desktop column. Inside a bucket (design exception 65) the
+ * where line drops the nights its row already says; a locked stay has
+ * "Locked in" on its photo's top left, a status that takes no taps, and
+ * the other stays of its bucket go quieter.
  * Examples (checked on the emulator at 390 px and 1650 px, 1 Dec 2026):
  *   the owner's Kuta room → six pictures with dots and the heart, "Luxury 4BR Tropical Oasis Huge Pool walk to Beach",
  *     "Kuta · 15–22 Feb · 7 nights", "$428 each" in bold then "· $2,140 total", "★ 4.88 · 26 reviews", "Open listing" and the hearts
  *   tap its name → the stay sheet
  *   a stay added before exception 62 → its photo, its name, "Uluwatu", "Open listing"
+ *   in the Bali bucket of 15–22 Feb: Kuta 15–22 Feb → "Kuta"; Seminyak 16–22 Feb → "Seminyak · 16–22 Feb · 6 nights" (3 Dec 2026)
+ *   the locked Haad Rin stay → "Locked in" on its photo; a second stay in its bucket → its photo, name and price at half strength
  */
-export function StayCard({ id, option, hearted, you, onHeart, onOpen }: StayCardProps) {
+export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown, locked, quiet }: StayCardProps) {
   const on = hearted.some((person) => person.id === you);
   const fallback = scenery(idFromName(option.area), option.destination ?? "");
-  const where = [option.area, stayWhen(option)].filter(Boolean).join(" · ");
+  const where = [option.area, datesShown ? stayWhen(option) : null].filter(Boolean).join(" · ");
   const price = priceParts(option);
   const rating = ratingLine(option);
   return (
-    <article className="srw" id={`stay-${id}`}>
+    <article className={quiet ? "srw quiet" : "srw"} id={`stay-${id}`}>
       <div className="srw-photo">
         <PhotoStrip photos={stayPhotos(option)} fallback={fallback} name={option.name} onOpen={onOpen} />
+        {locked && <LockedIn className="locked-tag" />}
         <button type="button" className="heart" aria-pressed={on} aria-label={`Heart ${option.name}, ${hearted.length}`} onClick={() => onHeart(!on)}>
           <Icon name="heart" />
           {hearted.length}
@@ -77,5 +89,22 @@ export function StayCard({ id, option, hearted, you, onHeart, onOpen }: StayCard
         <Avatars people={hearted} you={you} />
       </div>
     </article>
+  );
+}
+
+/**
+ * "Locked in": the status an organizer's lock gives a stay and its bucket
+ * (design exception 65). It is words with the padlock, never a button.
+ *
+ * Inputs: className — "locked-tag" over a card's photo, "locked-chip" on a bucket's row.
+ * Output: the tag.
+ * Examples (checked on the emulator at 390 px): the Koh Phangan row → "Locked in" beside "Koh Phangan"
+ */
+export function LockedIn({ className }: { className: string }) {
+  return (
+    <span className={className}>
+      <Icon name="lock" />
+      Locked in
+    </span>
   );
 }

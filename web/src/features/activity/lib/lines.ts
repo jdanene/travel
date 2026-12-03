@@ -33,7 +33,7 @@ export interface LineWords {
  *   dates-changed, Dom                             → { lead: "Dom", rest: "changed the dates" }
  *   stay-added "Cliffside villa", KA               → { lead: "KA", rest: "added a place: Cliffside villa" }   (a line from before exception 62)
  *   stay-added "a stay in Kuta: Villa · 15–22 Feb · $428 each", DO → { lead: "DO", rest: "added a stay in Kuta: Villa · 15–22 Feb · $428 each" }
- *   stay-confirmed "Cliffside villa", Dom          → { lead: "Dom", rest: "confirmed the stay: Cliffside villa" }
+ *   stay-confirmed "Cliffside villa", Dom          → { lead: "Dom", rest: "locked in the stay: Cliffside villa" }   (design exception 65)
  *   event-added "Boat party at Bottle Beach", KA   → { lead: "KA", rest: "added an event: Boat party at Bottle Beach" }
  *   event-in "Peggy Gou at Savaya", TO             → { lead: "TO", rest: "is in for Peggy Gou at Savaya" }
  *   link-added "TikTok", LC                        → { lead: "LC", rest: "added a link: TikTok" }
@@ -59,7 +59,7 @@ export function lineWords(entry: ActivityEntry, name: string): LineWords {
     case "stay-added":
       return { lead: name, rest: entry.text?.startsWith("a stay in ") ? `added ${entry.text}` : about("added a place") };
     case "stay-confirmed":
-      return { lead: name, rest: about("confirmed the stay") };
+      return { lead: name, rest: about("locked in the stay") };
     case "event-added":
       return { lead: name, rest: about("added an event") };
     case "event-in":

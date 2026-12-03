@@ -123,7 +123,9 @@ Paths live in one file, `web/src/lib/paths.ts`. The rules file repeats them; the
   stay
     options   { {stayId}: { destination, url, name, area, sleeps?, guests?, price?, bedrooms?, beds?, baths?, rating?, reviewCount?, isNew?, photoUrl?, photos?, addedBy, at } }   guests and the room facts: design exception 62; photos: up to six https://a0.muscache.com/ addresses, photoUrl stays the first
     hearts    { {stayId}: { {memberId}: true } }
-    confirmed { {destination}: { stayId, by, at } }
+    locks     { {stayId}: { by, at } }   an organizer's lock on one stay of a bucket of city and nights (design exception 65); a lock write clears the bucket's other locks
+    lockRev   number                     one higher with every lock write, so of two organizers who lock at once the first wins (case 20)
+    confirmed { {destination}: { stayId, by, at } }   from before exception 65: read as a lock on its stay, only ever removed
   parties
     shows     { {showId}: { destination, venue, area?, date, weekly?, artist, about?, link?, photoUrl?, startTime?, endTime?, verified, source: "seed"|"friend"|"check", addedBy?, at } }   photoUrl: the event's own picture (https, at most 500 characters), from the events check or scripts/backfill-show-photos.mjs. startTime, endTime: "HH:MM" (24-hour) on the venue's own clock, no time zone; an end may be the next morning; no endTime without startTime; from the events check, its backfill, or a friend's Add an event
     removed   { {showId}: { destination, venue, date, artist, weekly? } }   what a show was when someone removed it in the app, so neither the events check nor the seed adds it back; adding it by hand clears the record (design exception 53)
@@ -168,7 +170,7 @@ Rules, in words:
 - A device writes an Activity line once, with `by` equal to its member (an `event-found` line has no `by`); nobody edits a line. The author or an organizer deletes a post or a poll, with its votes and replies in the same write. Votes and replies only under the device's own member.
 - An organizer confirms dates or a stay only where none is confirmed, or undoes the confirm; so the first of two organizers wins.
 - A device adds a stay option or a show with `addedBy` equal to its member. It edits or removes a show only when it added it, or when it is an organizer.
-- Only an organizer writes `dates/confirmed`, `stay/confirmed` and `crew/organizers`. A device becomes an organizer when its claim holds a key that exists, or when it is signed in with a verified email that is on `tripSecrets/{tripId}/admins`.
+- Only an organizer writes `dates/confirmed`, `stay/locks`, `stay/lockRev`, `crew/organizers`, and removes `stay/confirmed`; a lock write sets `stay/lockRev` one higher than it was. A device becomes an organizer when its claim holds a key that exists, or when it is signed in with a verified email that is on `tripSecrets/{tripId}/admins`.
 - Every write is checked for shape and length. A value outside the shape is refused.
 - Any member adds a show the events check found (`source: "check"`, no `addedBy`, `verified: true`, an https `link`: the venue's own page lists it; owner, 25 Nov 2026), but never over a show that exists or under an id in `parties/removed`. Only an organizer edits or removes it. Any member writes `parties/lastCheck` under its own member, with `at` no more than 60 s ahead of the server and later than the last one.
 - Whoever may remove a show (its adder or an organizer) sets its `parties/removed/{showId}` record, only in the write that removes the show, so an edit cannot. A friend clears a record only in the write that adds a show under the same id as their own. Nobody else writes a record. A removal without one is still accepted, so a page opened before this rule keeps working.
