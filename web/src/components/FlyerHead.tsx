@@ -26,13 +26,15 @@ interface FlyerHeadProps {
  * (12/2) share it, so the trip looks the same before and after a reply.
  *
  * The cover is the hype collage in a frame over the cliff photo; under
- * reduced motion or Save-Data it is the cliff photo alone. The title block
+ * reduced motion or Save-Data it is the cliff photo alone. Under the
+ * splash the collage's cards wait for its lift and drop in as the trip
+ * shows (public/hype/cover/, exception 64). The title block
  * is the trip's name in the hype title's face, then the countries and the
  * months in the hype script; it is the page's one h1, and screen readers
  * hear it as one sentence. On a phone the title overlaps the photo's foot.
  *
  * The page's first paint (app/firstPaint.ts) draws this head's cover photo,
- * title block and stamp from the splash's snapshot before React runs, with
+ * title block and stamp from the trip the device kept before React runs, with
  * the same elements and classes, so React drawing over it moves nothing.
  * Change the markup here and there together.
  *

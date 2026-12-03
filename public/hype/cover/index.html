@@ -25,7 +25,7 @@
 </head>
 <body class="grain">
   <div id="board"></div>
-<script src="/assets/hype.js?v=22"></script>
+<script src="/assets/hype.js?v=23"></script>
 <script>
   // Lays option 5's cards over the whole box: fewer, larger cards on a phone-size box, more when wide. Each card
   // keeps swapping through the whole pool (owner, 24 Nov 2026: "the pics should keep rotating over the set"), on
@@ -58,9 +58,16 @@
       cards.forEach((c, k) => stills[k] && c.append(H.el(stills[k], "", { small: true })));
     } else H.board(cards, H.photos, 4000, 2);
   }
-  lay(!still);
+  // Under the trip page's splash (design exception 64) the cards wait for its lift, so the splash keeps the phone's
+  // work to itself and its button answers at once. They drop in just after the stamp lands (AFTER_STAMP_MS), so their
+  // pictures never hold up its confetti. The cliff photo under this frame holds the box until then.
+  const AFTER_STAMP_MS = 450;
+  let host = null;
+  try { host = parent !== window && parent.document.documentElement.hasAttribute("data-splash") ? parent : null; } catch (err) {}
+  if (host) host.addEventListener("travel:shown", () => setTimeout(() => lay(!still), AFTER_STAMP_MS), { once: true });
+  else lay(!still);
   let wait;
-  addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(() => lay(false), 250); });
+  addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(() => shape && lay(false), 250); });
 </script>
 </body>
 </html>

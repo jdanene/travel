@@ -235,12 +235,16 @@ window.HYPE = (() => {
   //   An id holds letters, digits, "-" and "_" only; a key holds the same, 16 to 64 of them, and counts only with
   //   an id from the address. Anything else is ignored.
   // Output: an "OPEN THE TRIP" link to /trip/<id> at the bottom centre, or nothing when there is no id. The id in the
-  //   address wins and is remembered; blocked storage only means nothing is remembered. A tap saves a one-time pass,
-  //   its time, under "travel.splash.<id>" in this tab's sessionStorage; the app spends it on load
-  //   (web/src/app/lib/splash.ts). The tap opens /trip/<id>?organizer=<key> when the splash came with a key.
-  // Examples (checked by hand in a 390px window):
+  //   address wins and is remembered; blocked storage only means nothing is remembered.
+  //   Over the trip page (design exception 64): the trip page shows this page in a frame while the trip loads under it
+  //   (web/src/app/splashScreen.ts). The button tells that page it is there (ready) and, at the tap, to lift the splash
+  //   (open): the trip is drawn already, so nothing loads. The app loads itself, so this page warms nothing.
+  //   On its own (/hype/1/?t=<id>, or "/" when its frame could not load): a tap saves a one-time pass, its time, under
+  //   "travel.splash.<id>" in this tab's sessionStorage, which the trip page spends so it opens without the splash
+  //   (web/src/app/lib/splash.ts), and opens /trip/<id>, or /trip/<id>?organizer=<key> when the splash came with a key.
+  // Examples (checked on the iPhone simulator and by hand in a 390px window):
+  //   the trip page's splash → the button lifts it off the drawn trip; the address stays /trip/<id>.
   //   /hype/1/?t=abc → the button opens /trip/abc, and a later /hype/13/ on that phone shows it too.
-  //   /?t=abc&organizer=<key> → the address shows /?t=abc; the button opens /trip/abc?organizer=<key>.
   //   /hype/1/?t=bad<id> on a phone that remembers nothing → no button.
   function enter() {
     const valid = id => (id && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null);
@@ -257,20 +261,24 @@ window.HYPE = (() => {
       else id = valid(localStorage.getItem("travel.trip"));
     } catch (err) {}
     if (!id) return;
+    // The trip page this splash plays over, if it does: same site, so its window is in reach.
+    let host = null;
+    try { host = window.frameElement && window.parent.travelSplash; } catch (err) {}
     const a = document.createElement("a"), to = "/trip/" + id;
     a.className = "enter"; a.href = to; a.textContent = "OPEN THE TRIP";
     // The key joins the link only for the tap itself, so the page never shows it, not even on hover.
     a.addEventListener("click", event => {
-      try { sessionStorage.setItem("travel.splash." + id, String(Date.now())); } catch (err) {}
       const href = key ? to + "?organizer=" + key : to;
-      // A plain click starts the load at once and fades the splash to the trip's charcoal while it loads;
-      // where the browser has view transitions it cross-fades into the trip instead. Reduced motion: a plain cut.
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
         if (key) { a.href = href; setTimeout(() => { a.href = to; }); }
         return;
       }
       event.preventDefault();
       a.classList.add("pressed");
+      if (host) return host.open();
+      try { sessionStorage.setItem("travel.splash." + id, String(Date.now())); } catch (err) {}
+      // A plain click starts the load at once and fades the splash to the trip's charcoal while it loads;
+      // where the browser has view transitions it cross-fades into the trip instead. Reduced motion: a plain cut.
       if (!("onpagereveal" in window)) document.body.classList.add("leaving");
       location.assign(href);
     });
@@ -278,31 +286,26 @@ window.HYPE = (() => {
     addEventListener("pageshow", () => { document.body.classList.remove("leaving"); a.classList.remove("pressed"); });
     document.body.appendChild(a);
     document.body.classList.add("has-enter");
-    warm(id, to, !key);
+    if (host) return host.ready();
+    warm(to);
   }
 
   // Readies the whole trip while the splash plays, so the tap shows the finished trip page with nothing left to load
   // (owner, 24 Nov 2026: "literally everything on the app loads at the splash screen"). At once: early connections to
   // Firebase, the fonts and the map's hosts. Once the first clips play (1.5 s, then the next idle moment), at most
-  // four loads at a time, most needed first: the prewarm script (web/src/prewarm.ts) with the Firebase chunk, which
-  // signs in and saves the whole trip for the app's first paint; the trip's own page; the app's entry script as a
-  // modulepreload (fetched and compiled); the stylesheets; the fonts; the cover collage page and the cliff photo; the map's
+  // four loads at a time, most needed first: the trip's own page; the app's entry script and the Firebase chunk as
+  // modulepreloads (fetched and compiled); the stylesheets; the fonts; the cover collage page and the cliff photo; the map's
   // style, sprite, tile index and label fonts; every other script (the map chunk with MapLibre); the files the app
   // fetches by address (the emoji picker's data); the emoji panel's warm-up (its pictures, 7TV's row, its search index);
   // the collage's stills. The scripts and
-  // stylesheets are named in /app/preload.json, which the build writes.
-  // Once the prewarm has saved the trip ("travel:snapshot"), Chrome is asked to prerender the trip page: it loads and
-  // draws it out of sight from that snapshot, and the tap shows it at once (design exception 63; owner, 2 Dec 2026:
-  // "why arent things being loaded at splash"). The page holds every write, sound and the stamp's entrance until the
-  // tap (web/src/lib/shown.ts). Browsers without Speculation Rules ignore this and keep the prefetch.
+  // stylesheets are named in /app/preload.json, which the build writes. Only a splash on its own warms anything: over
+  // the trip page (exception 64) the app loads itself. The trip page draws from the trip this device kept.
   // On Save-Data or a 2g connection it only prefetches the app's script and stylesheet, as before.
-  // Inputs: id — the trip id; href — the trip's address (never with the organizer key, which stays off the page);
-  //   prerender — false when the tap goes to another address (the organizer link), so nothing is drawn for nothing.
+  // Inputs: href — the trip's address (never with the organizer key, which stays off the page).
   // Output: nothing; every failure is silent, and the tap then loads whatever is missing.
-  // Examples (checked in Chrome on the emulator): the splash with ?t=<id> → the trip page prerendered about a second
-  //   after the prewarm's read, and the tap shows it drawn; the organizer link → no prerender; Save-Data → two
-  //   prefetches, three preconnects.
-  function warm(id, href, prerender) {
+  // Examples (checked in Chrome on the emulator): /hype/1/?t=<id> → the trip page, its scripts, fonts and the map's
+  //   files fetched while it plays; Save-Data → two prefetches, three preconnects.
+  function warm(href) {
     const link = (rel, url, extra) => new Promise(done => {
       const l = document.createElement("link");
       l.rel = rel; l.href = url;
@@ -328,21 +331,9 @@ window.HYPE = (() => {
     };
     const json = url => fetch(url).then(r => (r.ok ? r.json() : Promise.reject(r.status)));
     const image = url => new Promise(done => { const i = new Image(); i.onload = i.onerror = done; i.src = url; });
-    const rules = HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules");
-    const speculate = (kind) => {
-      const script = document.createElement("script");
-      script.type = "speculationrules";
-      script.textContent = JSON.stringify({ [kind]: [{ source: "list", urls: [href], eagerness: "immediate" }] });
-      document.head.appendChild(script);
-    };
-    // The prerender needs the trip in this tab first, so its first paint is the trip, not the charcoal shell. Once only.
-    if (rules && prerender) addEventListener("travel:snapshot", event => { if (event.detail === id) speculate("prerender"); }, { once: true });
     const start = () => json("/app/preload.json").then(list => {
-      // First the data: the prewarm script and the Firebase chunk it shares with the app, side by side.
-      (list.shared || []).forEach(s => add(() => link("modulepreload", s)));
-      add(() => { window.travelPrewarmTrip = id; return import(list.prewarm); });
-      // The trip's own page: a speculative prefetch, which the tap's navigation uses without asking the server again.
-      add(() => (rules ? speculate("prefetch") : link("prefetch", href, { as: "document" })));
+      // The trip's own page, then the app's entry script.
+      add(() => link("prefetch", href, { as: "document" }));
       add(() => link("modulepreload", list.entry));
       list.styles.forEach(s => add(() => link("prefetch", s, { as: "style" })));
       // The fonts' stylesheet: read once for the Latin files it names (the app's words are all Latin), then fetched
@@ -367,7 +358,7 @@ window.HYPE = (() => {
         const fonts = new Set((style.layers || []).map(l => l.layout && l.layout["text-font"]).filter(Array.isArray).map(f => f.join(",")));
         if (style.glyphs) fonts.forEach(f => add(() => fetch(style.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", "0-255")), true));
       }));
-      // The rest of the app's scripts: the map chunk with MapLibre, and any other chunk the build made.
+      // The rest of the app's scripts: the Firebase chunk, the map chunk with MapLibre, and any other chunk the build made.
       list.scripts.filter(s => s !== list.entry && s !== list.prewarm).forEach(s => add(() => link("modulepreload", s)));
       // Files the app fetches by address, such as the emoji picker's data in Activity.
       (list.data || []).forEach(url => add(() => fetch(url)));

@@ -8,10 +8,10 @@
   <title>Bali · Koh Phangan</title><meta property="og:type" content="website"><meta property="og:site_name" content="Bali · Koh Phangan"><meta property="og:title" content="You&#8217;re invited to &#8220;Indonesia/Thailand Trip 2027&#8221;. Tap here to access"><meta property="og:description" content="Bali · Koh Phangan (Indonesia, Thailand) · Feb 2027"><meta property="og:image" content="https://travel-ca8f9.web.app/og2.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- The first paint is the charcoal page with the flyer's shape, so there is no white flash; the splash
-       cross-fades into it (a view transition where the browser has them). After the splash's tap, with its
-       snapshot of the trip in this tab, the script after #root draws the trip's top in its place instead
-       (src/app/firstPaint.ts, put here by vite.config.ts). -->
+  <!-- The script after #root (put there by vite.config.ts) starts the page before the app's code runs: on the trip
+       page the splash plays over it in a frame (src/app/splashScreen.ts) while the app draws the trip underneath,
+       and the trip's top is drawn from the copy this device kept (src/app/firstPaint.ts). With no copy, the first
+       paint is the charcoal page with the flyer's shape, so there is no white flash. -->
   <style>
     @view-transition { navigation: auto; }
     @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
@@ -19,6 +19,13 @@
     .boot { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
     .boot-cover { height: 52vh; border-radius: 0 0 1.75rem 1.75rem; background: #33302c; }
     .boot-title { width: 70%; height: 3rem; margin: 2.5rem auto 0; border-radius: .75rem; background: #33302c; }
+    /* The splash over the whole window, in the hype page's black; it keeps clear of the phone's notch and status
+       bar as the hype page does on its own. "OPEN THE TRIP" fades it out (exception 64); reduced motion cuts. */
+    html[data-splash] { overflow: hidden; }
+    .splash { position: fixed; inset: 0; z-index: 2147483647; display: block; width: 100%; height: 100%; box-sizing: border-box;
+      border: 0 solid #000; border-width: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: #000; }
+    .splash.lifting { opacity: 0; pointer-events: none; transition: opacity 180ms ease-out; }
+    @media (prefers-reduced-motion: reduce) { .splash.lifting { transition: none; } }
   </style>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Yellowtail&display=swap" rel="stylesheet">
 </head>

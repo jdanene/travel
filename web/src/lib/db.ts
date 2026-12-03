@@ -1,6 +1,5 @@
 import { get, ref, runTransaction, update } from "firebase/database";
 import { database } from "./firebase";
-import { whenShown } from "./shown";
 
 /** Why a write did not land: the rules said no, or something else broke. */
 export type WriteFailure = "refused" | "failed";
@@ -14,9 +13,7 @@ export type WriteResult = { ok: true } | { ok: false; reason: WriteFailure };
  *
  * With no connection the write waits in the SDK's queue and the promise
  * stays open until the connection is back; the caller shows the change at
- * once and marks it as sending. A refused write never retries. On a page
- * the splash prerendered, every write waits until the tap shows the page
- * (lib/shown.ts), so a page nobody has seen changes nothing.
+ * once and marks it as sending. A refused write never retries.
  *
  * Inputs: changes — database paths (from paths.ts) mapped to their new
  * values; null removes a path.
@@ -28,7 +25,6 @@ export type WriteResult = { ok: true } | { ok: false; reason: WriteFailure };
  *   write({ [paths.answer(t, "o1", "jd")]: "yes" }) by rb's device    → { ok: false, reason: "refused" }
  */
 export async function write(changes: Record<string, unknown>): Promise<WriteResult> {
-  await whenShown();
   try {
     await update(ref(database), changes);
     return { ok: true };
@@ -70,7 +66,6 @@ export async function writeOnce(path: string, value: unknown): Promise<WriteResu
  *   claim it again an hour later                 → { ok: true, won: false }
  */
 export async function writeIf<T>(path: string, next: (current: T | null) => T | undefined): Promise<WriteResult & { won?: boolean }> {
-  await whenShown();
   try {
     const result = await runTransaction(ref(database, path), (current: T | null) => next(current));
     return { ok: true, won: result.committed };

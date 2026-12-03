@@ -7,8 +7,8 @@ import "./SharedPage.css";
  * bar, "2 is slight enough nudge"): one white bar fixed to the foot of the
  * screen, above the phone's home bar. On the left the bold line and the
  * small count (lib/nudge.ts); on the right the main button, which opens
- * the splash, /?t=<tripId>, whose button then opens the trip and its
- * invitation. It fades in once and never moves. To change the nudge,
+ * the trip page, /trip/<tripId>, with the splash over it, whose button then
+ * shows the trip and its invitation (exception 64). It fades in once and never moves. To change the nudge,
  * change this one component; the page places it once.
  *
  * Inputs: tripId; nudge — its words, from nudgeFor(); onJoin — called as the button opens the splash (a poll's page
@@ -26,7 +26,7 @@ export function JoinNudge({ tripId, nudge, onJoin }: { tripId: string; nudge: Nu
           <b>{nudge.title}</b>
           {nudge.line && <span>{nudge.line}</span>}
         </p>
-        <a className="btn join-go" href={`/?${new URLSearchParams({ t: tripId })}`} onClick={onJoin}>
+        <a className="btn join-go" href={`/trip/${encodeURIComponent(tripId)}`} onClick={onJoin}>
           {nudge.action}
         </a>
       </div>

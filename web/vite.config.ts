@@ -50,24 +50,27 @@ function preloadList(): Plugin {
   };
 }
 
-/** Where index.html takes the first paint's script: right after #root, so it runs before anything is drawn. */
+/** Where index.html takes the page's start-up script: right after #root, so it runs before anything is drawn. */
 const FIRST_PAINT_SLOT = "<!-- first paint -->";
 
 /**
- * Puts the page's first paint (src/app/firstPaint.ts) into index.html as one
- * small inline script, in place of FIRST_PAINT_SLOT. It runs while the page
- * is read, before the app's code, so the tap on the splash shows the trip's
- * top at once (design exception 63). The script is bundled from the app's own
- * modules (the snapshot check, the pass, the flyer's words), so the first
- * paint and the app never hold two copies of a rule. The dev server and the
- * build both run it; a page without the slot fails, so the slot cannot be
+ * Puts the page's start-up into index.html as one small inline script, in
+ * place of FIRST_PAINT_SLOT: the splash over the trip page
+ * (src/app/splashScreen.ts), then the first paint from the trip this device
+ * kept (src/app/firstPaint.ts). It runs while the page is read, before the
+ * app's code, so the splash plays at once while the app draws the trip under
+ * it, and a load never shows the charcoal shell while the network answers
+ * (design exceptions 63 and 64). The script is bundled from the app's own
+ * modules (the route, the pass, the kept trip, the flyer's words), so the
+ * start-up and the app never hold two copies of a rule. The dev server and
+ * the build both run it; a page without the slot fails, so the slot cannot be
  * lost unnoticed. Firebase Hosting sets no Content-Security-Policy
  * (firebase.json), so an inline script runs.
  *
  * Inputs: none; index.html with FIRST_PAINT_SLOT after <div id="root">.
  * Output: the Vite plugin.
  * Examples (checked after `npx vite build --mode development`):
- *   public/app/index.html → <div id="root">…</div><script>(()=>{…})();</script>, about 4 kB
+ *   public/app/index.html → <div id="root">…</div><script>(()=>{…})();</script>, about 6 kB
  */
 function firstPaint(): Plugin {
   return {
@@ -75,7 +78,11 @@ function firstPaint(): Plugin {
     async transformIndexHtml(html) {
       if (!html.includes(FIRST_PAINT_SLOT)) throw new Error(`index.html has no ${FIRST_PAINT_SLOT} for the first paint`);
       const bundle = await build({
-        stdin: { contents: 'import { paintFirst } from "./src/app/firstPaint"; paintFirst();', resolveDir: __dirname, loader: "ts" },
+        stdin: {
+          contents: 'import { showSplash } from "./src/app/splashScreen"; import { paintFirst } from "./src/app/firstPaint"; showSplash(); paintFirst();',
+          resolveDir: __dirname,
+          loader: "ts",
+        },
         bundle: true,
         write: false,
         format: "iife",

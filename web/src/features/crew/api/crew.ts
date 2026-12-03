@@ -131,7 +131,8 @@ export function takeOrganizerKey(): string | null {
   const fromAddress = url.searchParams.get("organizer");
   if (fromAddress) {
     url.searchParams.delete("organizer");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    // The entry's state stays: it marks the splash's entry (app/splashScreen.ts), which Back returns to.
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     try {
       sessionStorage.setItem(KEY_STORE, fromAddress);
     } catch {

@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { buzz } from "../lib/buzz";
-import { whenShown } from "../lib/shown";
+import { covered, onShown } from "../lib/shown";
 import { burst, middleOf, prepareConfetti } from "./confetti";
 import { stampWords } from "./flyerWords";
 import "./TripDatesStamp.css";
 
 /**
- * The stamp coming down, in ms (the owner's demo "1 · Hot iron"). On opening it waits `beat` once it may play, so
- * people see it happen; a tap plays at once. It comes down hot for `press` and hits at its end: the title above it
+ * The stamp coming down, in ms (the owner's demo "1 · Hot iron"). On a page that opens in sight it waits `beat` once it
+ * may play, so people see it happen; the splash's lift and a tap play it at once (exception 64). It comes down hot for `press` and hits at its end: the title above it
  * jolts for `jolt`, confetti bursts from it, and the mark cools from a warm glow to white over `cool`. Smoke wisps
  * rise from `smokeAt`, `smokeStep` apart, each for `smoke`. TripDatesStamp.css reads these as custom properties
  * (--tds-*), so the entrance is this constant and one block of CSS.
@@ -62,11 +62,13 @@ export interface TripDates {
  * iron"): it comes down from big and faint to its place in 150 ms,
  * glowing warm; on impact the title above it jolts and confetti bursts
  * from it, four wisps of smoke rise from it, and it cools to white over
- * 1.3 s. It plays every time the trip page opens: once the page is shown
- * (a trip page the splash prerendered waits for the tap, lib/shown.ts),
- * the fonts are ready (300 ms at most) and the stamp is on screen, after a
- * 500 ms beat, so people see it happen. Until then the stamp keeps its place, unseen,
- * so nothing moves and nothing flashes. Every tap plays it again at once,
+ * 1.3 s. It plays every time the trip page opens. Under the splash the
+ * page is drawn before the tap, so it comes down the moment the splash
+ * lifts, with no wait (lib/shown.ts, exception 64), and again at each
+ * later lift (Back to the splash, then its button). A page that opens in
+ * sight, such as a shared page, waits for the fonts (300 ms at most) and
+ * the stamp on screen, then a 500 ms beat, so people see it happen. Until
+ * then the stamp keeps its place, unseen, so nothing moves and nothing flashes. Every tap plays it again at once,
  * with the 12 ms buzz and the press, the confetti from under the finger at
  * impact; a tap while it runs starts it over, with one burst for that tap.
  * Screen readers hear the whole range at once. Under reduced motion it
@@ -81,8 +83,8 @@ export interface TripDates {
  * Examples (build and tests only, not yet checked on screen):
  *   15 Feb – 15 Mar 2027      → "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS"
  *   28 Dec 2026 – 3 Jan 2027  → "MON 28 DEC 2026 – SUN 3 JAN 2027" on two lines, inside a 390 px phone
- *   the prerendered page, before the tap → it keeps its place, unseen; the tap → the opening below
- *   the page opens            → fonts (≤ 300 ms), on screen, a 500 ms beat; it comes down warm in 150 ms; the jolt and confetti at impact, smoke from 180 ms, white by 1450 ms, the last smoke gone at 2000 ms
+ *   under the splash          → it keeps its place, unseen; "OPEN THE TRIP" → it comes down in the same frame the splash starts to fade
+ *   a shared page opens       → fonts (≤ 300 ms), on screen, a 500 ms beat; it comes down warm in 150 ms; the jolt and confetti at impact, smoke from 180 ms, white by 1450 ms, the last smoke gone at 2000 ms
  *   a tap                     → a buzz, it comes down again at once, confetti from the finger 150 ms later; nothing saved
  *   a module opens, or the invitation turns into the home page → it stays still
  */
@@ -122,21 +124,22 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
   // The confetti is built before it is needed, so the first burst makes nothing.
   useEffect(prepareConfetti, []);
 
-  // The opening: the page on screen (a page the splash prerendered waits for the tap), fonts ready (300 ms at most),
-  // the stamp in view, then the beat.
-  useEffect(() => {
+  // The opening. Each lift of the splash brings the stamp down at once: the page was ready under it. A page that opens in
+  // sight waits for the fonts (300 ms at most), the stamp in view, then the beat. A layout effect, so the stamp listens
+  // before the trip page tells the splash it is drawn (TripPage.tsx): a lift right after never finds it deaf.
+  useLayoutEffect(() => {
     const box = slot.current;
     const pending = timers.current;
-    if (!box || opening !== "pending") return;
+    if (!box) return;
+    const stopLifts = onShown(() => !still() && play(() => middleOf(box)));
     let gone = false;
     let beat = 0;
     let watch: IntersectionObserver | undefined;
     const go = () => {
       beat = window.setTimeout(() => !gone && !playedThisVisit && play(() => middleOf(box)), ENTRANCE.beat);
     };
-    void whenShown()
-      .then(fontsReady)
-      .then(() => {
+    if (opening === "pending" && !covered())
+      void fontsReady().then(() => {
         if (gone || playedThisVisit) return;
         const place = box.getBoundingClientRect();
         if (place.bottom > 0 && place.top < window.innerHeight) return go();
@@ -152,6 +155,7 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
       });
     return () => {
       gone = true;
+      stopLifts();
       watch?.disconnect();
       window.clearTimeout(beat);
       window.clearTimeout(pending.burst);

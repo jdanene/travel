@@ -1,10 +1,25 @@
 <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>You’re invited to “Indonesia/Thailand Trip 2027”. Tap here to access</title><meta property="og:type" content="website"><meta property="og:site_name" content="Bali · Koh Phangan"><meta property="og:title" content="You’re invited to “Indonesia/Thailand Trip 2027”. Tap here to access"><meta property="og:description" content="Bali · Koh Phangan (Indonesia, Thailand) · Feb 2027"><meta property="og:image" content="https://travel-ca8f9.web.app/og2.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <script>
-  // The address stays "/": the page loads hype option 1 or 13 in place, so every refresh is a new random pick.
-  const pick = Math.random() < .5 ? "/hype/1/" : "/hype/13/";
-  fetch(pick, { cache: "no-cache" })
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-    .then(html => { document.open(); document.write(html); document.close(); })
-    .catch(() => location.replace(pick + location.search));   // if loading in place fails, open the page itself, keeping "?t=" and "?organizer="
+  // A link with a trip (the crew link "/?t=<id>", the organizer link "/?t=<id>&organizer=<key>", or this phone's
+  // remembered trip) opens the trip page before anything is drawn, organizer key and all. The splash plays over that
+  // page while it loads the trip, so "OPEN THE TRIP" shows it drawn (web/src/app/splashScreen.ts, design exception 64).
+  // The rules for the id and the key are the splash's own (public/assets/hype.js, enter()). Link previews read the tags
+  // above and run no script, so they do not change.
+  (() => {
+  const valid = id => (id && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null);
+  const q = new URLSearchParams(location.search);
+  let trip = valid(q.get("t"));
+  const key = trip && /^[A-Za-z0-9_-]{16,64}$/.test(q.get("organizer") || "") ? q.get("organizer") : null;
+  try { if (!trip) trip = valid(localStorage.getItem("travel.trip")); } catch (err) {}
+  if (trip) location.replace("/trip/" + trip + (key ? "?" + new URLSearchParams({ organizer: key }) : ""));
+  else {
+    // No trip: the page loads hype option 1 or 13 in place, so every refresh is a new random pick.
+    const pick = Math.random() < .5 ? "/hype/1/" : "/hype/13/";
+    fetch(pick, { cache: "no-cache" })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(html => { document.open(); document.write(html); document.close(); })
+      .catch(() => location.replace(pick + location.search));   // if loading in place fails, open the page itself
+  }
+  })();
 </script>
 <noscript><meta http-equiv="refresh" content="0; url=/hype/1/"></noscript>

@@ -5,7 +5,7 @@ import type { TripDates } from "./TripDatesStamp";
 /**
  * The words and the cover of the flyer's head, in one place: FlyerHead
  * draws them with React, and the page's first paint (app/firstPaint.ts)
- * draws the same words from the splash's snapshot before React runs, so the
+ * draws the same words from the trip the device kept before React runs, so the
  * two never disagree. It imports no React, so the first paint stays small.
  */
 

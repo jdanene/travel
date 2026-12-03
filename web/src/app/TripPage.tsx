@@ -28,7 +28,7 @@ import {
 import type { MapPlace } from "../features/parties/lib/detail";
 import { pins } from "./lib/pins";
 import { pollLink } from "../lib/share";
-import { prerendering, whenShown } from "../lib/shown";
+import { markDrawn } from "../lib/shown";
 import { useTrip } from "../lib/useTrip";
 import type { ActivityEntry, Trip } from "../types/trip";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
@@ -50,6 +50,9 @@ import { SharedPoll } from "./SharedPage";
  *
  * Inputs: tripId — from the address bar.
  * Output: the page, or one notice when the trip cannot be shown.
+ * Once it has drawn anything but the wait, it tells the splash over it
+ * (lib/shown.ts, markDrawn), so a tap on "OPEN THE TRIP" no longer waits.
+ *
  * Examples (checked on the emulator at 390 px):
  *   a new device    → the invitation
  *   after a reply   → the home page
@@ -58,6 +61,9 @@ import { SharedPoll } from "./SharedPage";
  */
 export function TripPage({ tripId }: { tripId: string }) {
   const state = useTrip(tripId);
+  useLayoutEffect(() => {
+    if (state.status !== "loading") markDrawn();
+  }, [state.status]);
 
   switch (state.status) {
     case "loading":
@@ -127,23 +133,11 @@ function ReadyPage({
   const [pollId, setPollId] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (!joined) return;
-    const take = () => {
-      const from = takePoll(tripId);
-      if (!from) return;
-      window.history.replaceState(null, "", pollLink("", tripId, from));
-      setPollId(from);
-    };
-    // A normal load takes the poll in this frame, so the home page never shows first. A page the splash prerendered
-    // waits for the tap: a removal made out of sight is dropped when the page is shown, and the poll would come back.
-    if (!prerendering()) {
-      take();
-      return;
-    }
-    let gone = false;
-    void whenShown().then(() => !gone && take());
-    return () => {
-      gone = true;
-    };
+    const from = takePoll(tripId);
+    if (!from) return;
+    // In this frame, so the home page never shows first. The splash's own entry in the history keeps its mark.
+    window.history.replaceState(window.history.state, "", pollLink("", tripId, from));
+    setPollId(from);
   }, [joined, tripId]);
   if (pollId) return <SharedPoll tripId={tripId} pollId={pollId} trip={trip} uid={uid} offline={offline} />;
 
@@ -288,8 +282,8 @@ function ReadyPage({
  * Output: the content for each module; null until its ticket fills it.
  * Examples (checked on screen): the Dates slot holds the Dates module.
  */
-/** The map's code is its own file, so MapLibre is not run before the first paint. It is never fetched late: the splash
- * preloads it with every other chunk (public/assets/hype.js, /app/preload.json), and useWarmMap runs it right after. */
+/** The map's code is its own file, so MapLibre is not run before the first paint. useWarmMap fetches and runs it right
+ * after, under the splash (exception 64). */
 const loadMap = () => import("../features/map/components/TripMap");
 const TripMap = lazy(() =>
   loadMap().then((module) => ({ default: module.TripMap })),
@@ -298,10 +292,10 @@ const TripMap = lazy(() =>
 /**
  * Readies the Map module once the trip is drawn (owner, 24 Nov 2026: "Don't lazy load the map, load it immediately
  * so there isn't a delay"): when the browser is next idle, it loads the map's code and makes the map out of sight on
- * the first destination, so its style and first tiles are in before the friend opens Map. On Save-Data the map
- * still waits for its first opening. A page the splash prerendered starts this at the tap (lib/shown.ts).
+ * the first destination, so its style and first tiles are in before the friend opens Map. It starts under the splash,
+ * so the map is ready at the tap (exception 64). On Save-Data the map still waits for its first opening.
  * Inputs: the trip. Output: nothing.
- * Examples (checked on the emulator): the trip drawn → about a second later the Bali map is made; Map opens drawn
+ * Examples (checked on the emulator): the trip drawn under the splash → about a second later the Bali map is made; Map opens drawn
  */
 function useWarmMap(trip: Trip): void {
   const first = mapDestinations(trip)[0];
@@ -314,18 +308,10 @@ function useWarmMap(trip: Trip): void {
       void loadMap()
         .then((module) => module.warmMap(first))
         .catch(() => {});
-    // A page the splash prerendered makes no map out of sight while the splash still plays its clips: it waits for the tap.
-    let gone = false;
-    let idle: number | undefined;
-    void whenShown().then(() => {
-      if (gone) return;
-      idle = window.requestIdleCallback
-        ? window.requestIdleCallback(go, { timeout: 1500 })
-        : window.setTimeout(go, 300);
-    });
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(go, { timeout: 1500 })
+      : window.setTimeout(go, 300);
     return () => {
-      gone = true;
-      if (idle === undefined) return;
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
     };

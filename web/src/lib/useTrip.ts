@@ -3,8 +3,7 @@ import { useEffect, useState } from "react";
 import type { Trip } from "../types/trip";
 import { database, signIn, watchUid } from "./firebase";
 import * as paths from "./paths";
-import { prerendering, whenShown } from "./shown";
-import { readSnapshot } from "./snapshot";
+import { forgetTrip, keepTrip, readTrip } from "./tripCache";
 
 /** How long the page waits, with no connection, before it says so. */
 const OFFLINE_AFTER_MS = 5000;
@@ -26,30 +25,31 @@ export type TripState =
  *
  * Inputs: tripId — the id from the address bar.
  * Output, one of:
- *   loading   — signing in, or waiting for the first answer.
- *   offline   — no first answer and no connection for 5 seconds on screen
- *               (a page the splash prerendered counts from the tap); the SDK
- *               keeps trying, and the state moves on by itself (case 2).
+ *   loading   — signing in, or waiting for the first answer, on a device
+ *               that has no copy of the trip yet.
+ *   offline   — no first answer and no connection for 5 seconds from the
+ *               page's start, under the splash too; the SDK keeps trying,
+ *               and the state moves on by itself (case 2).
  *   notFound  — the id is not a trip, or cannot be one (case 1). No retry.
  *   failed    — sign-in failed three times, or the read was refused; the
  *               reason is the SDK's code, and retry() starts again (case 3).
  *   ready     — the trip, this device's uid, and whether the connection is
  *               gone right now. The trip updates live under the page, and
- *               the uid follows a Google sign-in that changes it. With a
- *               fresh snapshot from the splash (lib/snapshot.ts) the first
- *               state is already ready, drawn from it, and the listener
- *               takes over when its first answer comes.
+ *               the uid follows a Google sign-in that changes it. With the
+ *               copy of the trip this device kept (lib/tripCache.ts), at any
+ *               age, the first state is already ready, drawn from it, and
+ *               the listener replaces it when its first answer comes. Each
+ *               answer is kept as the new copy; a trip that is gone loses it.
  * Examples (checked on the emulator, not in a test):
- *   a good link                → ready
- *   the splash's button        → ready on the first paint, from the snapshot
+ *   a good link, first visit   → loading, then ready
+ *   a good link, a later visit → ready on the first render, from the copy; then the live trip
  *   /trip/wrong                → notFound
- *   emulator stopped, 5 s      → offline
- *   the splash's prerender, 7 s hidden → shown at the tap with no "No connection"; the socket opens then
+ *   emulator stopped, 5 s      → offline; with a copy, ready with "No connection"
  */
 export function useTrip(tripId: string): TripState {
   const [state, setState] = useState<TripState>(() => {
-    const snapshot = TRIP_ID.test(tripId) ? readSnapshot(tripId) : null;
-    return snapshot ? { status: "ready", trip: snapshot.trip, uid: snapshot.uid, offline: false } : { status: "loading" };
+    const kept = TRIP_ID.test(tripId) ? readTrip(tripId) : null;
+    return kept ? { status: "ready", trip: kept.trip, uid: kept.uid, offline: false } : { status: "loading" };
   });
   const [attempt, setAttempt] = useState(0);
 
@@ -58,7 +58,7 @@ export function useTrip(tripId: string): TripState {
       setState({ status: "notFound" });
       return;
     }
-    // A page drawn from the splash's snapshot stays drawn while the listener connects.
+    // A page drawn from the kept copy stays drawn while the listener connects.
     setState((current) => (current.status === "ready" ? current : { status: "loading" }));
 
     let stopped = false;
@@ -75,11 +75,10 @@ export function useTrip(tripId: string): TripState {
         return current;
       });
 
-    // The offline clock counts time on screen only. Chrome holds a prerendered page's socket until the tap, so that
-    // page is never connected while hidden; its clock starts at the tap (lib/shown.ts), and it never opens "offline".
+    // The clock runs from the page's start, under the splash too: the page connects there as anywhere.
     const startOfflineClock = () => {
       clearTimeout(offlineTimer);
-      if (connected || prerendering()) return;
+      if (connected) return;
       offlineTimer = setTimeout(() => !connected && setOffline(true), OFFLINE_AFTER_MS);
     };
     const watchConnection = (isConnected: boolean) => {
@@ -90,7 +89,6 @@ export function useTrip(tripId: string): TripState {
       } else startOfflineClock();
     };
     stops.push(onValue(ref(database, ".info/connected"), (snapshot) => watchConnection(snapshot.val() === true)));
-    if (prerendering()) void whenShown().then(() => !stopped && startOfflineClock());
 
     void signIn().then((result) => {
       if (stopped) return;
@@ -98,8 +96,10 @@ export function useTrip(tripId: string): TripState {
         setState({ status: "failed", reason: result.reason, retry });
         return;
       }
-      // The organizer's second phone signs in as the first phone's uid (D15); the page follows.
+      // The organizer's second phone signs in as the first phone's uid (D15); the page follows. A copy kept under
+      // another uid (the device's sign-in was cleared) gives way at once, so the page never shows another device's view.
       let uid = result.uid;
+      setState((current) => (current.status === "ready" && current.uid !== uid ? { ...current, uid } : current));
       stops.push(
         watchUid((next) => {
           uid = next;
@@ -109,12 +109,16 @@ export function useTrip(tripId: string): TripState {
       stops.push(
         onValue(
           ref(database, paths.trip(tripId)),
-          (snapshot) =>
-            setState(
-              snapshot.exists()
-                ? { status: "ready", trip: snapshot.val() as Trip, uid, offline: !connected }
-                : { status: "notFound" },
-            ),
+          (snapshot) => {
+            if (!snapshot.exists()) {
+              forgetTrip(tripId);
+              setState({ status: "notFound" });
+              return;
+            }
+            const trip = snapshot.val() as Trip;
+            keepTrip(tripId, uid, trip);
+            setState({ status: "ready", trip, uid, offline: !connected });
+          },
           (error) => setState({ status: "failed", reason: (error as { code?: string }).code ?? error.message, retry }),
         ),
       );
