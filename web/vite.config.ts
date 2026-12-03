@@ -7,19 +7,19 @@ import react from "@vitejs/plugin-react";
 const OUT_DIR = resolve(__dirname, "../public/app");
 
 /**
- * Publishes /app/preload.json, the list the splash reads to load the whole
- * app while it plays (public/assets/hype.js): every built script and
- * stylesheet, the app's entry, the prewarm entry (src/prewarm.ts) and the chunks it imports, and the
- * Google Fonts stylesheet the app's index.html links, every file the code
+ * Publishes /app/preload.json, the list a splash on its own page
+ * (/hype/1/?t=<id>) reads to load the whole app while it plays
+ * (public/assets/hype.js): every built script and stylesheet, the app's
+ * entry, the Google Fonts stylesheet the app's index.html links, every file the code
  * fetches by address (the emoji picker's data), and the emoji warm-up entry
  * (src/app/prewarmEmoji.ts), which readies the Feed's emoji panel. It reads Vite's own
  * manifest, so a chunk added later is listed without a change here.
  *
  * Inputs: none; runs once after the build has written its files.
  * Output: public/app/preload.json, as
- *   { entry, prewarm, emoji, shared: [...], scripts: [...], styles: [...], data: [...], fonts: [...] }, every path from the site's root.
- * Examples (checked after `npm run build`):
- *   { "entry": "/app/assets/index-<hash>.js", "prewarm": "/app/assets/prewarm-<hash>.js", "emoji": "/app/assets/emoji-<hash>.js", "shared": [Firebase chunk],
+ *   { entry, emoji, scripts: [...], styles: [...], data: [...], fonts: [...] }, every path from the site's root.
+ * Examples (checked after `npx vite build --mode development`):
+ *   { "entry": "/app/assets/index-<hash>.js", "emoji": "/app/assets/emoji-<hash>.js",
  *     "scripts": [entry, Firebase chunk, TripMap chunk, …], "styles": [index, TripMap], "data": [the emoji data],
  *     "fonts": [Google Fonts CSS] }
  */
@@ -33,10 +33,7 @@ function preloadList(): Plugin {
       const at = (file: string) => `/app/${file}`;
       const entries = Object.values(manifest);
       const entry = entries.find((item) => item.isEntry && item.src === "index.html");
-      const prewarm = entries.find((item) => item.isEntry && item.src === "src/prewarm.ts");
       const emoji = entries.find((item) => item.isEntry && item.src === "src/app/prewarmEmoji.ts");
-      // The chunks the prewarm script imports (the Firebase chunk), so the splash fetches them beside it, not after it.
-      const shared = (prewarm?.imports ?? []).map((key) => at(manifest[key].file));
       const scripts = [...new Set(entries.map((item) => item.file).filter((file) => file.endsWith(".js")))].map(at);
       const styles = [...new Set(entries.flatMap((item) => [item.file, ...(item.css ?? [])]).filter((file) => file.endsWith(".css")))].map(at);
       // Files the code fetches by address, such as the emoji picker's data in Activity.
@@ -44,7 +41,7 @@ function preloadList(): Plugin {
       const fonts = [...readFileSync(resolve(__dirname, "index.html"), "utf8").matchAll(/href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/g)].map((match) =>
         match[1].replace(/&amp;/g, "&"),
       );
-      const list = { entry: entry && at(entry.file), prewarm: prewarm && at(prewarm.file), emoji: emoji && at(emoji.file), shared, scripts, styles, data, fonts };
+      const list = { entry: entry && at(entry.file), emoji: emoji && at(emoji.file), scripts, styles, data, fonts };
       writeFileSync(resolve(OUT_DIR, "preload.json"), JSON.stringify(list, null, 1));
     },
   };
@@ -99,8 +96,7 @@ function firstPaint(): Plugin {
 // The app is served at /trip/<tripId> through a hosting rewrite, so its
 // files live under /app/. The build writes into public/app and nowhere else:
 // emptyOutDir clears that one folder, never public/ with the hype pages.
-// Three entries: the app; the splash's prewarm script, which shares the app's Firebase chunk; and the splash's
-// emoji warm-up, which shares the emoji code with the app.
+// Two entries: the app, and the splash's emoji warm-up, which shares the emoji code with the app.
 export default defineConfig({
   base: "/app/",
   plugins: [react(), firstPaint(), preloadList(), twemoji()],
@@ -109,11 +105,11 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {
-      input: { index: resolve(__dirname, "index.html"), prewarm: resolve(__dirname, "src/prewarm.ts"), emoji: resolve(__dirname, "src/app/prewarmEmoji.ts") },
-      // The code both entries share, under one plain name.
+      input: { index: resolve(__dirname, "index.html"), emoji: resolve(__dirname, "src/app/prewarmEmoji.ts") },
+      // Firebase under one plain name, a chunk of its own the splash preloads.
       output: {
         manualChunks: (id) =>
-          /node_modules\/(firebase|@firebase)\//.test(id) || /src\/lib\/(firebase|paths|snapshot)\.ts$/.test(id) ? "firebase" : undefined,
+          /node_modules\/(firebase|@firebase)\//.test(id) || /src\/lib\/(firebase|paths)\.ts$/.test(id) ? "firebase" : undefined,
       },
     },
   },

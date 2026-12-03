@@ -359,7 +359,7 @@ window.HYPE = (() => {
         if (style.glyphs) fonts.forEach(f => add(() => fetch(style.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", "0-255")), true));
       }));
       // The rest of the app's scripts: the Firebase chunk, the map chunk with MapLibre, and any other chunk the build made.
-      list.scripts.filter(s => s !== list.entry && s !== list.prewarm).forEach(s => add(() => link("modulepreload", s)));
+      list.scripts.filter(s => s !== list.entry).forEach(s => add(() => link("modulepreload", s)));
       // Files the app fetches by address, such as the emoji picker's data in Activity.
       (list.data || []).forEach(url => add(() => fetch(url)));
       // Then the Feed's emoji panel (web/src/app/prewarmEmoji.ts): its first screen of pictures, 7TV's emotes, the search
