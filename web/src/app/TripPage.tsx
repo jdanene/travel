@@ -6,6 +6,7 @@ import {
   type CrewView,
 } from "../features/crew/api/crew";
 import { Invitation } from "../features/crew/components/Invitation";
+import { hasJoined } from "../features/crew/lib/crew";
 import { Invite } from "../features/crew/components/Invite";
 import { OrganizerSignIn } from "../features/crew/components/OrganizerSignIn";
 import { PhotoSheet } from "../features/crew/components/PhotoSheet";
@@ -27,6 +28,7 @@ import {
 import type { MapPlace } from "../features/parties/lib/detail";
 import { pins } from "./lib/pins";
 import { pollLink } from "../lib/share";
+import { prerendering, whenShown } from "../lib/shown";
 import { useTrip } from "../lib/useTrip";
 import type { ActivityEntry, Trip } from "../types/trip";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
@@ -121,13 +123,27 @@ function ReadyPage({
 
   // A friend who came from a poll's page goes back to it once they have joined (lib/afterJoin.ts), in place: the
   // listener stays, so the reply still on its way is not cut off. A friend who can't make it stays on the invitation.
-  const joined = crew.member !== null && !out;
+  const joined = hasJoined(crew.member);
   const [pollId, setPollId] = useState<string | null>(null);
   useLayoutEffect(() => {
-    const from = joined ? takePoll(tripId) : null;
-    if (!from) return;
-    window.history.replaceState(null, "", pollLink("", tripId, from));
-    setPollId(from);
+    if (!joined) return;
+    const take = () => {
+      const from = takePoll(tripId);
+      if (!from) return;
+      window.history.replaceState(null, "", pollLink("", tripId, from));
+      setPollId(from);
+    };
+    // A normal load takes the poll in this frame, so the home page never shows first. A page the splash prerendered
+    // waits for the tap: a removal made out of sight is dropped when the page is shown, and the poll would come back.
+    if (!prerendering()) {
+      take();
+      return;
+    }
+    let gone = false;
+    void whenShown().then(() => !gone && take());
+    return () => {
+      gone = true;
+    };
   }, [joined, tripId]);
   if (pollId) return <SharedPoll tripId={tripId} pollId={pollId} trip={trip} uid={uid} offline={offline} />;
 
@@ -140,10 +156,10 @@ function ReadyPage({
       {/* Before a reply the friend sees the invitation (12/1). A friend who can't make it sees only the
           invitation again, with that reply pressed (owner, 25 Nov 2026: "the bottom part should be removed");
           "I'm in" or "Maybe" brings the trip back. */}
-      {(!crew.member || out) && (
+      {!hasJoined(crew.member) && (
         <Invitation tripId={tripId} uid={uid} info={trip.info} dates={confirmedDates(trip.dates)} crew={crew} />
       )}
-      {crew.member && !out && (
+      {hasJoined(crew.member) && (
         <>
           <Home
             trip={trip}
@@ -283,7 +299,7 @@ const TripMap = lazy(() =>
  * Readies the Map module once the trip is drawn (owner, 24 Nov 2026: "Don't lazy load the map, load it immediately
  * so there isn't a delay"): when the browser is next idle, it loads the map's code and makes the map out of sight on
  * the first destination, so its style and first tiles are in before the friend opens Map. On Save-Data the map
- * still waits for its first opening.
+ * still waits for its first opening. A page the splash prerendered starts this at the tap (lib/shown.ts).
  * Inputs: the trip. Output: nothing.
  * Examples (checked on the emulator): the trip drawn → about a second later the Bali map is made; Map opens drawn
  */
@@ -298,13 +314,21 @@ function useWarmMap(trip: Trip): void {
       void loadMap()
         .then((module) => module.warmMap(first))
         .catch(() => {});
-    const idle = window.requestIdleCallback
-      ? window.requestIdleCallback(go, { timeout: 1500 })
-      : window.setTimeout(go, 300);
-    return () =>
-      window.cancelIdleCallback
-        ? window.cancelIdleCallback(idle)
-        : window.clearTimeout(idle);
+    // A page the splash prerendered makes no map out of sight while the splash still plays its clips: it waits for the tap.
+    let gone = false;
+    let idle: number | undefined;
+    void whenShown().then(() => {
+      if (gone) return;
+      idle = window.requestIdleCallback
+        ? window.requestIdleCallback(go, { timeout: 1500 })
+        : window.setTimeout(go, 300);
+    });
+    return () => {
+      gone = true;
+      if (idle === undefined) return;
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
     // Once, for the first destination the trip had when it was drawn.
   }, [first?.id]);
 }

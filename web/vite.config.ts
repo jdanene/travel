@@ -1,5 +1,6 @@
 import { cpSync, createReadStream, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { build } from "esbuild";
 import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
@@ -49,6 +50,45 @@ function preloadList(): Plugin {
   };
 }
 
+/** Where index.html takes the first paint's script: right after #root, so it runs before anything is drawn. */
+const FIRST_PAINT_SLOT = "<!-- first paint -->";
+
+/**
+ * Puts the page's first paint (src/app/firstPaint.ts) into index.html as one
+ * small inline script, in place of FIRST_PAINT_SLOT. It runs while the page
+ * is read, before the app's code, so the tap on the splash shows the trip's
+ * top at once (design exception 63). The script is bundled from the app's own
+ * modules (the snapshot check, the pass, the flyer's words), so the first
+ * paint and the app never hold two copies of a rule. The dev server and the
+ * build both run it; a page without the slot fails, so the slot cannot be
+ * lost unnoticed. Firebase Hosting sets no Content-Security-Policy
+ * (firebase.json), so an inline script runs.
+ *
+ * Inputs: none; index.html with FIRST_PAINT_SLOT after <div id="root">.
+ * Output: the Vite plugin.
+ * Examples (checked after `npx vite build --mode development`):
+ *   public/app/index.html → <div id="root">…</div><script>(()=>{…})();</script>, about 4 kB
+ */
+function firstPaint(): Plugin {
+  return {
+    name: "travel-first-paint",
+    async transformIndexHtml(html) {
+      if (!html.includes(FIRST_PAINT_SLOT)) throw new Error(`index.html has no ${FIRST_PAINT_SLOT} for the first paint`);
+      const bundle = await build({
+        stdin: { contents: 'import { paintFirst } from "./src/app/firstPaint"; paintFirst();', resolveDir: __dirname, loader: "ts" },
+        bundle: true,
+        write: false,
+        format: "iife",
+        minify: true,
+        target: "es2019",
+        logLevel: "silent",
+      });
+      const script = bundle.outputFiles[0].text.trim().replace(/<\/script/gi, "<\\/script");
+      return html.replace(FIRST_PAINT_SLOT, `<script>${script}</script>`);
+    },
+  };
+}
+
 // The app is served at /trip/<tripId> through a hosting rewrite, so its
 // files live under /app/. The build writes into public/app and nowhere else:
 // emptyOutDir clears that one folder, never public/ with the hype pages.
@@ -56,7 +96,7 @@ function preloadList(): Plugin {
 // emoji warm-up, which shares the emoji code with the app.
 export default defineConfig({
   base: "/app/",
-  plugins: [react(), preloadList(), twemoji()],
+  plugins: [react(), firstPaint(), preloadList(), twemoji()],
   build: {
     outDir: OUT_DIR,
     emptyOutDir: true,

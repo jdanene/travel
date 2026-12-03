@@ -1,17 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { seasonLine } from "../lib/format";
 import type { TripInfo } from "../types/trip";
+import { COVER, titleWords } from "./flyerWords";
 import { TripDatesStamp, type TripDates } from "./TripDatesStamp";
 import "./FlyerHead.css";
 
-/** The cover photo of design 12, from the project's media bucket; it stays under the collage, so the box is never blank. */
-const COVER = "https://travel-ca8f9-media.s3.us-east-2.amazonaws.com/public/site/bali-cliff.jpg";
-
 /** The hype page's collage of the crew's photos, drawn to fill its box (public/hype/cover/). */
 const COLLAGE = "/hype/cover/";
-
-/** The countries under the trip's name, as on the hype page; the trip file does not hold them. */
-const COUNTRIES = { shown: "(Indonesia, Thailand)", spoken: "Indonesia and Thailand" };
 
 interface FlyerHeadProps {
   /** The trip's info; a half-written trip without it shows the photo alone. */
@@ -36,6 +30,11 @@ interface FlyerHeadProps {
  * is the trip's name in the hype title's face, then the countries and the
  * months in the hype script; it is the page's one h1, and screen readers
  * hear it as one sentence. On a phone the title overlaps the photo's foot.
+ *
+ * The page's first paint (app/firstPaint.ts) draws this head's cover photo,
+ * title block and stamp from the splash's snapshot before React runs, with
+ * the same elements and classes, so React drawing over it moves nothing.
+ * Change the markup here and there together.
  *
  * Inputs: the trip's info, the photo height, the confirmed dates if any,
  * and any lines below.
@@ -73,14 +72,15 @@ export function FlyerHead({ info, photo, dates, children }: FlyerHeadProps) {
  * Examples (checked on screen): "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", then the stamp "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS"
  */
 export function FlyerTitle({ info, dates }: { info: TripInfo; dates?: TripDates | null }) {
+  const words = titleWords(info);
   return (
     <>
-      <h1 className="flyer-title" aria-label={`${info.name.split(" · ").join(" and ")}, ${COUNTRIES.spoken}, ${seasonLine(info.anchor.date, info.anchor.date, "long")}`}>
-        <span className="flyer-trip">{info.name}</span>
+      <h1 className="flyer-title" aria-label={words.spoken}>
+        <span className="flyer-trip">{words.name}</span>
         <span className="flyer-where">
-          <span>{COUNTRIES.shown}</span>
+          <span>{words.countries}</span>
           <span className="flyer-dot" aria-hidden="true"> · </span>
-          <span>{seasonLine(info.anchor.date, info.anchor.date, "short")}</span>
+          <span>{words.months}</span>
         </span>
       </h1>
       {dates && <TripDatesStamp dates={dates} />}

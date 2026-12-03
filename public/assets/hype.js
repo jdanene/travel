@@ -278,7 +278,7 @@ window.HYPE = (() => {
     addEventListener("pageshow", () => { document.body.classList.remove("leaving"); a.classList.remove("pressed"); });
     document.body.appendChild(a);
     document.body.classList.add("has-enter");
-    warm(id, to);
+    warm(id, to, !key);
   }
 
   // Readies the whole trip while the splash plays, so the tap shows the finished trip page with nothing left to load
@@ -291,12 +291,18 @@ window.HYPE = (() => {
   // fetches by address (the emoji picker's data); the emoji panel's warm-up (its pictures, 7TV's row, its search index);
   // the collage's stills. The scripts and
   // stylesheets are named in /app/preload.json, which the build writes.
+  // Once the prewarm has saved the trip ("travel:snapshot"), Chrome is asked to prerender the trip page: it loads and
+  // draws it out of sight from that snapshot, and the tap shows it at once (design exception 63; owner, 2 Dec 2026:
+  // "why arent things being loaded at splash"). The page holds every write, sound and the stamp's entrance until the
+  // tap (web/src/lib/shown.ts). Browsers without Speculation Rules ignore this and keep the prefetch.
   // On Save-Data or a 2g connection it only prefetches the app's script and stylesheet, as before.
-  // Inputs: id — the trip id; href — the trip's address (never with the organizer key, which stays off the page). Output: nothing; every failure is silent, and the tap
-  //   then loads whatever is missing.
-  // Examples (checked in Chrome on the emulator, Fast 4G): the splash with ?t=<id> → after the tap the trip page
-  //   draws from the snapshot with no request but the live listener's; Save-Data → two prefetches, three preconnects.
-  function warm(id, href) {
+  // Inputs: id — the trip id; href — the trip's address (never with the organizer key, which stays off the page);
+  //   prerender — false when the tap goes to another address (the organizer link), so nothing is drawn for nothing.
+  // Output: nothing; every failure is silent, and the tap then loads whatever is missing.
+  // Examples (checked in Chrome on the emulator): the splash with ?t=<id> → the trip page prerendered about a second
+  //   after the prewarm's read, and the tap shows it drawn; the organizer link → no prerender; Save-Data → two
+  //   prefetches, three preconnects.
+  function warm(id, href, prerender) {
     const link = (rel, url, extra) => new Promise(done => {
       const l = document.createElement("link");
       l.rel = rel; l.href = url;
@@ -322,18 +328,21 @@ window.HYPE = (() => {
     };
     const json = url => fetch(url).then(r => (r.ok ? r.json() : Promise.reject(r.status)));
     const image = url => new Promise(done => { const i = new Image(); i.onload = i.onerror = done; i.src = url; });
+    const rules = HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules");
+    const speculate = (kind) => {
+      const script = document.createElement("script");
+      script.type = "speculationrules";
+      script.textContent = JSON.stringify({ [kind]: [{ source: "list", urls: [href], eagerness: "immediate" }] });
+      document.head.appendChild(script);
+    };
+    // The prerender needs the trip in this tab first, so its first paint is the trip, not the charcoal shell. Once only.
+    if (rules && prerender) addEventListener("travel:snapshot", event => { if (event.detail === id) speculate("prerender"); }, { once: true });
     const start = () => json("/app/preload.json").then(list => {
       // First the data: the prewarm script and the Firebase chunk it shares with the app, side by side.
       (list.shared || []).forEach(s => add(() => link("modulepreload", s)));
       add(() => { window.travelPrewarmTrip = id; return import(list.prewarm); });
       // The trip's own page: a speculative prefetch, which the tap's navigation uses without asking the server again.
-      add(() => {
-        if (!(HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules"))) return link("prefetch", href, { as: "document" });
-        const rules = document.createElement("script");
-        rules.type = "speculationrules";
-        rules.textContent = JSON.stringify({ prefetch: [{ source: "list", urls: [href] }] });
-        document.head.appendChild(rules);
-      });
+      add(() => (rules ? speculate("prefetch") : link("prefetch", href, { as: "document" })));
       add(() => link("modulepreload", list.entry));
       list.styles.forEach(s => add(() => link("prefetch", s, { as: "style" })));
       // The fonts' stylesheet: read once for the Latin files it names (the app's words are all Latin), then fetched

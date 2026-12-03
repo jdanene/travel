@@ -8,6 +8,7 @@ import { BIG } from "../features/parties/lib/tags";
 import { ago } from "../lib/format";
 import * as paths from "../lib/paths";
 import { checkClubs } from "../lib/reader";
+import { whenShown } from "../lib/shown";
 import type { MemberId, Parties, Trip } from "../types/trip";
 import { checkIsDue, newShows } from "./lib/eventCheck";
 
@@ -22,8 +23,9 @@ export interface EventCheck {
 }
 
 /**
- * Runs the events check once when a friend who has joined opens the trip,
- * and gives the organizer a way to run it now. New events appear in the
+ * Runs the events check once when a friend who has joined opens the trip
+ * (for a page the splash prerendered, at the tap that shows it), and gives
+ * the organizer a way to run it now. New events appear in the
  * list for everyone; nothing else on the page changes, and a failure is
  * only logged (console.warn), because the friend did not ask for it.
  *
@@ -54,10 +56,11 @@ export function useEventCheck(tripId: string, trip: Trip, memberId: MemberId | n
     [tripId, memberId],
   );
 
+  // It starts once the page is on screen: a trip page the splash prerendered asks the reader nothing before the tap.
   useEffect(() => {
     if (!memberId || started.current) return;
     started.current = true;
-    run(false);
+    void whenShown().then(() => run(false));
   }, [memberId, run]);
 
   return { result, running, checkNow: useCallback(() => run(true), [run]) };

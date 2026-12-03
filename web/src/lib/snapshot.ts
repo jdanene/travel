@@ -4,8 +4,9 @@ import type { Trip } from "../types/trip";
  * The trip as the splash read it, so the app's first paint holds real data
  * (owner, 24 Nov 2026: "literally everything on the app loads at the splash
  * screen"). The splash's prewarm script (src/prewarm.ts) saves it in this
- * tab's sessionStorage under this key; the app reads it once as it starts and
- * then follows the live listener as before.
+ * tab's sessionStorage under this key; the page's first paint draws the
+ * trip's top from it (app/firstPaint.ts), the app reads it once as it starts,
+ * and then follows the live listener as before.
  */
 export const snapshotKey = (tripId: string) => `travel.snapshot.${tripId}`;
 
@@ -47,13 +48,17 @@ export function freshSnapshot(saved: string | null, tripId: string, now: number)
 }
 
 /**
- * Reads this trip's snapshot from the tab's sessionStorage, if a fresh one is there.
+ * Reads this trip's snapshot from the tab's sessionStorage, if a fresh one is there. Fresh means at most 5 minutes
+ * old when this page began to load, so the page's first paint (app/firstPaint.ts) and the app's first render, a
+ * moment apart, always agree. That moment is the clock now less the page's age: performance.timeOrigin alone can lag
+ * the clock by minutes on a phone that slept, and would then refuse a snapshot as one from the future.
  * Inputs: tripId. Output: the snapshot, or null; blocked storage counts as none.
  * Examples (checked on the emulator): a tap on the splash's button within 5 minutes of its read → the snapshot
  */
 export function readSnapshot(tripId: string): Snapshot | null {
   try {
-    return freshSnapshot(window.sessionStorage.getItem(snapshotKey(tripId)), tripId, Date.now());
+    const pageStart = Date.now() - performance.now();
+    return freshSnapshot(window.sessionStorage.getItem(snapshotKey(tripId)), tripId, pageStart);
   } catch {
     return null;
   }
@@ -61,14 +66,16 @@ export function readSnapshot(tripId: string): Snapshot | null {
 
 /**
  * Saves the trip for the app's first paint. A full or blocked storage saves nothing; the app then loads as before.
- * Inputs: the trip id, the device's uid, the trip. Output: nothing.
- * Examples (checked on the emulator): the splash's prewarm → travel.snapshot.<id> = { at, tripId, uid, trip }
+ * Inputs: the trip id, the device's uid, the trip. Output: whether it was saved.
+ * Examples (checked on the emulator): the splash's prewarm → travel.snapshot.<id> = { at, tripId, uid, trip }; true
  */
-export function saveSnapshot(tripId: string, uid: string, trip: Trip): void {
+export function saveSnapshot(tripId: string, uid: string, trip: Trip): boolean {
   const snapshot: Snapshot = { at: Date.now(), tripId, uid, trip };
   try {
     window.sessionStorage.setItem(snapshotKey(tripId), JSON.stringify(snapshot));
+    return true;
   } catch {
     // Nothing saved: the app waits for the live listener.
+    return false;
   }
 }

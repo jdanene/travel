@@ -82,7 +82,9 @@ svg.i { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; str
 /* A black button on the charcoal page gets a light edge, so it does not sink into the page. */
 .invite-reply .seg3 button.main, .invite-reply .seg3 button[aria-pressed="true"] { border-color: var(--on-page); }
 
-/* The trip fades in as soon as it is drawn (owner, 24 Nov 2026: "just make it a smooth transition"). */
+/* The trip fades in as soon as it is drawn (owner, 24 Nov 2026: "just make it a smooth transition"). A page that
+   appears already drawn, from the splash's snapshot or its prerender, does not fade in from black: App.tsx ends
+   those fades at once (exception 63). The first paint's own copy of the trip's top is aria-busy, so it never fades. */
 .frame > :not([aria-busy]) { animation: app-in 200ms ease-out both; }
 @keyframes app-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .frame > * { animation: none; } }

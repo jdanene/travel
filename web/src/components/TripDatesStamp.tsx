@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { buzz } from "../lib/buzz";
-import { nights, stayLength, weekdayRange } from "../lib/format";
+import { whenShown } from "../lib/shown";
 import { burst, middleOf, prepareConfetti } from "./confetti";
+import { stampWords } from "./flyerWords";
 import "./TripDatesStamp.css";
 
 /**
@@ -61,16 +62,18 @@ export interface TripDates {
  * iron"): it comes down from big and faint to its place in 150 ms,
  * glowing warm; on impact the title above it jolts and confetti bursts
  * from it, four wisps of smoke rise from it, and it cools to white over
- * 1.3 s. It plays every time the trip page opens: once the fonts are
- * ready (300 ms at most) and the stamp is on screen, after a 500 ms beat,
- * so people see it happen. Until then the stamp keeps its place, unseen,
+ * 1.3 s. It plays every time the trip page opens: once the page is shown
+ * (a trip page the splash prerendered waits for the tap, lib/shown.ts),
+ * the fonts are ready (300 ms at most) and the stamp is on screen, after a
+ * 500 ms beat, so people see it happen. Until then the stamp keeps its place, unseen,
  * so nothing moves and nothing flashes. Every tap plays it again at once,
  * with the 12 ms buzz and the press, the confetti from under the finger at
  * impact; a tap while it runs starts it over, with one burst for that tap.
  * Screen readers hear the whole range at once. Under reduced motion it
  * shows from the start, white, with no motion, no smoke and no confetti.
  * The home page, the invitation and the shared pages all draw it the same
- * way.
+ * way, and so does the page's first paint (app/firstPaint.ts), unseen like
+ * the opening's first state, so the opening still brings it down.
  *
  * Inputs: dates — the confirmed range.
  * Output: one button, heard as "Trip dates, Mon 15 Feb to Mon 15 Mar",
@@ -78,6 +81,7 @@ export interface TripDates {
  * Examples (build and tests only, not yet checked on screen):
  *   15 Feb – 15 Mar 2027      → "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS"
  *   28 Dec 2026 – 3 Jan 2027  → "MON 28 DEC 2026 – SUN 3 JAN 2027" on two lines, inside a 390 px phone
+ *   the prerendered page, before the tap → it keeps its place, unseen; the tap → the opening below
  *   the page opens            → fonts (≤ 300 ms), on screen, a 500 ms beat; it comes down warm in 150 ms; the jolt and confetti at impact, smoke from 180 ms, white by 1450 ms, the last smoke gone at 2000 ms
  *   a tap                     → a buzz, it comes down again at once, confetti from the finger 150 ms later; nothing saved
  *   a module opens, or the invitation turns into the home page → it stays still
@@ -87,7 +91,7 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
   const stage = useRef<HTMLSpanElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
   const timers = useRef<{ burst?: number; rest?: number; jolt?: Animation }>({});
-  const range = weekdayRange(dates.from, dates.to);
+  const { range, length } = stampWords(dates);
   // Set once, at the first drawing: "pending" hides the stamp from the first paint until the opening starts.
   // React never writes it again, so play() owns the attribute after that.
   const [opening] = useState(() =>
@@ -118,7 +122,8 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
   // The confetti is built before it is needed, so the first burst makes nothing.
   useEffect(prepareConfetti, []);
 
-  // The opening: fonts ready (300 ms at most), the stamp on screen, then the beat.
+  // The opening: the page on screen (a page the splash prerendered waits for the tap), fonts ready (300 ms at most),
+  // the stamp in view, then the beat.
   useEffect(() => {
     const box = slot.current;
     const pending = timers.current;
@@ -129,20 +134,22 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
     const go = () => {
       beat = window.setTimeout(() => !gone && !playedThisVisit && play(() => middleOf(box)), ENTRANCE.beat);
     };
-    void fontsReady().then(() => {
-      if (gone || playedThisVisit) return;
-      const place = box.getBoundingClientRect();
-      if (place.bottom > 0 && place.top < window.innerHeight) return go();
-      watch = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          watch?.disconnect();
-          go();
-        },
-        { threshold: 0.25 },
-      );
-      watch.observe(box);
-    });
+    void whenShown()
+      .then(fontsReady)
+      .then(() => {
+        if (gone || playedThisVisit) return;
+        const place = box.getBoundingClientRect();
+        if (place.bottom > 0 && place.top < window.innerHeight) return go();
+        watch = new IntersectionObserver(
+          ([entry]) => {
+            if (!entry.isIntersecting) return;
+            watch?.disconnect();
+            go();
+          },
+          { threshold: 0.25 },
+        );
+        watch.observe(box);
+      });
     return () => {
       gone = true;
       watch?.disconnect();
@@ -179,7 +186,7 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
               <span className="tds-face">
                 <span className="tds-range">{range}</span>
                 <span className="tds-length" id={lengthId}>
-                  {stayLength(nights(dates.from, dates.to))}
+                  {length}
                 </span>
               </span>
             </span>

@@ -14,10 +14,13 @@ import type { Trip } from "./types/trip";
  * read: the app reads it only when a sheet asks for it.
  *
  * Inputs: window.travelPrewarmTrip — the trip id hype.js checked.
- * Output: nothing; travel.snapshot.<id> in this tab's sessionStorage. Any
- * failure is silent, and the app then loads the trip as before.
+ * Output: nothing; travel.snapshot.<id> in this tab's sessionStorage, then a
+ * "travel:snapshot" event on the window, which tells the splash it may
+ * prerender the trip page. Any failure is silent and sends no event, and the
+ * app then loads the trip as before.
  * Examples (checked on the emulator): the splash with ?t=<id> → about a
- * second after the read starts, travel.snapshot.<id> holds the trip and the uid.
+ * second after the read starts, travel.snapshot.<id> holds the trip and the uid,
+ * and the splash hears "travel:snapshot".
  */
 async function prewarm(tripId: unknown): Promise<void> {
   if (typeof tripId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(tripId)) return;
@@ -25,7 +28,9 @@ async function prewarm(tripId: unknown): Promise<void> {
     const signedIn = await signIn();
     if (!signedIn.ok) return;
     const snapshot = await get(ref(database, paths.trip(tripId)));
-    if (snapshot.exists()) saveSnapshot(tripId, signedIn.uid, snapshot.val() as Trip);
+    // The splash prerenders the trip page once it can draw from this (public/assets/hype.js).
+    if (snapshot.exists() && saveSnapshot(tripId, signedIn.uid, snapshot.val() as Trip))
+      window.dispatchEvent(new CustomEvent("travel:snapshot", { detail: tripId }));
   } catch {
     // The app reads the trip itself.
   } finally {

@@ -1,5 +1,22 @@
 import type { Member, MemberId, Reply } from "../../../types/trip";
 
+/**
+ * Whether a friend has joined the trip: their reply is "I'm in" or "Maybe".
+ * The trip page shows a friend who has joined the home page (12/2), and
+ * anyone else the invitation (12/1): before a reply, while it is on its way,
+ * and after "Can't". The trip page and its first paint (app/firstPaint.ts)
+ * both ask here.
+ * Inputs: member — this device's member record, if it has one.
+ * Output: true for the home page; it also tells TypeScript the member is there.
+ * Examples (checked on the emulator):
+ *   no record (a new device)  → false
+ *   reply "maybe"             → true
+ *   reply "out" ("Can't")     → false
+ */
+export function hasJoined(member: Member | null | undefined): member is Member {
+  return member !== null && member !== undefined && member.reply !== "out";
+}
+
 /** The three replies of screen 12/1, in the mock's words. */
 export const REPLIES: Array<{ reply: Reply; label: string; tone: "yes" | "maybe" | "no" }> = [
   { reply: "in", label: "I'm in", tone: "yes" },

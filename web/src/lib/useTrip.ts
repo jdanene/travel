@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Trip } from "../types/trip";
 import { database, signIn, watchUid } from "./firebase";
 import * as paths from "./paths";
+import { prerendering, whenShown } from "./shown";
 import { readSnapshot } from "./snapshot";
 
 /** How long the page waits, with no connection, before it says so. */
@@ -26,7 +27,8 @@ export type TripState =
  * Inputs: tripId — the id from the address bar.
  * Output, one of:
  *   loading   — signing in, or waiting for the first answer.
- *   offline   — no first answer and no connection for 5 seconds; the SDK
+ *   offline   — no first answer and no connection for 5 seconds on screen
+ *               (a page the splash prerendered counts from the tap); the SDK
  *               keeps trying, and the state moves on by itself (case 2).
  *   notFound  — the id is not a trip, or cannot be one (case 1). No retry.
  *   failed    — sign-in failed three times, or the read was refused; the
@@ -42,6 +44,7 @@ export type TripState =
  *   the splash's button        → ready on the first paint, from the snapshot
  *   /trip/wrong                → notFound
  *   emulator stopped, 5 s      → offline
+ *   the splash's prerender, 7 s hidden → shown at the tap with no "No connection"; the socket opens then
  */
 export function useTrip(tripId: string): TripState {
   const [state, setState] = useState<TripState>(() => {
@@ -72,13 +75,22 @@ export function useTrip(tripId: string): TripState {
         return current;
       });
 
+    // The offline clock counts time on screen only. Chrome holds a prerendered page's socket until the tap, so that
+    // page is never connected while hidden; its clock starts at the tap (lib/shown.ts), and it never opens "offline".
+    const startOfflineClock = () => {
+      clearTimeout(offlineTimer);
+      if (connected || prerendering()) return;
+      offlineTimer = setTimeout(() => !connected && setOffline(true), OFFLINE_AFTER_MS);
+    };
     const watchConnection = (isConnected: boolean) => {
       connected = isConnected;
-      clearTimeout(offlineTimer);
-      if (connected) setOffline(false);
-      else offlineTimer = setTimeout(() => !connected && setOffline(true), OFFLINE_AFTER_MS);
+      if (connected) {
+        clearTimeout(offlineTimer);
+        setOffline(false);
+      } else startOfflineClock();
     };
     stops.push(onValue(ref(database, ".info/connected"), (snapshot) => watchConnection(snapshot.val() === true)));
+    if (prerendering()) void whenShown().then(() => !stopped && startOfflineClock());
 
     void signIn().then((result) => {
       if (stopped) return;
