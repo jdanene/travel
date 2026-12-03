@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39) and of a stay's room facts (40, design exception 62), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -371,5 +371,29 @@ describe("database rules", () => {
     await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, baths: 1.25 }));
     await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, isNew: false }));
     for (const price of [2140.5, 0, "2140"]) await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, price }));
+  });
+
+  it("41. lets an organizer lock in a stay with lockRev one higher, refuses a second lock made on the same lockRev, a friend's lock and a lock on a missing stay, and only removes an older confirm (exception 65)", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), {
+        "crew/devices/uid-p": "pat",
+        "crew/organizers/uid-p": true,
+        "stay/options/s2": { destination: "bali", url: "https://www.airbnb.com/rooms/2", name: "Villa 2", area: "Uluwatu", addedBy: "bob", at: 2 },
+        "stay/confirmed/bali": { stayId: "s1", by: "olga", at: 1 },
+      }),
+    );
+    const o = db("uid-o");
+    const p = db("uid-p");
+    const lock = (stayId: string, rev: number, more: object = {}) => ({ [paths.stayLock(T, stayId)]: { by: "olga", at: 3 }, [paths.stayLockRev(T)]: rev, ...more });
+    await assertFails(set(ref(o, paths.stayLock(T, "s2")), { by: "olga", at: 3 }));
+    await assertFails(update(ref(db("uid-a")), lock("s2", 1)));
+    await assertFails(update(ref(o), lock("missing", 1)));
+    // The first organizer locks s2 and clears the older confirm in the same write.
+    await assertSucceeds(update(ref(o), lock("s2", 1, { [paths.stayConfirmed(T, "bali")]: null })));
+    // The second still saw lockRev empty: refused. On the new lockRev the lock moves.
+    await assertFails(update(ref(p), lock("s1", 1, { [paths.stayLock(T, "s2")]: null })));
+    await assertSucceeds(update(ref(p), lock("s1", 2, { [paths.stayLock(T, "s2")]: null })));
+    // An older confirm is never written again.
+    await assertFails(update(ref(o), { [paths.stayConfirmed(T, "bali")]: { stayId: "s1", by: "olga", at: 4 }, [paths.stayLockRev(T)]: 3 }));
   });
 });

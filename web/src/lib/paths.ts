@@ -53,9 +53,15 @@ export const stayOption = (tripId: string, stayId: string) => `trips/${tripId}/s
 export const heart = (tripId: string, stayId: string, memberId: string) =>
   `trips/${tripId}/stay/hearts/${stayId}/${memberId}`;
 
-/** The confirmed stay of one destination. */
+/** The confirmed stay of one destination, from before the per-stay locks (design exception 65); only ever removed now. */
 export const stayConfirmed = (tripId: string, destination: string) =>
   `trips/${tripId}/stay/confirmed/${destination}`;
+
+/** An organizer's lock on one stay (design exception 65). */
+export const stayLock = (tripId: string, stayId: string) => `trips/${tripId}/stay/locks/${stayId}`;
+
+/** How many times the stay locks changed; every lock write sets it one higher. */
+export const stayLockRev = (tripId: string) => `trips/${tripId}/stay/lockRev`;
 
 /** One show. */
 export const show = (tripId: string, showId: string) => `trips/${tripId}/parties/shows/${showId}`;

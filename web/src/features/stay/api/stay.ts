@@ -31,29 +31,52 @@ export function setHeart(tripId: string, id: string, memberId: MemberId, on: boo
 }
 
 /**
- * Confirms one stay for its destination, with its Activity line in the same
- * write; the rules accept a confirm only where none stands, so the first
- * organizer wins (case 20).
- * Inputs: the trip, the destination, the stay, its name, the organizer's member.
- * Output: { ok: true, won: true }, or { ok: true, won: false } when the
- * rules refused it (another organizer confirmed first), or a failure.
- * Examples (checked on the emulator): "Confirm this stay" → the Stay button reads "Cliffside villa · confirmed"; "Dom confirmed the stay: Cliffside villa"
+ * Locks in one stay for its bucket of city and nights (design exception
+ * 65; owner, 3 Dec 2026: "the admin should be able to lock in the
+ * choice"), with its Activity line in the same write. The same write
+ * clears every other lock in the bucket, and every older per-destination
+ * confirm in it (lockClears), and sets lockRev one higher than the
+ * organizer's page saw it: when two organizers lock at once, the first
+ * wins and the rules refuse the second, whose page then shows the first's
+ * lock (case 20).
+ *
+ * Inputs: the trip, the stay, its name (the Feed line's words), the
+ *   organizer's member, what to clear, and the lockRev the page holds.
+ * Output: the write result; "refused" when another organizer changed a
+ *   lock first, or this device is no organizer.
+ * Examples (checked on the emulator): "Lock in" on the Haad Rin stay → "Locked in" on its card and its bucket's row on
+ *   every phone; the Feed: "Dom locked in the stay: Beachfront Bungalow on Haad Rin Sunrise Beach"
  */
-export async function confirmStay(tripId: string, destination: string, id: string, name: string, by: MemberId): Promise<WriteResult & { won?: boolean }> {
-  const result = await write({
-    [paths.stayConfirmed(tripId, destination)]: { stayId: id, by, at: Date.now() },
+export function confirmStay(
+  tripId: string,
+  id: string,
+  name: string,
+  by: MemberId,
+  { unlock, unconfirm }: { unlock: string[]; unconfirm: string[] },
+  rev: number | undefined,
+): Promise<WriteResult> {
+  return write({
+    [paths.stayLock(tripId, id)]: { by, at: Date.now() },
+    ...Object.fromEntries(unlock.map((other) => [paths.stayLock(tripId, other), null])),
+    ...Object.fromEntries(unconfirm.map((destination) => [paths.stayConfirmed(tripId, destination), null])),
+    [paths.stayLockRev(tripId)]: (rev ?? 0) + 1,
     ...activityLine(tripId, { kind: "stay-confirmed", by, text: name, ref: id }),
   });
-  if (!result.ok && result.reason === "refused") return { ok: true, won: false };
-  return result.ok ? { ok: true, won: true } : result;
 }
 
 /**
- * Undoes the stay confirm of one destination. Only an organizer may.
- * Inputs: the trip and the destination.
+ * Undoes the lock on one stay ("Change"), and an older per-destination
+ * confirm that names it. Only an organizer may; lockRev goes one higher,
+ * as for a lock.
+ *
+ * Inputs: the trip, the stay, the destinations whose older confirm names it, and the lockRev the page holds.
  * Output: the write result.
- * Examples (checked on the emulator): "Change the stay" → the destination is open to hearts and a confirm again
+ * Examples (checked on the emulator): "Change" under "Locked in" → the stay and its bucket are open to a lock again
  */
-export function undoStay(tripId: string, destination: string): Promise<WriteResult> {
-  return write({ [paths.stayConfirmed(tripId, destination)]: null });
+export function undoStay(tripId: string, id: string, unconfirm: string[], rev: number | undefined): Promise<WriteResult> {
+  return write({
+    [paths.stayLock(tripId, id)]: null,
+    ...Object.fromEntries(unconfirm.map((destination) => [paths.stayConfirmed(tripId, destination), null])),
+    [paths.stayLockRev(tripId)]: (rev ?? 0) + 1,
+  });
 }

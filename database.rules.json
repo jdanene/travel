@@ -141,15 +141,24 @@
               }
             }
           },
-          "confirmed": {
-            "$destination": {
-              /* As for the dates: a confirm only where none stands, or an undo (case 20). */
-              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && (!data.exists() || !newData.exists())",
-              ".validate": "newData.hasChildren(['stayId', 'by', 'at']) && root.child('trips').child($tripId).child('stay').child('options').child(newData.child('stayId').val()).child('destination').val() === $destination",
-              "stayId": { ".validate": "newData.isString()" },
+          "locks": {
+            "$stayId": {
+              /* An organizer locks in one stay of a bucket, or unlocks it (design exception 65). Each lock write also sets lockRev one higher, so of two organizers who lock at once the first wins and the second is refused (case 20). */
+              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && (!data.exists() || !newData.exists()) && newData.parent().parent().child('lockRev').val() !== data.parent().parent().child('lockRev').val()",
+              ".validate": "newData.hasChildren(['by', 'at']) && root.child('trips').child($tripId).child('stay').child('options').child($stayId).exists()",
               "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
               "at": { ".validate": "newData.isNumber()" },
               "$other": { ".validate": false }
+            }
+          },
+          "lockRev": {
+            ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true",
+            ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+          },
+          "confirmed": {
+            "$destination": {
+              /* The one stay per destination from before exception 65. The app reads it as a lock on its stay and only ever removes it, with a lock write. */
+              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && !newData.exists() && newData.parent().parent().child('lockRev').val() !== data.parent().parent().child('lockRev').val()"
             }
           }
         },
