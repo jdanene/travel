@@ -1,4 +1,5 @@
 import { eventShown, pickFilter, tagChips, tripTags } from "../../features/parties/lib/tags";
+import { placedStays, stayBuckets } from "../../features/stay/lib/buckets";
 import { dayRange } from "../../lib/format";
 import type { MemberId, Trip } from "../../types/trip";
 
@@ -35,20 +36,23 @@ export function datesSettled(trip: Trip): boolean {
 
 /**
  * Says whether the trip is all set: the dates are confirmed, at least one
- * place was added, and every destination that has a place has a confirmed
- * stay. The home page then shows "All set" under the title; nothing else
+ * place was added, and every bucket of city and nights in Stay has a stay
+ * locked in (design exception 65; a confirm from before it counts as a
+ * lock). The home page then shows "All set" under the title; nothing else
  * changes. Events never count: a friend in for no show is still all set.
  *
  * Inputs: trip — the whole trip.
  * Output: true or false.
- * Examples: see modules() below; with no place added yet → false, so Stay
- * still asks for one.
+ * Examples (tests in modules.test.ts):
+ *   dates confirmed; Bali 15–22 Feb with a lock, Koh Phangan with an older confirm → true
+ *   the same, and a Phuket stay with no dates and no lock                          → false
+ *   with no place added yet → false, so Stay still asks for one
  */
 export function allSet(trip: Trip): boolean {
   if (!datesSettled(trip)) return false;
-  const options = Object.values(trip.stay?.options ?? {});
-  const confirmed = trip.stay?.confirmed ?? {};
-  return options.length > 0 && options.every((option) => option.destination === undefined || confirmed[option.destination] !== undefined);
+  const destinations = Object.entries(trip.info?.destinations ?? {}).map(([id, place]) => ({ id, name: place.name }));
+  const buckets = stayBuckets(placedStays(trip.stay, destinations));
+  return buckets.length > 0 && buckets.every((bucket) => bucket.locked);
 }
 
 /**
@@ -70,7 +74,7 @@ export function allSet(trip: Trip): boolean {
  *   dates open                → "Potential dates" "Tap to answer", Stay, Events, Links, Map
  *   dates confirmed           → Dates in the flyer, "Trip dates", "13–23 Feb"; Stay "1 place · heart one", …
  *   confirmed option removed  → "Potential dates" again, as datesSettled() says
- *   everything confirmed      → Stay "Cliffside villa · confirmed", and allSet() is true
+ *   every bucket locked in    → allSet() is true (its own tests)
  *   one event listed          → Events "1 event · I'm in"
  */
 export function modules(trip: Trip, memberId: MemberId | null): Module[] {

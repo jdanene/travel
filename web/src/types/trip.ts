@@ -106,6 +106,11 @@ export interface StayOption {
 export interface Stay {
   options?: Record<string, StayOption>;
   hearts?: Record<string, Record<MemberId, true>>;
+  /** The stays an organizer locked in, one per bucket of city and nights (design exception 65). */
+  locks?: Record<string, Confirmation>;
+  /** How many times the locks changed; each lock write sets it one higher, so of two organizers who lock at once the first wins. */
+  lockRev?: number;
+  /** The confirm of one stay per destination from before exception 65: read as a lock on its stay, and only ever removed. */
   confirmed?: Record<DestinationId, Confirmation & { stayId: string }>;
 }
 

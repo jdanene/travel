@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datesAndGuests, priceLine, ratingLine, readPrice, reviewsPage, roomLine, stayId, stayLineText, stayPhotos, stayWhen } from "./stay";
+import { cityOfArea, datesAndGuests, priceLine, ratingLine, readPrice, reviewsPage, roomLine, stayId, stayLineText, stayPhotos, stayWhen } from "./stay";
 
 // The header examples of stayId: the typical case and the surprising one.
 describe("stayId", () => {
@@ -101,5 +101,21 @@ describe("stayPhotos", () => {
   });
   it("gives none for a stay without pictures", () => {
     expect(stayPhotos({})).toEqual([]);
+  });
+});
+
+describe("cityOfArea", () => {
+  const areas = [{ name: "Seminyak", destination: "bali", lat: 0, lng: 0 }];
+  const destinations = [{ id: "bali", name: "Bali" }, { id: "kohPhangan", name: "Koh Phangan" }];
+  const known = [{ area: "Sukhumvit", city: "Bangkok" }];
+
+  it("finds the city of one of the trip's areas", () => {
+    expect(cityOfArea("Seminyak", { areas, destinations, known })).toBe("Bali");
+  });
+
+  it("finds it through a listed stay, or a destination's own name, and gives null for an area known nowhere", () => {
+    expect(cityOfArea("Sukhumvit", { areas, destinations, known })).toBe("Bangkok");
+    expect(cityOfArea("koh phangan", { areas, destinations, known })).toBe("Koh Phangan");
+    expect(cityOfArea("Khlong Toei", { areas, destinations, known })).toBeNull();
   });
 });

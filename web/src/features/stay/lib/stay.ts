@@ -1,5 +1,6 @@
 import { dayMonth, dayRange, nights } from "../../../lib/format";
-import type { StayOption } from "../../../types/trip";
+import { idFromName } from "../../../lib/ids";
+import type { Area, StayOption } from "../../../types/trip";
 
 /**
  * Reads a pasted text as an Airbnb or Booking.com link.
@@ -303,4 +304,36 @@ export function stayLineText(option: Pick<StayOption, "area" | "name" | "from" |
 export function stayPhotos(option: Pick<StayOption, "photoUrl" | "photos">): string[] {
   const more = option.photos ? Object.values(option.photos) : [];
   return [...new Set([option.photoUrl, ...more].filter((photo): photo is string => typeof photo === "string" && photo !== ""))].slice(0, 6);
+}
+
+/**
+ * The city a pasted listing is in, from the area the link reader read on
+ * its page ("Kuta"), so a friend no longer picks the city first (design
+ * exception 65: "You don't know which city or country until we input a
+ * airbnb then it auto organizes"). The trip's own areas decide first; then
+ * the city of a stay already listed in that area; then a destination or a
+ * listed city that has the area's name ("Koh Phangan").
+ *
+ * Inputs: area — what the reader found, or nothing; areas — the trip's
+ *   areas with their destination; destinations — the trip's, id and name;
+ *   known — each listed stay's area and city (placedStays' city).
+ * Output: the city's name, or null when nothing names it; the friend then
+ *   picks or types it, as when the reader fails.
+ * Examples (tests in stay.test.ts):
+ *   "Seminyak", a Bali area of the trip       → "Bali"
+ *   "Sukhumvit", where a Bangkok stay is      → "Bangkok"
+ *   "koh phangan", a destination's own name   → "Koh Phangan"
+ *   "Khlong Toei", known nowhere              → null
+ */
+export function cityOfArea(
+  area: string | undefined,
+  { areas, destinations, known }: { areas: Area[]; destinations: Array<{ id: string; name: string }>; known: Array<{ area: string; city: string }> },
+): string | null {
+  if (!area?.trim()) return null;
+  const key = idFromName(area);
+  const tripArea = areas.find((candidate) => idFromName(candidate.name) === key);
+  const ofArea = tripArea && destinations.find((place) => place.id === tripArea.destination)?.name;
+  const listed = known.find((stay) => idFromName(stay.area) === key)?.city;
+  const named = [...destinations.map((place) => place.name), ...known.map((stay) => stay.city)].find((city) => idFromName(city) === key);
+  return ofArea ?? listed ?? named ?? null;
 }
