@@ -121,7 +121,7 @@ Paths live in one file, `web/src/lib/paths.ts`. The rules file repeats them; the
     answers   { {optionId}: { {memberId}: "yes"|"maybe"|"no" } }
     confirmed { optionId, by, at } | absent
   stay
-    options   { {stayId}: { destination, url, name, area, sleeps?, photoUrl?, addedBy, at } }
+    options   { {stayId}: { destination, url, name, area, sleeps?, guests?, price?, bedrooms?, beds?, baths?, rating?, reviewCount?, isNew?, photoUrl?, photos?, addedBy, at } }   guests and the room facts: design exception 62; photos: up to six https://a0.muscache.com/ addresses, photoUrl stays the first
     hearts    { {stayId}: { {memberId}: true } }
     confirmed { {destination}: { stayId, by, at } }
   parties

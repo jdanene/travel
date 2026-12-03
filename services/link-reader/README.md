@@ -8,7 +8,7 @@ A small AWS Lambda that reads a pasted link for the trip app (plan D8), and chec
 
 | Link | Answer |
 |---|---|
-| Airbnb or Booking.com listing | `{ ok: true, name, photoUrl?, area?, sleeps? }` |
+| Airbnb or Booking.com listing | `{ ok: true, name, photoUrl?, area?, sleeps? }`; an Airbnb room also `bedrooms?, beds?, baths?, rating?, reviewCount?, isNew?, photos?` |
 | Instagram or TikTok post | `{ ok: true, title, photoUrl? }` |
 | Anything it cannot read | `{ ok: false, reason }` |
 
@@ -20,6 +20,18 @@ A small AWS Lambda that reads a pasted link for the trip app (plan D8), and chec
 - `too_large`: the first 512 KB holds nothing to show. The reader never reads past 512 KB; the events check reads up to 1 MB.
 
 `photoUrl` is always an absolute `https` address. The caller needs nothing else.
+
+### What an Airbnb room adds (design exception 62)
+
+From the room's main page only, the one it already reads, and only what the page states plainly; a value it cannot read is left out, never guessed:
+
+- `bedrooms`, `beds`, `baths`: from the preview title, "Home in Kuta · ★4.88 · 4 bedrooms · 4 beds · 3 baths". "Studio" and "Half-bath" give nothing; "1.5 shared baths" gives 1.5.
+- `rating` (stars, 0 to 5) and `reviewCount`: from the page's schema.org data (`aggregateRating`), which Airbnb publishes for search engines; the title's "★4.88" when the data has none. "★New" gives `isNew: true` and no rating.
+- `photos`: two to six of the room's own pictures, in page order, og:image first, then the schema.org data's `image` list: `https://a0.muscache.com/…/Hosting-<room id>/…` only, once each, sized as og:image (`?im_w=720&width=720&quality=70&auto=webp`), at most 500 characters. A host's face and another room's picture are not the room's.
+
+It never reads the position, the address, the reviews' words or the host. The reader opens `/rooms/<id>` with no query (`pageToOpen` in `sites.mjs`), after a share link's redirect too: Airbnb's robots.txt shuts `/rooms/*?viralityEntryPoint` (its share links) and a room's `/photos`, `/reviews`, `/location` and `/description` pages, so it never opens those. The dates and guests of a pasted link are read by the app, from the link itself.
+
+Checked 1 Dec 2026: the room the owner pasted, fetched once through `fetchPage` (512 KB, cut), answered `{ name: "Luxury 4BR Tropical Oasis Huge Pool walk to Beach", area: "Kuta", sleeps: 8, bedrooms: 4, beds: 4, baths: 3, rating: 4.88, reviewCount: 26, photoUrl, photos: [6] }`; its schema.org data sat 118 KB into the page. `fixtures/airbnb-listing-kuta.html` is that page trimmed to its title, its preview tags and its schema.org record without the description, the position and the address.
 
 ## Where a short link points
 
@@ -187,9 +199,9 @@ Not used in Vietnam: Resident Advisor (robots.txt turns away Claude's agents; it
 ## Files
 
 - `handler.mjs`: the Lambda: the origin check, the route (a read, a resolve, a post's card or the events check), and the answer.
-- `fetch-page.mjs`: the one fetch, with its https, redirect, size and time limits, and `redirectOf`, the resolve's single request. A source may name the `Accept` header its page sends (APLUS Saigon's feed: `application/json`).
+- `fetch-page.mjs`: the one fetch, with its https, redirect, size and time limits, and `redirectOf`, the resolve's single request. A redirect check may answer with the address to open in the target's place (an Airbnb room without its share parameters). A source may name the `Accept` header its page sends (APLUS Saigon's feed: `application/json`).
 - `parse.mjs`: pure; reads the listing or the post from the page.
-- `sites.mjs`: pure; the allowed sites for a pasted link.
+- `sites.mjs`: pure; the allowed sites for a pasted link, and `pageToOpen`, the address a listing opens as.
 - `events.mjs`: the events check, and `readEvents`, which is pure.
 - `event-lists.mjs`: pure; one reader per layout that lists nights as text or in a feed.
 - `event-sources.mjs`: pure; the pages and their hosts. Australia's, Asia's and Vietnam's newer ones are in a block each.

@@ -34,6 +34,10 @@ export interface Pin {
   events?: PinEvent[];
   /** A stay only: its nights, "Mon 15 – Sun 21 Feb · 6 nights", when the friend gave them. */
   when?: string;
+  /** A stay only: its price line, "$2,140 total · $306 a night · $428 each", when the friend typed a price (design exception 62). */
+  price?: string;
+  /** A stay only: its listing's rating, "★ 4.88 · 26 reviews" or "New", when it has one (design exception 62). */
+  rating?: string;
   /** A friend's place: its optional https link. A stay: its listing, when that is an https link. */
   link?: string;
   /** A friend's place only: its optional description and photo. */

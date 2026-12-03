@@ -17,24 +17,37 @@ const MAX_TEXT = 200;
  *
  * Output: { name, photoUrl?, area?, sleeps? } when the page names the listing.
  *   photoUrl is always an absolute https address; area is the town the site
- *   names; sleeps is the number of guests. null when the page names nothing,
- *   as a challenge page or a login wall does; the caller treats that as
- *   unreadable.
+ *   names; sleeps is the number of guests. An Airbnb room adds what its
+ *   preview title and its schema.org data state (airbnbListing): bedrooms?,
+ *   beds?, baths?, rating? (stars, 0 to 5), reviewCount?, isNew? (true when
+ *   Airbnb shows "New" in place of a rating) and photos? (two to six of the
+ *   room's own pictures). Each is left out when the page does not state it
+ *   plainly; none is guessed. Nothing is read about the position, the
+ *   address, the reviews' words or the host. null when the page names
+ *   nothing, as a challenge page or a login wall does; the caller treats
+ *   that as unreadable.
  *
  * Examples (the saved pages are in fixtures/; parse.test.mjs runs each):
+ *   parseListing(<fixtures/airbnb-listing-kuta.html>, "https://www.airbnb.com/rooms/1644721404154005153")
+ *     → { name: "Luxury 4BR Tropical Oasis Huge Pool walk to Beach", area: "Kuta", sleeps: 8, bedrooms: 4, beds: 4,
+ *         baths: 3, rating: 4.88, reviewCount: 26, photoUrl: "https://a0.muscache.com/…/b1a23aab-….jpeg?im_w=720&…",
+ *         photos: [the first six of the page's eight, in its order, sized as photoUrl] }
+ *   an og:title "Guesthouse in Canggu · ★New · Studio · 1 bed · 1.5 shared baths"
+ *     → { …, beds: 1, baths: 1.5, isNew: true }   ("Studio" gives no bedrooms)
  *   parseListing(<fixtures/airbnb-listing.html>, "https://www.airbnb.com/rooms/1041153373514809459")
- *     → { name: "Las Palmas Uluwatu", area: "South Kuta", sleeps: 2,
+ *     → { name: "Las Palmas Uluwatu", area: "South Kuta", sleeps: 2, bedrooms: 1, beds: 1, baths: 1, rating: 4.97,
  *         photoUrl: "https://a0.muscache.com/im/pictures/hosting/Hosting-1041153373514809459/original/49848837-19bf-461b-a986-d31aa73f021a.jpeg?im_w=720&width=720&quality=70&auto=webp" }
  *   parseListing('<title>Hotel</title><meta property="og:title" content="★★★★ Rin Bay View, Haad Rin, Thailand"><meta property="og:image" content="//cf.bstatic.com/x.jpg">',
  *                "https://www.booking.com/hotel/th/rin-bay-view.html")
  *     → { name: "Rin Bay View", area: "Haad Rin", photoUrl: "https://cf.bstatic.com/x.jpg" }
  *   parseListing(<fixtures/booking-challenge.html>, "https://www.booking.com/hotel/th/x.html") → null
+ *   Airbnb's home page, where a removed room's address leads → null
  */
 export function parseListing(html, url) {
   const page = readHead(html);
   const photoUrl = absolutePhoto(page.meta["og:image"], url);
   const host = new URL(url).hostname;
-  const listing = /airbnb|abnb/.test(host) ? airbnbListing(page, html) : bookingListing(page);
+  const listing = /airbnb|abnb/.test(host) ? airbnbListing(page, html, url) : bookingListing(page);
   if (!listing?.name) return null;
   return withoutEmpty({ ...listing, photoUrl });
 }
@@ -166,7 +179,9 @@ function httpsAddress(raw) {
 // sometimes "<name> - Houses for Rent in <area>, …", and its og:title is
 // "<type> in <area> · ★4.97 · 1 bedroom · …". The area from og:title tells
 // where the name ends, even when the name itself holds " in ".
-function airbnbListing(page, html) {
+function airbnbListing(page, html, url) {
+  // A removed room's address leads to the home or a search page, which is not a listing.
+  if (page.meta["og:type"] !== "airbedandbreakfast:listing" && !/^\/rooms\//.test(new URL(url).pathname)) return null;
   const area = clean(page.meta["og:title"]?.match(/\bin ([^·]+?)\s*·/)?.[1]);
   let name = clean(page.title?.replace(/\s+-\s+Airbnb\s*$/i, ""));
   if (name && area) {
@@ -175,7 +190,78 @@ function airbnbListing(page, html) {
   }
   if (!name || isSiteName(name)) name = clean(page.meta["og:description"]);
   const sleeps = Number(html.match(/"personCapacity":(\d{1,2})\b/)?.[1]) || undefined;
-  return { name: cut(name), area, sleeps };
+  const data = listingData(html);
+  return { name: cut(name), area, sleeps, ...airbnbFacts(page.meta["og:title"], data), photos: airbnbPhotos(page.meta["og:image"], data, url) };
+}
+
+// The facts of Airbnb's og:title, "Home in Kuta · ★4.88 · 4 bedrooms · 4
+// beds · 3 baths", each part read only in the shape Airbnb writes it
+// ("Studio" or "Half-bath" give nothing), and the rating and the number of
+// reviews of the page's schema.org data, which Airbnb publishes for search
+// engines. The data's rating wins over the title's rounded one. "★New" is a
+// listing too new for a rating: isNew, and no rating even if the data has one.
+function airbnbFacts(ogTitle, data) {
+  const facts = {};
+  for (const part of (ogTitle ?? "").split("·").map((text) => text.trim())) {
+    let found;
+    if ((found = part.match(/^(\d{1,2}) bedrooms?$/i))) facts.bedrooms = Number(found[1]);
+    else if ((found = part.match(/^(\d{1,3}) beds?$/i))) facts.beds = Number(found[1]);
+    else if ((found = part.match(/^(\d{1,2}(?:\.5)?) (?:private |shared )?(?:baths?|bathrooms?)$/i))) facts.baths = Number(found[1]);
+    else if ((found = part.match(/^★\s?(\d(?:\.\d{1,2})?)$/))) facts.rating = Number(found[1]);
+    else if (/^★?\s?New$/i.test(part)) facts.isNew = true;
+  }
+  const rating = Number(data?.aggregateRating?.ratingValue);
+  const count = Number(data?.aggregateRating?.ratingCount);
+  if (data?.aggregateRating?.ratingValue !== undefined && rating >= 0 && rating <= 5) facts.rating = Math.round(rating * 100) / 100;
+  if (data?.aggregateRating?.ratingCount !== undefined && Number.isInteger(count) && count >= 0) facts.reviewCount = count;
+  if (facts.rating !== undefined && !(facts.rating >= 0 && facts.rating <= 5)) delete facts.rating;
+  if (facts.isNew) delete facts.rating;
+  return facts;
+}
+
+const MAX_PHOTOS = 6;
+// The size Airbnb's own og:image asks for, so every photo loads as the first does.
+const PHOTO_SIZE = "im_w=720&width=720&quality=70&auto=webp";
+
+// The room's own pictures in page order, og:image first, then the
+// schema.org data's list: a0.muscache.com over https, in the room's
+// Hosting-<id> folder (a host's face or another room's picture is not one),
+// once each, sized as og:image, at most six and 500 characters each.
+// Undefined for fewer than two: photoUrl already holds one.
+function airbnbPhotos(ogImage, data, pageUrl) {
+  const room = new URL(pageUrl).pathname.match(/^\/rooms\/(?:plus\/)?(\d{1,25})/)?.[1];
+  if (!room) return undefined;
+  const listed = Array.isArray(data?.image) ? data.image : [];
+  const photos = new Map();
+  for (const raw of [ogImage, ...listed]) {
+    if (typeof raw !== "string" || photos.size === MAX_PHOTOS) continue;
+    let url;
+    try {
+      url = new URL(decodeEntities(raw.trim()));
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:" || url.hostname !== "a0.muscache.com" || !url.pathname.includes(`/Hosting-${room}/`) || photos.has(url.pathname)) continue;
+    const sized = `https://a0.muscache.com${url.pathname}?${PHOTO_SIZE}`;
+    if (sized.length <= 500) photos.set(url.pathname, sized);
+  }
+  return photos.size >= 2 ? [...photos.values()] : undefined;
+}
+
+// The page's schema.org record of the listing (a VacationRental, else the
+// Product record Airbnb also publishes), or null. A block that is not JSON
+// is skipped.
+function listingData(html) {
+  const records = [];
+  for (const [, text] of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const value = JSON.parse(text);
+      records.push(...(Array.isArray(value) ? value : value?.["@graph"] ?? [value]));
+    } catch {
+      // Not JSON: nothing to read in it.
+    }
+  }
+  return records.find((record) => record?.["@type"] === "VacationRental") ?? records.find((record) => record?.["@type"] === "Product") ?? null;
 }
 
 // Booking.com's og:title is "★★★★ <name>, <area>, <country>", sometimes

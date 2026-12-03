@@ -4,7 +4,7 @@
 // clubs' own event pages (events.mjs). It holds no secret, stores nothing
 // and never retries; the app retries a read (plan section 5.4).
 
-import { siteOf } from "./sites.mjs";
+import { pageToOpen, siteOf } from "./sites.mjs";
 import { instagramEmbed, parseInstagramCard, parseListing, parsePost } from "./parse.mjs";
 import { fetchPage, redirectOf } from "./fetch-page.mjs";
 import { checkEvents } from "./events.mjs";
@@ -26,7 +26,8 @@ const ORIGINS = /^(https:\/\/travel-ca8f9\.web\.app|http:\/\/localhost(:\d{1,5})
  *   or http://localhost.
  *
  * Output: an HTTP response. Status 200 with JSON for every read that ran:
- *   { ok: true, name, photoUrl?, area?, sleeps? }   an Airbnb or Booking.com listing
+ *   { ok: true, name, photoUrl?, area?, sleeps? }   an Airbnb or Booking.com listing; an Airbnb room
+ *     also bedrooms?, beds?, baths?, rating?, reviewCount?, isNew?, photos? (parseListing)
  *   { ok: true, title, photoUrl? }                  an Instagram or TikTok post
  *   { ok: true, url }                               ?resolve: the link's redirect target, on the same site
  *   { ok: true, name, kind, verified?, also?, avatarUrl?, alsoAvatarUrl?, caption? }   ?card: an Instagram post (parseInstagramCard)
@@ -77,11 +78,13 @@ export async function handler(event) {
 }
 
 // Reads a pasted address on one of the allowed sites; every redirect must
-// stay on that site. Every failure becomes a reason.
+// stay on that site. An Airbnb room, pasted or reached by a redirect, opens
+// as its main page without the share and tracking parameters (pageToOpen).
+// Every failure becomes a reason.
 async function read(address) {
   const first = siteOf(address);
   if (!first) return refuse("not_allowed");
-  const page = await fetchPage(address, (next) => siteOf(next)?.site === first.site);
+  const page = await fetchPage(pageToOpen(address), (next) => siteOf(next)?.site === first.site && pageToOpen(next));
   if (!page.ok) return refuse(page.reason);
   const found = first.kind === "listing" ? parseListing(page.text, page.url) : parsePost(page.text, page.url);
   if (found) return { ok: true, ...found };

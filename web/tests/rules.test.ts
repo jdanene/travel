@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) and of changing confirmed dates (39), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39) and of a stay's room facts (40, design exception 62), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -355,5 +355,21 @@ describe("database rules", () => {
     // A second organizer who still saw the confirm of at 5 loses to the one made meanwhile.
     await assertFails(set(ref(o, paths.datesConfirmed(T)), { optionId: "o1", by: "olga", at: 7, replaces: 5 }));
     await assertSucceeds(set(ref(o, paths.datesConfirmed(T)), null));
+  });
+
+  it("40. keeps a stay's guests, price, rooms, rating and up to six a0.muscache.com photos, and refuses a seventh photo, another host or a price that is not whole dollars (exception 62)", async () => {
+    const a = db("uid-a");
+    const room = { destination: "bali", url: "https://www.airbnb.com/rooms/1644721404154005153", name: "Villa", area: "Kuta", addedBy: "alice", at: 1 };
+    const photo = (n: number) => `https://a0.muscache.com/im/pictures/hosting/Hosting-1644721404154005153/original/${n}.jpeg?im_w=720`;
+    await assertSucceeds(set(ref(a, paths.stayOption(T, "r1")),
+      { ...room, guests: 5, price: 2140, bedrooms: 4, beds: 4, baths: 1.5, rating: 4.88, reviewCount: 26, photoUrl: photo(0), photos: [0, 1, 2, 3, 4, 5].map(photo) }));
+    await assertSucceeds(set(ref(a, paths.stayOption(T, "r2")), { ...room, isNew: true }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, photos: [0, 1, 2, 3, 4, 5, 6].map(photo) }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, photos: ["https://evil.example/a0.muscache.com/1.jpeg"] }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, rating: 5.1 }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, guests: 2.5 }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, baths: 1.25 }));
+    await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, isNew: false }));
+    for (const price of [2140.5, 0, "2140"]) await assertFails(set(ref(a, paths.stayOption(T, "r3")), { ...room, price }));
   });
 });

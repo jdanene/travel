@@ -12,7 +12,22 @@ const READER_URL: string | undefined = import.meta.env.VITE_READER_URL;
 const WAITS_MS = [0, 1000, 2000];
 const TRY_TIMEOUT_MS = 8000;
 
-export interface ReadLink {
+/** What an Airbnb room's page states beyond its name (design exception 62); each is absent when the page did not say it. */
+export interface RoomFacts {
+  bedrooms?: number;
+  beds?: number;
+  /** In halves: 1.5. */
+  baths?: number;
+  /** Stars, 0 to 5. */
+  rating?: number;
+  reviewCount?: number;
+  /** Airbnb shows "New" in place of a rating. */
+  isNew?: true;
+  /** Two to six of the room's own pictures, https://a0.muscache.com/…, in its order. */
+  photos?: string[];
+}
+
+export interface ReadLink extends RoomFacts {
   /** A listing's name. */
   name?: string;
   /** A post's caption. */
@@ -30,8 +45,11 @@ export interface ReadLink {
  * Inputs: url — an https address the caller has already checked.
  * Output: what the reader found, or null when it found nothing, failed
  * three times, or is not set up; the caller then asks for typed values.
+ * An Airbnb room's facts pass through roomFacts, so a value the database
+ * would refuse never reaches the Add a place sheet.
  * Examples (checked against the deployed reader):
  *   an Airbnb room       → { name: "…", area: "…", sleeps: 4, photoUrl: "https://…" }
+ *     (a reader with exception 62 adds bedrooms, beds, baths, rating, reviewCount, photos)
  *   a Booking.com hotel  → null at once (unreadable)
  */
 export async function readLink(url: string): Promise<ReadLink | null> {
@@ -41,13 +59,49 @@ export async function readLink(url: string): Promise<ReadLink | null> {
     try {
       const response = await fetch(`${READER_URL}?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(TRY_TIMEOUT_MS) });
       const answer = (await response.json()) as { ok: boolean; reason?: string } & ReadLink;
-      if (answer.ok) return answer;
+      if (answer.ok) {
+        const { bedrooms, beds, baths, rating, reviewCount, isNew, photos, ...read } = answer;
+        return { ...read, ...roomFacts(answer) };
+      }
       if (answer.reason !== "timeout") return null;
     } catch {
       // A lost call or our own timeout: try again.
     }
   }
   return null;
+}
+
+const ROOM_PHOTO = /^https:\/\/a0\.muscache\.com\/[^\s"<>]{1,476}$/;
+
+/**
+ * Keeps the facts of an Airbnb room that the database rules accept, and
+ * drops the rest one by one, so one odd value never costs the friend the
+ * whole save. The ranges are the rules' (database.rules.json, stay options).
+ *
+ * Inputs: value — the reader's answer, or anything.
+ * Output: only the well-formed facts: whole bedrooms 1 to 50 and beds 1 to
+ *   100, baths 0.5 to 50 in halves, rating 0 to 5, a whole reviewCount from
+ *   0, isNew only when true, and photos as the first six https addresses on
+ *   a0.muscache.com of at most 500 characters, kept only when two or more remain.
+ * Examples (tests in reader.test.ts):
+ *   { bedrooms: 4, beds: 4, baths: 3, rating: 4.88, reviewCount: 26 } → the same
+ *   { bedrooms: 0, baths: 1.25, rating: 7, reviewCount: 2.5, isNew: "yes" } → {}
+ *   { photos: ["https://a0.muscache.com/a.jpg", "http://a0.muscache.com/b.jpg", "https://evil.example/c.jpg"] } → {} (one photo left is no strip)
+ */
+export function roomFacts(value: unknown): RoomFacts {
+  const record = (value ?? {}) as Record<string, unknown>;
+  const whole = (key: string, min: number, max: number) => (Number.isInteger(record[key]) && (record[key] as number) >= min && (record[key] as number) <= max ? (record[key] as number) : undefined);
+  const facts: RoomFacts = {
+    bedrooms: whole("bedrooms", 1, 50),
+    beds: whole("beds", 1, 100),
+    baths: typeof record.baths === "number" && Number.isInteger(record.baths * 2) && record.baths >= 0.5 && record.baths <= 50 ? record.baths : undefined,
+    rating: typeof record.rating === "number" && record.rating >= 0 && record.rating <= 5 ? record.rating : undefined,
+    reviewCount: whole("reviewCount", 0, 1_000_000),
+    isNew: record.isNew === true ? true : undefined,
+  };
+  const photos = Array.isArray(record.photos) ? record.photos.filter((photo): photo is string => typeof photo === "string" && ROOM_PHOTO.test(photo)).slice(0, 6) : [];
+  if (photos.length >= 2) facts.photos = photos;
+  return Object.fromEntries(Object.entries(facts).filter(([, fact]) => fact !== undefined)) as RoomFacts;
 }
 
 /** The Feed's reader calls: three tries at most, after 0 s, 1 s and 3 s, each waiting 7 s (the reader itself waits 6 s for the site). */

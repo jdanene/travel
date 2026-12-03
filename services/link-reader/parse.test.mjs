@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { instagramEmbed, parseInstagramCard, parseListing, parsePost } from "./parse.mjs";
-import { siteOf } from "./sites.mjs";
+import { pageToOpen, siteOf } from "./sites.mjs";
 import { handler } from "./handler.mjs";
 
 const page = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -17,9 +17,55 @@ test("parseListing reads a saved Airbnb listing", () => {
     name: "Las Palmas Uluwatu",
     area: "South Kuta",
     sleeps: 2,
+    bedrooms: 1,
+    beds: 1,
+    baths: 1,
+    rating: 4.97,
     photoUrl:
       "https://a0.muscache.com/im/pictures/hosting/Hosting-1041153373514809459/original/49848837-19bf-461b-a986-d31aa73f021a.jpeg?im_w=720&width=720&quality=70&auto=webp",
   });
+});
+
+// The listing the owner pasted on 1 Dec 2026, fetched once through fetchPage and trimmed (fixtures/airbnb-listing-kuta.html).
+const KUTA = "https://a0.muscache.com/im/pictures/hosting/Hosting-1644721404154005153/original/";
+const SIZE = "?im_w=720&width=720&quality=70&auto=webp";
+
+test("parseListing reads an Airbnb listing's rooms, rating, reviews and first six photos in page order", () => {
+  assert.deepEqual(parseListing(page("airbnb-listing-kuta.html"), "https://www.airbnb.com/rooms/1644721404154005153"), {
+    name: "Luxury 4BR Tropical Oasis Huge Pool walk to Beach",
+    area: "Kuta",
+    sleeps: 8,
+    bedrooms: 4,
+    beds: 4,
+    baths: 3,
+    rating: 4.88,
+    reviewCount: 26,
+    photoUrl: `${KUTA}b1a23aab-1396-4958-8647-92ffe71c4e8a.jpeg${SIZE}`,
+    photos: ["b1a23aab-1396-4958-8647-92ffe71c4e8a", "a9e39746-513f-4219-bf4e-5a8754e8484a", "a4b1faa7-b3a2-424a-acaa-0b94176eef07", "da7fe804-dc2a-46b7-a182-6a17b840ae7f", "84ebe34c-382c-4d90-8f12-f74e39c291cb", "66c4ce1e-16ea-42f7-bbf4-59c1021efbf2"].map(
+      (id) => `${KUTA}${id}.jpeg${SIZE}`,
+    ),
+  });
+});
+
+test("parseListing says New for an unrated listing, and leaves out what it cannot read", () => {
+  const html =
+    '<title>Garden studio in Canggu, Bali, Indonesia - Airbnb</title><meta property="og:title" content="Guesthouse in Canggu · ★New · Studio · 1 bed · 1.5 shared baths">' +
+    '<meta property="og:image" content="https://a0.muscache.com/im/pictures/hosting/Hosting-7/original/a.jpeg?im_w=720">' +
+    '<script type="application/ld+json">{"@type":"VacationRental","image":["https://a0.muscache.com/im/pictures/hosting/Hosting-7/original/a.jpeg","http://a0.muscache.com/im/pictures/hosting/Hosting-7/original/b.jpeg",' +
+    '"https://evil.example/im/pictures/hosting/Hosting-7/original/c.jpeg","https://a0.muscache.com/im/pictures/user/User-1/original/host.jpeg","https://a0.muscache.com/im/pictures/hosting/Hosting-8/original/d.jpeg"]}</script>';
+  assert.deepEqual(parseListing(html, "https://www.airbnb.com/rooms/7"), {
+    name: "Garden studio",
+    area: "Canggu",
+    beds: 1,
+    baths: 1.5,
+    isNew: true,
+    photoUrl: "https://a0.muscache.com/im/pictures/hosting/Hosting-7/original/a.jpeg?im_w=720",
+  });
+});
+
+test("parseListing finds no listing on the page a removed Airbnb room leads to", () => {
+  const home = '<title>Airbnb | Vacation rentals, cabins, beach houses, &amp; more</title><meta property="og:type" content="website"><meta property="og:title" content="Airbnb | Vacation rentals, cabins, beach houses, &amp; more">';
+  assert.equal(parseListing(home, "https://www.airbnb.com/"), null);
 });
 
 test("parseListing reads Booking.com's title shape and makes a protocol-relative photo https", () => {
@@ -81,6 +127,29 @@ test("the handler refuses a redirect off the site and a fourth redirect (edge ca
   hops.length = 0;
   assert.deepEqual(await ask("https://www.airbnb.com/rooms/0"), { ok: false, reason: "not_allowed" });
   assert.equal(hops.length, 4);
+});
+
+test("pageToOpen drops an Airbnb room's share and tracking parameters and its sub-pages; other links stay as pasted", () => {
+  const pasted = "https://www.airbnb.com/rooms/1644721404154005153?unique_share_id=x&viralityEntryPoint=1&s=76&check_in=2027-02-15&check_out=2027-02-22&guests=5&adults=5";
+  assert.equal(pageToOpen(pasted), "https://www.airbnb.com/rooms/1644721404154005153");
+  assert.equal(pageToOpen("https://www.airbnb.co.uk/rooms/12/reviews?x=1"), "https://www.airbnb.co.uk/rooms/12");
+  assert.equal(pageToOpen("https://abnb.me/abc123"), "https://abnb.me/abc123");
+  assert.equal(pageToOpen("https://www.booking.com/hotel/th/x.html?checkin=2027-02-15"), "https://www.booking.com/hotel/th/x.html?checkin=2027-02-15");
+});
+
+test("the handler opens an Airbnb room without its tracking parameters, after a share link's redirect too", async (t) => {
+  const opened = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    opened.push(url);
+    if (url.startsWith("https://abnb.me/")) return new Response(null, { status: 302, headers: { location: "https://www.airbnb.com/rooms/1644721404154005153?viralityEntryPoint=1&s=76" } });
+    return new Response(page("airbnb-listing-kuta.html"), { status: 200 });
+  });
+  const ask = async (url) => JSON.parse((await handler({ queryStringParameters: { url } })).body);
+
+  const pasted = "https://www.airbnb.com/rooms/1644721404154005153?unique_share_id=x&viralityEntryPoint=1&s=76&check_in=2027-02-15";
+  assert.equal((await ask(pasted)).rating, 4.88);
+  assert.equal((await ask("https://abnb.me/abc123")).reviewCount, 26);
+  assert.deepEqual(opened, ["https://www.airbnb.com/rooms/1644721404154005153", "https://abnb.me/abc123", "https://www.airbnb.com/rooms/1644721404154005153"]);
 });
 
 test("resolve answers a short link's target on the same site, with no page read", async (t) => {

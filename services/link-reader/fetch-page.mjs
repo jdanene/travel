@@ -22,7 +22,10 @@ const PAGE = "text/html,application/xhtml+xml";
  * Inputs:
  *   address, an absolute https address the caller has already allowed.
  *   allows(next), says whether a redirect's target may be opened; every
- *     hop is asked, and a "no" ends the fetch.
+ *     hop is asked, and a "no" ends the fetch. It may answer with an
+ *     address instead of true: that address is opened in the target's
+ *     place (an Airbnb share link's target, without the parameters its
+ *     robots.txt shuts; sites.mjs pageToOpen).
  *   asPhone, true to ask as an iPhone (Instagram's embed page holds the
  *     post's account and caption only then; checked 26 Nov 2026).
  *   maxBytes, how much of the body to read; 512 KB when left out.
@@ -56,8 +59,9 @@ export async function fetchPage(address, allows, asPhone = false, maxBytes = MAX
       if (response.status < 300 || response.status >= 400) break;
       const next = response.headers.get("location") && new URL(response.headers.get("location"), url).toString();
       await response.body?.cancel();
-      if (!next || hop === MAX_REDIRECTS || !allows(next)) return { ok: false, reason: "not_allowed" };
-      url = next;
+      const verdict = next && hop < MAX_REDIRECTS ? allows(next) : false;
+      if (!verdict) return { ok: false, reason: "not_allowed" };
+      url = typeof verdict === "string" ? verdict : next;
     }
     if (!response.ok) {
       await response.body?.cancel();

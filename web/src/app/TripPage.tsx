@@ -102,6 +102,8 @@ function ReadyPage({
   // The pin the show sheet's "See on the map" asked for. The map reads it once, as it mounts; FocusedMap
   // clears it then, so a later tap on the Map button opens the map as it was.
   const [mapFocus, setMapFocus] = useState<string | null>(null);
+  // The stay whose sheet is open (exception 62): a card, a Feed line about a stay, or the map's stay card opens it.
+  const [openStay, setOpenStay] = useState<string | null>(null);
   // The events check runs once a friend has joined; a friend who can't make it still sees the list.
   useEventCheck(tripId, trip, crew.member ? crew.memberId : null);
   useWarmMap(trip);
@@ -185,6 +187,14 @@ function ReadyPage({
                     const target = moduleOf(entry);
                     if (target === "crew") return () => setCrewOpen(true);
                     if (!target) return undefined;
+                    // A line about a stay that is still listed opens that stay's sheet over Stay.
+                    if (target === "stay" && entry.ref && trip.stay?.options?.[entry.ref]) {
+                      const stayId = entry.ref;
+                      return () => {
+                        setOpenStay(stayId);
+                        openModule("stay");
+                      };
+                    }
                     return () => {
                       // A line about an event opens Events with that event's city open.
                       const show = target === "parties" && entry.ref ? trip.parties?.shows?.[entry.ref] : undefined;
@@ -208,6 +218,7 @@ function ReadyPage({
                   setMapFocus(place ? `${place.kind}:${place.id}` : null);
                   openModule("map");
                 },
+                { open: openStay, set: setOpenStay },
               )
             }
           />
@@ -307,6 +318,7 @@ function moduleSlots(
   cities: OpenCities,
   mapFocus: { pin: string | null; clear: () => void },
   seeMap: (place?: MapPlace) => void,
+  stays: { open: string | null; set: (id: string | null) => void },
 ): Record<ModuleId, ReactNode> {
   return {
     dates: crew.memberId && (
@@ -331,8 +343,10 @@ function moduleSlots(
           crew.members.map((member) => [member.id, member.name]),
         )}
         memberId={crew.memberId}
+        openStay={stays.open}
+        onOpenStay={stays.set}
       />
-    ), // Trip 9: the Stay module.
+    ), // Trip 9: the Stay module; a stay's sheet opens over it (exception 62).
     parties: (
       <>
         <PartiesBlock
@@ -371,13 +385,15 @@ function moduleSlots(
             isOrganizer={crew.isOrganizer}
             focus={mapFocus.pin ?? undefined}
             filters={tagChips(tripTags(trip))}
-            onOpen={(pin) =>
-              openModule(pin.kind === "stay" ? "stay" : "parties")
-            }
+            onOpen={(pin) => {
+              // A stay's card opens Stay with that stay's sheet (exception 62).
+              if (pin.kind === "stay") stays.set(pin.id.replace(/^stay:/, ""));
+              openModule(pin.kind === "stay" ? "stay" : "parties");
+            }}
           />
         </FocusedMap>
       </Suspense>
-    ), // Trip 12: the Map module. A stay card opens Stay; a venue card opens Parties.
+    ), // Trip 12: the Map module. A stay card opens Stay with its sheet; a venue card opens Parties.
   };
 }
 
@@ -434,9 +450,11 @@ function destinationList(trip: Trip): Array<{ id: string; name: string }> {
 /**
  * Where a tap on an automatic Activity line goes: the module its thing
  * lives in, or the crew sheet for a join or a reply. Posts and polls open
- * nothing; they act in place.
+ * nothing; they act in place. A line about a stay still listed also opens
+ * that stay's sheet (the Feed's opener, exception 62).
  * Inputs: the line. Output: a module id, "crew", or null.
- * Examples (checked on the emulator): "KA added a place: Cliffside villa" → "stay"; "RJ joined" → "crew"
+ * Examples (checked on the emulator): "KA added a place: Cliffside villa" → "stay"; "RJ joined" → "crew";
+ *   "DO added a stay in Kuta: …" → "stay", and the page opens the Kuta stay's sheet (1 Dec 2026)
  */
 function moduleOf(entry: ActivityEntry): ModuleId | "crew" | null {
   switch (entry.kind) {

@@ -18,7 +18,10 @@ export interface LineWords {
  * the list is built one way.
  *
  * Inputs: entry — the line as stored (its text was saved with it); name —
- * the author's name, or "" when the author is unknown.
+ * the author's name, or "" when the author is unknown. A "stay-added"
+ * text that starts "a stay in " was written whole by the Stay feature
+ * (stayLineText, exception 62) and follows "added"; an older one holds the
+ * stay's name alone.
  * Output: { lead, rest }; the page draws lead in bold, then rest. A line
  * whose text is missing reads without its colon part.
  * Examples (each is a test in lines.test.ts):
@@ -28,7 +31,8 @@ export interface LineWords {
  *   dates-added "18–24 Feb", KA                    → { lead: "KA", rest: "added dates: 18–24 Feb" }
  *   dates-confirmed "13–23 Feb", Dom               → { lead: "Dom", rest: "confirmed the dates: 13–23 Feb" }
  *   dates-changed, Dom                             → { lead: "Dom", rest: "changed the dates" }
- *   stay-added "Cliffside villa", KA               → { lead: "KA", rest: "added a place: Cliffside villa" }
+ *   stay-added "Cliffside villa", KA               → { lead: "KA", rest: "added a place: Cliffside villa" }   (a line from before exception 62)
+ *   stay-added "a stay in Kuta: Villa · 15–22 Feb · $428 each", DO → { lead: "DO", rest: "added a stay in Kuta: Villa · 15–22 Feb · $428 each" }
  *   stay-confirmed "Cliffside villa", Dom          → { lead: "Dom", rest: "confirmed the stay: Cliffside villa" }
  *   event-added "Boat party at Bottle Beach", KA   → { lead: "KA", rest: "added an event: Boat party at Bottle Beach" }
  *   event-in "Peggy Gou at Savaya", TO             → { lead: "TO", rest: "is in for Peggy Gou at Savaya" }
@@ -53,7 +57,7 @@ export function lineWords(entry: ActivityEntry, name: string): LineWords {
     case "dates-changed":
       return { lead: name, rest: "changed the dates" };
     case "stay-added":
-      return { lead: name, rest: about("added a place") };
+      return { lead: name, rest: entry.text?.startsWith("a stay in ") ? `added ${entry.text}` : about("added a place") };
     case "stay-confirmed":
       return { lead: name, rest: about("confirmed the stay") };
     case "event-added":

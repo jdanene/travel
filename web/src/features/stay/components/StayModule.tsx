@@ -7,6 +7,7 @@ import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
 import { addStay, setHeart } from "../api/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
 import { StayCard } from "./StayCard";
+import { StaySheet } from "./StaySheet";
 import "./Stay.css";
 
 interface StayModuleProps {
@@ -17,6 +18,10 @@ interface StayModuleProps {
   /** Member id to name, for "added by" and the hearts. */
   names: Record<MemberId, string>;
   memberId: MemberId;
+  /** The stay whose sheet is open, or null. The page holds it, so a Feed line or the map's stay card can open one stay (exception 62). */
+  openStay: string | null;
+  /** Opens a stay's sheet, or closes it with null. */
+  onOpenStay: (id: string | null) => void;
 }
 
 /**
@@ -26,17 +31,20 @@ interface StayModuleProps {
  * have them, and hearts the ones they like.
  *
  * Inputs: the trip, the stay branch, the destinations and their areas, the
- * crew's names, and this member.
+ * crew's names, this member, and the stay whose sheet is open with the way
+ * to open or close it.
  * Output: one group per city that has a place (the trip's destinations
  * first, then other cities in the order they were added), or "No places
  * yet.", then "Add a place". Each city's heading has its own "Add", which
  * opens the sheet with that city picked; "Add a place" opens on the only
- * city when there is one, else the first.
+ * city when there is one, else the first. A tap on a card's photo or name
+ * opens that stay's sheet (StaySheet, exception 62); a stay that is gone
+ * opens no sheet.
  * Examples (checked at 375 px and 1650 px):
  *   a villa in Bali and a hotel in Bangkok → "Bali" with the villa, "Bangkok" with the hotel, "Add a place"
  *   "Add" beside Bangkok                   → Add a place with Bangkok picked
  */
-export function StayModule({ tripId, stay, destinations, areas, names, memberId }: StayModuleProps) {
+export function StayModule({ tripId, stay, destinations, areas, names, memberId, openStay, onOpenStay }: StayModuleProps) {
   /** The city the Add a place sheet opens with; null while it is closed. */
   const [adding, setAdding] = useState<string | null>(null);
   const [failure, setFailure] = useState<WriteResult | null>(null);
@@ -52,6 +60,8 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId 
   const cities = [...new Map([...destinations.map((place) => place.name), ...added].map((name) => [idFromName(name), name])).values()];
   // With exactly one city so far, "Add a place" opens on it.
   const withPlaces = cities.filter((city) => Object.values(options).some((option) => idFromName(cityOf(option)) === idFromName(city)));
+  const heartsOf = (id: string) => Object.keys(hearts[id] ?? {}).map((who) => ({ id: who, name: names[who] ?? who }));
+  const opened = openStay ? options[openStay] : undefined;
   const show = (id: string) =>
     requestAnimationFrame(() => document.getElementById(`stay-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
 
@@ -91,10 +101,10 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId 
                   key={id}
                   id={id}
                   option={options[id]}
-                  addedBy={names[options[id].addedBy] ?? options[id].addedBy}
-                  hearted={Object.keys(hearts[id] ?? {}).map((who) => ({ id: who, name: names[who] ?? who }))}
+                  hearted={heartsOf(id)}
                   you={memberId}
                   onHeart={(on) => void setHeart(tripId, id, memberId, on).then(report)}
+                  onOpen={() => onOpenStay(id)}
                 />
               ))}
             </div>
@@ -105,6 +115,15 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId 
         <Icon name="link" />
         Add a place
       </button>
+      <StaySheet
+        option={opened}
+        city={opened ? cityOf(opened) : ""}
+        addedBy={opened ? (names[opened.addedBy] ?? opened.addedBy) : ""}
+        hearted={openStay ? heartsOf(openStay) : []}
+        you={memberId}
+        onHeart={(on) => openStay && void setHeart(tripId, openStay, memberId, on).then(report)}
+        onClose={() => onOpenStay(null)}
+      />
       <AddPlaceSheet
         open={adding !== null}
         destinations={destinations}

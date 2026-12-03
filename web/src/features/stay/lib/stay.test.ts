@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stayId } from "./stay";
+import { datesAndGuests, priceLine, ratingLine, readPrice, reviewsPage, roomLine, stayId, stayLineText, stayPhotos, stayWhen } from "./stay";
 
 // The header examples of stayId: the typical case and the surprising one.
 describe("stayId", () => {
@@ -9,5 +9,97 @@ describe("stayId", () => {
 
   it("gives one id for the same listing on a country domain", () => {
     expect(stayId("https://www.airbnb.co.uk/rooms/12345")).toBe(stayId("https://airbnb.com/rooms/12345"));
+  });
+});
+
+const ROOM = "https://www.airbnb.com/rooms/1644721404154005153";
+
+describe("datesAndGuests", () => {
+  it("reads the nights and the guests of a pasted Airbnb link", () => {
+    const pasted = `${ROOM}?unique_share_id=x&viralityEntryPoint=1&s=76&check_in=2027-02-15&check_out=2027-02-22&guests=5&adults=5`;
+    expect(datesAndGuests(new URL(pasted))).toEqual({ from: "2027-02-15", to: "2027-02-22", guests: 5 });
+  });
+  it("drops reversed days, counts adults and children, and reads nothing from another site", () => {
+    expect(datesAndGuests(new URL(`${ROOM}?check_in=2027-02-22&check_out=2027-02-15&adults=2&children=1&infants=1`))).toEqual({ guests: 3 });
+    expect(datesAndGuests(new URL(`${ROOM}?check_in=2027-13-01&check_out=2027-02-30`))).toEqual({});
+    expect(datesAndGuests(new URL("https://www.booking.com/hotel/th/x.html?checkin=2027-02-15&group_adults=4"))).toEqual({});
+  });
+});
+
+describe("stayWhen", () => {
+  it("gives the nights first, and the check-in alone without a check-out", () => {
+    expect(stayWhen({ from: "2027-02-15", to: "2027-02-22" })).toBe("15–22 Feb · 7 nights");
+    expect(stayWhen({ from: "2027-02-15" })).toBe("from 15 Feb");
+  });
+});
+
+describe("readPrice", () => {
+  it("reads a total typed with or without $ and commas, to whole dollars", () => {
+    expect(["2140", "$2,140", "2,140.50"].map(readPrice)).toEqual([2140, 2140, 2141]);
+    expect(readPrice("")).toBeUndefined();
+  });
+  it("refuses words, nothing and a misplaced comma", () => {
+    expect(["2140 USD", "0", "21,40"].map(readPrice)).toEqual([null, null, null]);
+  });
+});
+
+describe("priceLine", () => {
+  // Each part keeps its no-break spaces; the examples read with plain spaces.
+  const words = (line: string | null) => line?.replace(/\u00a0/g, " ");
+  it("gives the total, a night and each", () => {
+    expect(words(priceLine({ price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 }))).toBe("$2,140 total · $306 a night · $428 each");
+  });
+  it("leaves out what it cannot work out", () => {
+    expect(words(priceLine({ price: 2140, from: "2027-02-15" }))).toBe("$2,140 total");
+  });
+});
+
+describe("roomLine", () => {
+  // Each part keeps its no-break space; the examples read with plain spaces.
+  const words = (line: string) => line.replace(/\u00a0/g, " ");
+  it("puts the friend's guests first and drops the listing's sleeps", () => {
+    expect(words(roomLine({ guests: 5, sleeps: 8, bedrooms: 4, beds: 4, baths: 3 }))).toBe("5 guests · 4 bedrooms · 4 beds · 3 baths");
+  });
+  it("keeps sleeps for a stay with no guests", () => {
+    expect(words(roomLine({ sleeps: 10 }))).toBe("sleeps 10");
+  });
+});
+
+describe("ratingLine", () => {
+  it("shows the stars and the reviews", () => {
+    expect(ratingLine({ rating: 4.88, reviewCount: 26 })).toBe("★ 4.88 · 26 reviews");
+    expect(ratingLine({ rating: 5, reviewCount: 1 })).toBe("★ 5.0 · 1 review");
+  });
+  it("says New for a listing too new for a rating, and nothing for a stay without either", () => {
+    expect(ratingLine({ isNew: true })).toBe("New");
+    expect(ratingLine({})).toBeNull();
+  });
+});
+
+describe("reviewsPage", () => {
+  it("opens an Airbnb room's reviews without its share parameters", () => {
+    expect(reviewsPage(`${ROOM}?unique_share_id=x&viralityEntryPoint=1&s=76`)).toBe(`${ROOM}/reviews`);
+  });
+  it("opens another site's listing as it was pasted", () => {
+    expect(reviewsPage("https://www.booking.com/hotel/th/x.html")).toBe("https://www.booking.com/hotel/th/x.html");
+  });
+});
+
+describe("stayLineText", () => {
+  it("says where, the name in full, the nights and the price per guest", () => {
+    const kuta = { area: "Kuta", name: "Luxury 4BR Tropical Oasis Huge Pool walk to Beach", from: "2027-02-15", to: "2027-02-22", guests: 5, price: 2140 };
+    expect(stayLineText(kuta)).toBe("a stay in Kuta: Luxury 4BR Tropical Oasis Huge Pool walk to Beach · 15–22 Feb · $428 each");
+  });
+  it("leaves out what the stay does not have", () => {
+    expect(stayLineText({ area: "Uluwatu", name: "Cliffside villa" })).toBe("a stay in Uluwatu: Cliffside villa");
+  });
+});
+
+describe("stayPhotos", () => {
+  it("puts photoUrl first and each picture once", () => {
+    expect(stayPhotos({ photoUrl: "https://a0.muscache.com/1", photos: ["https://a0.muscache.com/1", "https://a0.muscache.com/2"] })).toEqual(["https://a0.muscache.com/1", "https://a0.muscache.com/2"]);
+  });
+  it("gives none for a stay without pictures", () => {
+    expect(stayPhotos({})).toEqual([]);
   });
 });

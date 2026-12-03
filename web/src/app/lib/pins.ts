@@ -4,6 +4,7 @@ import { idFromName } from "../../lib/ids";
 import { initials } from "../../lib/initials";
 import { nights, weekdayDate, weekdayRange } from "../../lib/format";
 import { every } from "../../features/parties/lib/detail";
+import { priceLine, ratingLine } from "../../features/stay/lib/stay";
 import type { Pin, PinEvent } from "../../types/pin";
 import type { Trip } from "../../types/trip";
 import { datesSettled } from "./modules";
@@ -33,7 +34,7 @@ import { datesSettled } from "./modules";
  * Output: the pins, stays first, then venues, then friends' places. A venue's card line is its own line (or
  * its area) and its next show this season, or "nothing announced yet"; it also carries its events this season
  * with their tags, weekly nights first, then by date, so the map can list who plays there, search them and
- * filter them. A stay carries its nights and its listing's link when it has them.
+ * filter them. A stay carries its nights, its price line and its listing's rating (exception 62) and its listing's link when it has them.
  * Examples (each is a test in pins.test.ts):
  *   Savaya with a show on 13 Feb, Klymax (big) with none, Mrs Sippy (small) with none → three pins:
  *     Savaya "Club on the cliffs · next show Sat 13 Feb", Klymax "Bali · nothing announced yet", Mrs Sippy "Bali · nothing announced yet"
@@ -41,6 +42,7 @@ import { datesSettled } from "./modules";
  *   Savaya's show on 13 Feb, tagged big             → its pin's events: [{ when "Sat 13 Feb", name "Peggy Gou", tags ["big"] }]
  *   a stay from 15 to 21 Feb with an https listing  → when "Mon 15 – Sun 21 Feb · 6 nights", link its listing
  *   Kai adds "Dope waterfall", tagged Waterfall     → line "Waterfall · added by KA"; with no kind or tag → "Added by KA"
+ *   a stay rated 4.88 from 26 reviews, $2,140 for 6 nights → rating "★ 4.88 · 26 reviews", price "$2,140 total · $357 a night"
  *   Kai adds "Sunset bar", Food                     → a place pin, line "Food · added by KA", even with no event anywhere
  */
 /** "6 nights", "1 night". */
@@ -58,6 +60,8 @@ export function pins(trip: Trip): Pin[] {
       const centre = area ?? (option.destination ? destinations[option.destination] : undefined);
       if (centre?.lat === undefined || centre.lng === undefined) continue;
       const facts = [option.area, option.sleeps ? `sleeps ${option.sleeps}` : null].filter(Boolean).join(" · ");
+      const rating = ratingLine(option);
+      const price = priceLine(option);
       stays.push({
         id: `stay:${stayId}`,
         kind: "stay",
@@ -67,6 +71,8 @@ export function pins(trip: Trip): Pin[] {
         lng: centre.lng,
         line: facts,
         ...(option.from && option.to ? { when: `${weekdayRange(option.from, option.to)} · ${nightsWord(nights(option.from, option.to))}` } : {}),
+        ...(price ? { price } : {}),
+        ...(rating ? { rating } : {}),
         ...(/^https:\/\/\S+$/.test(option.url ?? "") ? { link: option.url } : {}),
       });
     }

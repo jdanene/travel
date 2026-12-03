@@ -42,6 +42,26 @@ export function siteOf(address) {
 }
 
 /**
+ * The address the reader opens for a pasted listing link or a redirect's
+ * target. An Airbnb room opens as its main page, /rooms/<id>, with no query
+ * and no sub-page: Airbnb's robots.txt shuts /rooms/*?viralityEntryPoint
+ * (its share links) and the room's /photos, /reviews, /location and
+ * /description pages, and the reader needs none of the dates or guests.
+ *
+ * Inputs: address, an address siteOf has allowed.
+ * Output: the address to open; any other link, as given.
+ * Examples (tests in parse.test.mjs):
+ *   pageToOpen("https://www.airbnb.com/rooms/1644721404154005153?unique_share_id=x&viralityEntryPoint=1&s=76") → "https://www.airbnb.com/rooms/1644721404154005153"
+ *   pageToOpen("https://www.airbnb.co.uk/rooms/12/reviews?x=1") → "https://www.airbnb.co.uk/rooms/12"
+ *   pageToOpen("https://www.booking.com/hotel/th/x.html?checkin=2027-02-15") → the same address
+ */
+export function pageToOpen(address) {
+  const url = plainHttps(address);
+  const room = url && /^(?:(?:www|m)\.)?airbnb\./.test(url.hostname) ? url.pathname.match(/^\/rooms\/(?:plus\/)?\d{1,25}(?=\/|$)/)?.[0] : undefined;
+  return room ? `https://${url.hostname}${room}` : address;
+}
+
+/**
  * Reads an address the reader might open: https, on the default port, with
  * no user name. The pasted-link sites above and the event sources
  * (event-sources.mjs) both pass through it.

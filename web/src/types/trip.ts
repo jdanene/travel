@@ -82,7 +82,23 @@ export interface StayOption {
   name: string;
   area: string;
   sleeps?: number;
+  /** How many the friend means to book for: from the Airbnb link they pasted, or typed (1 to 50). */
+  guests?: number;
+  /** The total for the whole stay in whole US dollars (1 to 1,000,000), as the friend typed it; no site's page gives it (design exception 62). */
+  price?: number;
+  /** What the listing's page states (design exception 62); each is absent when the page did not say it plainly. */
+  bedrooms?: number;
+  beds?: number;
+  /** In halves: 1.5 is one full bath and a shared or half one. */
+  baths?: number;
+  /** Stars, 0 to 5, as the listing shows them. */
+  rating?: number;
+  reviewCount?: number;
+  /** Airbnb shows "New" in place of a rating. */
+  isNew?: true;
   photoUrl?: string;
+  /** Up to six of the listing's own pictures, in its order (https://a0.muscache.com/…); photoUrl stays the first picture. */
+  photos?: string[];
   addedBy: MemberId;
   at: number;
 }

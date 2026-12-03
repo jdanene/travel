@@ -2,17 +2,20 @@ import { activityLine } from "../../../lib/activity";
 import { write, type WriteResult } from "../../../lib/db";
 import * as paths from "../../../lib/paths";
 import type { MemberId, StayOption } from "../../../types/trip";
+import { stayLineText } from "../lib/stay";
 
 /**
  * Adds a stay option under its id, with its Activity line in the same
  * write. The rules refuse a second write to the same id, so when two friends add one listing at once the first keeps
- * "added by" and the second is told it is a duplicate (case 17).
+ * "added by" and the second is told it is a duplicate (case 17). The line
+ * keeps where the stay is, its name, its nights and its price per guest
+ * (stayLineText), so the Feed says what a friend needs (exception 62).
  * Inputs: the trip, the stay id (stayId()), and the option.
  * Output: the write result; "refused" here means the listing is already there.
- * Examples (checked on the emulator): RB adds an Airbnb room → a new card "added by RB" on every phone; "RB added a place: …"
+ * Examples (checked on the emulator): RB adds an Airbnb room → a new card on every phone; the Feed: "RB added a stay in Kuta: Luxury 4BR … · 15–22 Feb · $428 each"
  */
 export function addStay(tripId: string, id: string, option: StayOption): Promise<WriteResult> {
-  const line = activityLine(tripId, { kind: "stay-added", by: option.addedBy, text: option.name, ref: id });
+  const line = activityLine(tripId, { kind: "stay-added", by: option.addedBy, text: stayLineText(option), ref: id });
   return write({ [paths.stayOption(tripId, id)]: option, ...line });
 }
 

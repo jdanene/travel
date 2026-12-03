@@ -21,8 +21,10 @@ interface PinCardProps {
  * A club: its name, its line, then who plays there this season, each night
  * with its date (owner, 1 Dec 2026: "easily see what events are at the
  * club"), and "See in Events". A stay: its name, its area, its nights
- * ("for what days"), "Open listing" when it has an https link, and "See in
- * Stay". A friend's place: its photo, name, note, "Food · added by KA", its
+ * ("for what days"), the price line under them when a friend typed a
+ * price ("$2,140 total · $306 a night · $428 each"), its listing's rating when it has one ("★ 4.88 · 26
+ * reviews", read-only; exception 62), "Open listing" when it has an https
+ * link, and "See in Stay". A friend's place: its photo, name, note, "Food · added by KA", its
  * link ("Open link": an Instagram or TikTok post plays in the card, any
  * other link opens; PlaceCard) and, for the friend who added it or an
  * organizer, "Remove". They
@@ -47,6 +49,8 @@ export function PinCard({ pin, onOpen, onRemove, onNote }: PinCardProps) {
       </span>
       {pin.line && <span className="sub">{pin.line}</span>}
       {pin.when && <span className="pin-when">{pin.when}</span>}
+      {pin.price && <span className="pin-when">{pin.price}</span>}
+      {pin.rating && <span className="sub">{pin.rating}</span>}
       {pin.events && pin.events.length > 0 && (
         <ul className="pin-events" aria-label="Who is playing">
           {pin.events.map((event) => (

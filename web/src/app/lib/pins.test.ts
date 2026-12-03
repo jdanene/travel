@@ -32,8 +32,8 @@ describe("pins", () => {
     const [savaya] = pins({ places: { venues }, parties: { shows: { s1: show }, showTags: { s1: { big: true } } } } as never);
     expect(savaya.events).toEqual([{ id: "s1", when: "Sat 13 Feb", name: "Peggy Gou", tags: ["big"] }]);
     const settled = { options, confirmed: { optionId: "o1", by: "jd", at: 1 } };
-    const [stay] = pins({ dates: settled, places: { areas }, stay: { options: { s1: { ...villa, from: "2027-02-15", to: "2027-02-21" } } } });
-    expect([stay.when, stay.link]).toEqual(["Mon 15 – Sun 21 Feb · 6 nights", "https://www.airbnb.com/rooms/1"]);
+    const [stay] = pins({ dates: settled, places: { areas }, stay: { options: { s1: { ...villa, from: "2027-02-15", to: "2027-02-21", rating: 4.88, reviewCount: 26, price: 2140 } } } });
+    expect([stay.when, stay.price?.replace(/\u00a0/g, " "), stay.link, stay.rating]).toEqual(["Mon 15 – Sun 21 Feb · 6 nights", "$2,140 total · $357 a night", "https://www.airbnb.com/rooms/1", "★ 4.88 · 26 reviews"]);
   });
 
   it("pins a friend's place with no event anywhere", () => {

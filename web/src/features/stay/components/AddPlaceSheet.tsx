@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { DateField } from "../../../components/Calendar";
 import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
-import { readLink, type ReadLink } from "../../../lib/reader";
+import { readLink, roomFacts, type ReadLink } from "../../../lib/reader";
 import type { Area, StayOption } from "../../../types/trip";
-import { listingLink, stayId } from "../lib/stay";
+import { datesAndGuests, isAirbnb, listingLink, ratingLine, readPrice, roomLine, stayId } from "../lib/stay";
 import { scenery } from "./scenery";
 
 interface AddPlaceSheetProps {
@@ -45,9 +45,23 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  * "Add to Bali" works with a name alone. Any city is allowed (owner, 24
  * Nov 2026); the dates are optional, picked on the shared calendar (any
  * day, opening on the season's first month), and check-out is never before check-in.
+ * An Airbnb link fills check-in, check-out and "Guests" from its own
+ * check_in, check_out and guests (datesAndGuests), as days typed by hand,
+ * even outside the trip's season; the friend may change them before
+ * adding. "Guests" shows for an Airbnb link only. The reader's rooms and
+ * rating show under the name when it found them (design exception 62);
+ * when the reader is down, everything can still be typed, as before.
+ * "Price for the stay (optional)" sits beside "Guests" (under it on a
+ * phone), for any link: the total in US dollars, typed, because no site's
+ * page gives it (readPrice). A price it cannot read gets "Type the total in
+ * dollars, like 2140" when the friend leaves the field or adds, and the
+ * place is not added until it is fixed or cleared. A stay has no edit path
+ * yet, so the price is set here only.
  * Examples (checked on the emulator against the deployed reader):
  *   an Airbnb room       → its photo, name, "area · sleeps N · added by you", "Add to Bali"
+ *   an Airbnb room with check_in, check_out and guests=5 (not yet checked on screen) → the two days and "Guests" 5 filled in; with a reader of exception 62, "4 bedrooms · 4 beds · 3 baths · ★ 4.88 · 26 reviews"
  *   a Booking.com hotel  → "Add the name and area.", the Name, Area and Sleeps inputs
+ *   "about 2k" in the price, then Tab → "Type the total in dollars, like 2140" (seen at 390 px, 1 Dec 2026); "$2,140" → saved as 2140 (readPrice test)
  *   "Add" in the Koh Phangan group → the sheet opens with Koh Phangan picked
  */
 export function AddPlaceSheet({ open, destinations, cities, city: startCity, startMonth, areas, known, memberId, onClose, onAdd, onShow }: AddPlaceSheetProps) {
@@ -59,6 +73,10 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
   const [reading, setReading] = useState<Reading>({ state: "idle" });
   const [name, setName] = useState("");
   const [sleeps, setSleeps] = useState("");
+  const [guests, setGuests] = useState("");
+  const [price, setPrice] = useState("");
+  /** True once the friend has left the price field or pressed Add: the refusal waits until then, so typing "2,1" on the way to "2,140" is not told off. */
+  const [priceChecked, setPriceChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   // Each opening starts on the city it was opened from (owner, 24 Nov 2026: "we are at the city.. it should auto show city"); a pill still changes it.
   useEffect(() => {
@@ -79,6 +97,12 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
   const finalArea = readArea || place;
   const typedSleeps = Number.parseInt(sleeps, 10);
   const finalSleeps = found?.sleeps ?? (typedSleeps >= 1 && typedSleeps <= 50 ? typedSleeps : undefined);
+  const airbnb = url !== null && isAirbnb(url);
+  const typedGuests = Number.parseInt(guests, 10);
+  const finalGuests = airbnb && typedGuests >= 1 && typedGuests <= 50 ? typedGuests : undefined;
+  const finalPrice = readPrice(price);
+  const facts = found ? roomFacts(found) : {};
+  const foundLine = [roomLine({ bedrooms: facts.bedrooms, beds: facts.beds, baths: facts.baths }), ratingLine(facts)].filter(Boolean).join(" · ");
 
   const reset = () => {
     setText("");
@@ -88,6 +112,9 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
     setFrom("");
     setTo("");
     setSleeps("");
+    setGuests("");
+    setPrice("");
+    setPriceChecked(false);
     setSaving(false);
   };
   const close = () => {
@@ -104,6 +131,13 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
       close();
       return onShow(id);
     }
+    // The link's own nights and guests, as if typed; whatever it does not carry stays as it was.
+    const carried = datesAndGuests(link);
+    if (carried.from) {
+      setFrom(carried.from);
+      setTo(carried.to ?? "");
+    }
+    if (carried.guests) setGuests(String(carried.guests));
     const href = link.href;
     setReading({ state: "reading", url: href });
     void readLink(href).then((result) =>
@@ -113,6 +147,7 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
 
   const add = async () => {
     if (!url || !finalName || !place || !datesOk) return;
+    if (finalPrice === null) return setPriceChecked(true);
     setSaving(true);
     const id = stayId(url.href);
     const option: StayOption = {
@@ -126,6 +161,9 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
       ...(from ? { from } : {}),
       ...(from && to ? { to } : {}),
       ...(finalSleeps ? { sleeps: finalSleeps } : {}),
+      ...(finalGuests ? { guests: finalGuests } : {}),
+      ...(finalPrice ? { price: finalPrice } : {}),
+      ...facts,
       ...(found?.photoUrl ? { photoUrl: found.photoUrl } : {}),
     };
     const added = await onAdd(id, option);
@@ -187,6 +225,31 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
           Check-out is after check-in.
         </p>
       )}
+      <div className="stay-numbers">
+        {airbnb && (
+          <label className="field">
+            <small>Guests (optional)</small>
+            <input value={guests} onChange={(event) => setGuests(event.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" autoComplete="off" />
+          </label>
+        )}
+        <label className="field">
+          <small>Price for the stay (optional)</small>
+          <input
+            value={price}
+            onChange={(event) => setPrice(event.target.value.slice(0, 20))}
+            onBlur={() => setPriceChecked(true)}
+            inputMode="decimal"
+            autoComplete="off"
+            aria-invalid={priceChecked && finalPrice === null}
+            aria-describedby={priceChecked && finalPrice === null ? "stay-price-error" : undefined}
+          />
+        </label>
+      </div>
+      {priceChecked && finalPrice === null && (
+        <p id="stay-price-error" className="field-error" role="alert">
+          Type the total in dollars, like 2140
+        </p>
+      )}
       {reading.state === "reading" && <div className="place-preview" aria-busy="true" aria-label="Reading the link" />}
       {reading.state === "read" && (
         <>
@@ -206,6 +269,7 @@ export function AddPlaceSheet({ open, destinations, cities, city: startCity, sta
               </label>
             </>
           )}
+          {foundLine && <p className="sub place-found">{foundLine}</p>}
           {found?.sleeps ? null : (
             <label className="field">
               <small>Sleeps</small>

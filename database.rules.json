@@ -114,6 +114,20 @@
               "area": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
               "sleeps": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
               "photoUrl": { ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().beginsWith('https://')" },
+              /* What the friend means to book for, and what an Airbnb room's page states (design exception 62); each is optional. */
+              "guests": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+              /* The total for the whole stay in whole US dollars, as the friend typed it (exception 62). */
+              "price": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+              "bedrooms": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+              "beds": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100 && newData.val() % 1 === 0" },
+              "baths": { ".validate": "newData.isNumber() && newData.val() >= 0.5 && newData.val() <= 50 && (newData.val() * 2) % 1 === 0" },
+              "rating": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5" },
+              "reviewCount": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+              "isNew": { ".validate": "newData.val() === true" },
+              /* Up to six of the room's own pictures, stored as a list (keys 0 to 5). */
+              "photos": {
+                "$photo": { ".validate": "$photo.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 500 && newData.val().beginsWith('https://a0.muscache.com/')" }
+              },
               "addedBy": { ".validate": "newData.isString()" },
               "at": { ".validate": "newData.isNumber()" },
               "$other": { ".validate": false }
