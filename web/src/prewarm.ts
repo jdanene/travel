@@ -2,6 +2,7 @@ import { get, goOffline, ref } from "firebase/database";
 import { database, signIn } from "./lib/firebase";
 import * as paths from "./lib/paths";
 import { saveSnapshot } from "./lib/snapshot";
+import { unmarkOnLeave } from "./lib/socketMark";
 import type { Trip } from "./types/trip";
 
 /**
@@ -27,7 +28,8 @@ async function prewarm(tripId: unknown): Promise<void> {
   try {
     const signedIn = await signIn();
     if (!signedIn.ok) return;
-    const snapshot = await get(ref(database, paths.trip(tripId)));
+    // A tap during the read is no network failure, so the trip page still starts on the socket (lib/socketMark.ts).
+    const snapshot = await unmarkOnLeave(() => get(ref(database, paths.trip(tripId))));
     // The splash prerenders the trip page once it can draw from this (public/assets/hype.js).
     if (snapshot.exists() && saveSnapshot(tripId, signedIn.uid, snapshot.val() as Trip))
       window.dispatchEvent(new CustomEvent("travel:snapshot", { detail: tripId }));
