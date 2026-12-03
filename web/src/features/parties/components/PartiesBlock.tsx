@@ -270,9 +270,8 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
             return (
               <CityFold
                 key={destination}
-                city={destination}
-                name={destinationNames[destination]?.name ?? destination}
-                count={venueGroups.reduce((sum, venue) => sum + venue.shows.length, 0)}
+                id={`city-${destination}`}
+                head={<CityHead name={destinationNames[destination]?.name ?? destination} count={venueGroups.reduce((sum, venue) => sum + venue.shows.length, 0)} />}
                 open={isOpen}
                 onToggle={() => cities.fold([destination], !isOpen)}
               >
@@ -465,6 +464,23 @@ function VenueHead({ icon, name, area, line }: { icon: string | undefined; name:
         {area && <span className="sub"> · {area}</span>}
         {line && <span className="venue-line">{line}</span>}
       </span>
+    </>
+  );
+}
+
+/**
+ * What an Events city's row says before its chevron (CityFold): its name,
+ * and how many events the filters leave it.
+ *
+ * Inputs: name — the city; count — its events under the filters.
+ * Output: the two parts of the row.
+ * Examples (checked on the emulator at 390 px): Bali, 9 → "Bali", "9 events"; one event → "1 event"
+ */
+function CityHead({ name, count }: { name: string; count: number }) {
+  return (
+    <>
+      <span className="city-name">{name}</span>
+      <span className="sub">{count === 1 ? "1 event" : `${count} events`}</span>
     </>
   );
 }
