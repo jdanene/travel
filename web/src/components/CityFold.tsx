@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Icon } from "../../../components/Icon";
-import { buzz } from "../../../lib/buzz";
-import type { DestinationId } from "../../../types/trip";
+import { Icon } from "./Icon";
+import { buzz } from "../lib/buzz";
+import type { DestinationId } from "../types/trip";
+import "./CityFold.css";
 
-/** How long a city takes to open or close, as in Parties.css; the same as the home page's modules. */
+/** How long a city takes to open or close, as in CityFold.css; the same as the home page's modules. */
 export const FOLD_MS = 220;
 
 interface CityFoldProps {

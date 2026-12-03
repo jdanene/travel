@@ -16,7 +16,7 @@ import { lastSeason, lastSeasonRest, lastYearLines } from "../lib/lastYear";
 import { EVENTS_WINDOW } from "../lib/window";
 import { byPlaceVenueDate, venueKey, type KnownVenue, type ListedShow } from "../lib/shows";
 import { AddPartySheet } from "./AddPartySheet";
-import { CityFold, FOLD_MS } from "./CityFold";
+import { CityFold, FOLD_MS } from "../../../components/CityFold";
 import { ClubSheet } from "./ClubSheet";
 import { CountryChips, EventsFilterChips, useEventsCountry, type OpenCities } from "./EventsFilter";
 import { LastSeason, LastYearLine } from "./LastYearLine";
