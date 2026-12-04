@@ -96,3 +96,19 @@ export async function confirmDates(
 export function undoDates(tripId: string, by: MemberId): Promise<WriteResult> {
   return write({ [paths.datesConfirmed(tripId)]: null, ...activityLine(tripId, { kind: "dates-changed", by }) });
 }
+
+/**
+ * Saves the itinerary under the confirmed dates, or removes it, for
+ * everyone (design exception 67). Only an organizer may, under their own
+ * member; when two organizers save at once, the last write wins and both
+ * phones show it. Nothing retries.
+ * Inputs: the trip, the words (checked by checkItinerary first; "" removes
+ * the itinerary), and the organizer's member.
+ * Output: the write result.
+ * Examples (checked on the emulator):
+ *   RB saves "🌴 Bali (6 nights)" → dates/itinerary { text: "🌴 Bali (6 nights)", by: "rb", at }
+ *   RB saves ""                   → dates/itinerary removed; "Add the itinerary" again
+ */
+export function saveItinerary(tripId: string, text: string, by: MemberId): Promise<WriteResult> {
+  return write({ [paths.itinerary(tripId)]: text ? { text, by, at: Date.now() } : null });
+}

@@ -68,6 +68,15 @@ export interface Dates {
   answers?: Record<string, Record<MemberId, Answer>>;
   /** replaces: the `at` of the confirm this one took the place of, from "Change the dates" (exception 61). */
   confirmed?: Confirmation & { optionId: string; replaces?: number };
+  /** The plan an organizer typed under the confirmed dates (exception 67); kept while the crew votes again. */
+  itinerary?: Itinerary;
+}
+
+/** The itinerary as typed: 1 to 1000 characters, one line per line; by is the organizer's member. */
+export interface Itinerary {
+  text: string;
+  by: MemberId;
+  at: number;
 }
 
 export interface StayOption {

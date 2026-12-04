@@ -14,6 +14,7 @@ import { TextCrew } from "../features/crew/components/TextCrew";
 import { YourReply } from "../features/crew/components/YourReply";
 import { Activity } from "../features/activity/components/Activity";
 import { DatesModule } from "../features/dates/components/DatesModule";
+import { Itinerary } from "../features/dates/components/Itinerary";
 import { confirmedDates } from "../features/dates/lib/dates";
 import { StayModule } from "../features/stay/components/StayModule";
 import { LinksModule } from "../features/links/components/LinksModule";
@@ -159,6 +160,7 @@ function ReadyPage({
             trip={trip}
             memberId={crew.memberId}
             canChangeDates={crew.isOrganizer}
+            itinerary={<Itinerary tripId={tripId} itinerary={trip.dates?.itinerary} editor={crew.isOrganizer ? crew.memberId : null} />}
             crew={
               you && (
                 <CrewTitle

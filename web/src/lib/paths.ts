@@ -46,6 +46,9 @@ export const answer = (tripId: string, optionId: string, memberId: string) =>
 /** The confirmed date option. */
 export const datesConfirmed = (tripId: string) => `trips/${tripId}/dates/confirmed`;
 
+/** The itinerary an organizer writes under the confirmed dates (design exception 67). */
+export const itinerary = (tripId: string) => `trips/${tripId}/dates/itinerary`;
+
 /** One stay option. */
 export const stayOption = (tripId: string, stayId: string) => `trips/${tripId}/stay/options/${stayId}`;
 

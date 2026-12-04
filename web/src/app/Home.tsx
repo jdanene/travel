@@ -20,6 +20,8 @@ interface HomeProps {
   crew?: ReactNode;
   /** An organizer's device: "Change the dates" shows under the confirmed dates. */
   canChangeDates?: boolean;
+  /** The itinerary under the stamp (exception 67); shown only while dates are confirmed. */
+  itinerary?: ReactNode;
   /** The Feed card, below the module buttons. It gets openModule, so a line can open its module. */
   lead?: (openModule: (id: ModuleId) => void) => ReactNode;
   /**
@@ -49,7 +51,9 @@ interface HomeProps {
  * confirmed they show as a stamp under the trip's title, and the column has
  * no Dates button; a call to open Dates scrolls to the stamp. An organizer
  * sees "Change the dates" under the stamp, which opens the module, first in
- * the column, until it is closed again (exception 61).
+ * the column, until it is closed again (exception 61). The itinerary sits
+ * between the stamp and "Change the dates" while the dates are confirmed,
+ * and waits, kept, while the crew votes (exception 67).
  * Examples (checked on the emulator at 375 px against 12/2 and 12/3, and at 1650 px):
  *   dates open      → Dates "Tap to answer", Events, Links, Map; no Stay
  *   tap "Potential dates" → it eases open at the top of the window; tap again, or another module, and it eases shut
@@ -58,8 +62,9 @@ interface HomeProps {
  *   dates confirmed on another phone → the Potential dates button goes; the stamp "MON 15 FEB – MON 15 MAR", "28 NIGHTS · 4 WEEKS" comes down under the title
  *   an organizer taps "Change the dates" → "Trip dates" opens first in the column, with the options
  *   a Feed line about the dates, once confirmed → the page scrolls to the stamp
+ *   "Open the vote again" → the itinerary goes with the stamp; a new confirm brings both back
  */
-export function Home({ trip, memberId, crew, canChangeDates = false, lead, content }: HomeProps) {
+export function Home({ trip, memberId, crew, canChangeDates = false, itinerary, lead, content }: HomeProps) {
   const [open, setOpen] = useState<ModuleId | null>(null);
   // The fold that stands open (one frame behind `open`, so the browser draws it shut first), and the one still closing.
   const [shownId, setShownId] = useState<ModuleId | null>(null);
@@ -136,6 +141,7 @@ export function Home({ trip, memberId, crew, canChangeDates = false, lead, conte
   return (
     <div className="split" ref={page}>
       <FlyerHead info={trip.info} photo="short" dates={dates}>
+        {dates && itinerary}
         {canChangeDates && dates && (
           <button
             type="button"

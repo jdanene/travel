@@ -132,3 +132,52 @@ export function confirmedDates(dates: Dates | undefined): TripDates | null {
   const { from, to } = dates!.options![optionId];
   return { from, to };
 }
+
+/** The longest itinerary, in characters as the browser and the rules count them (an emoji counts two). */
+export const ITINERARY_MAX = 1000;
+
+/** What leaving the itinerary's box does: nothing, save these words, or remove the itinerary. */
+export type ItineraryChange = { kind: "none" } | { kind: "save"; text: string } | { kind: "remove" };
+
+/**
+ * Decides what leaving the itinerary's box does (design exception 67). The
+ * words are kept as typed, line by line; only the blank space at the very
+ * start and end goes, so a stray return never becomes an empty last line.
+ *
+ * Inputs: draft — what the box holds; saved — the stored text, "" when
+ * there is none.
+ * Output: { kind: "none" } when nothing changed (no write), { kind:
+ * "remove" } when the box was cleared, or { kind: "save", text }.
+ * Examples:
+ *   "🌴 Bali (6 nights)\n", saved ""                  → { kind: "save", text: "🌴 Bali (6 nights)" }
+ *   "  \n ", saved "🌴 Bali (6 nights)"               → { kind: "remove" }
+ *   "🌴 Bali (6 nights)  ", saved "🌴 Bali (6 nights)" → { kind: "none" }
+ */
+export function checkItinerary(draft: string, saved: string): ItineraryChange {
+  const text = draft.trim();
+  if (text === saved) return { kind: "none" };
+  return text === "" ? { kind: "remove" } : { kind: "save", text };
+}
+
+/** A leading emoji: a pictograph with its modifiers and joined parts, or a flag (two regional letters). */
+const LEAD_EMOJI = /^(\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic}️?)*|\p{Regional_Indicator}{2})\s*/u;
+
+/**
+ * Splits the itinerary into its lines, each with its leading emoji apart,
+ * so the page can hang the emoji and wrap a long line under its words, as
+ * the mock draws it (`.m1-plan .ln .e`).
+ *
+ * Inputs: text — the stored itinerary.
+ * Output: one { lead, words } per line, in order; lead is "" for a line
+ * that does not start with an emoji, and a blank line is { "", "" }.
+ * Examples:
+ *   "🌴 Bali (6 nights)\nBangkok"    → [{ lead: "🌴", words: "Bali (6 nights)" }, { lead: "", words: "Bangkok" }]
+ *   "🏝️Phuket"                        → [{ lead: "🏝️", words: "Phuket" }]
+ *   "16 Feb: Bali"                    → [{ lead: "", words: "16 Feb: Bali" }] (a digit is no emoji)
+ */
+export function itineraryLines(text: string): Array<{ lead: string; words: string }> {
+  return text.split(/\r?\n/).map((line) => {
+    const lead = LEAD_EMOJI.exec(line);
+    return lead ? { lead: lead[1], words: line.slice(lead[0].length) } : { lead: "", words: line };
+  });
+}
