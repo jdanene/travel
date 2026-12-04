@@ -1,4 +1,9 @@
+import { idFromName } from "../../../lib/ids";
 import type { Member, MemberId, Reply } from "../../../types/trip";
+import type { Person } from "../api/crew";
+
+/** The longest name the rules accept, in JavaScript characters (an emoji counts two). */
+export const MAX_NAME = 24;
 
 /**
  * Whether a friend has joined the trip: their reply is "I'm in" or "Maybe".
@@ -60,4 +65,79 @@ export function repliedLine(expected: Record<MemberId, string>, members: Record<
   const replied = Object.keys(members).length;
   if (Object.keys(expected).length === 0) return `${replied} replied`;
   return `${replied} of ${replied + notReplied(expected, members).length} replied`;
+}
+
+/** What checkName() says of a new name: the name to save, or why nothing is saved. */
+export type NameCheck = { ok: true; name: string } | { ok: false; why: "unchanged" | "empty" | "long" | "taken" };
+
+/**
+ * Checks a member's new name before it is saved, so two friends never
+ * share one name and a save that changes nothing writes nothing. The rules
+ * check only the length; this is the one place that knows the rest.
+ *
+ * Inputs: typed — the name as typed; memberId — the member renamed;
+ * members and expected — the crew, as in notReplied(). Names compare
+ * trimmed and without regard to case. A friend who has not replied keeps
+ * their name: nobody else may take it.
+ * Output: { ok: true, name } with the name trimmed, or { ok: false, why }:
+ * "unchanged" (the same name, so close with no write), "empty", "long"
+ * (over MAX_NAME) or "taken".
+ * Examples (each is a test in crew.test.ts):
+ *   RB types "  Robert "              → { ok: true, name: "Robert" }
+ *   RB types "RB "                    → { ok: false, why: "unchanged" }
+ *   RB types "lc" while LC has not replied → { ok: false, why: "taken" }
+ *   RB types "rb"                     → { ok: true, name: "rb" } (only the case changes; RB is not taken by RB)
+ */
+export function checkName(
+  typed: string,
+  memberId: MemberId,
+  members: Record<MemberId, Member>,
+  expected: Record<MemberId, string>,
+): NameCheck {
+  const name = typed.trim();
+  if (name === members[memberId]?.name) return { ok: false, why: "unchanged" };
+  if (name.length === 0) return { ok: false, why: "empty" };
+  if (name.length > MAX_NAME) return { ok: false, why: "long" };
+  const others = [
+    ...Object.entries(members).filter(([id]) => id !== memberId).map(([, member]) => member.name),
+    ...notReplied(expected, members).map((friend) => friend.name),
+  ];
+  return others.some((other) => sameName(other, name)) ? { ok: false, why: "taken" } : { ok: true, name };
+}
+
+/**
+ * Finds who a name typed in the join sheet belongs to. A member's id never
+ * changes when the member is renamed, so the id made from a typed name may
+ * belong to someone now called something else; the typed name then gets a
+ * fresh id, and the renamed friend keeps their place.
+ *
+ * Inputs: typed — the name as typed, at most MAX_NAME characters once
+ * trimmed; members and expected — the crew, as in notReplied().
+ * Output: the friend to join as: a member or an expected friend with that
+ * name (or that spelling of it), else a new friend with the typed name.
+ * Examples (each is a test in crew.test.ts):
+ *   "  lc " with LC expected            → { id: "lc", name: "LC" }
+ *   "robert" after RB became "Robert"   → { id: "rb", name: "Robert" }
+ *   "RB" after RB became "Robert"       → { id: "rb-2", name: "RB" }
+ */
+export function joinAs(typed: string, members: Record<MemberId, Member>, expected: Record<MemberId, string>): Person {
+  const name = typed.trim();
+  const member = Object.entries(members).find(([, one]) => sameName(one.name, name));
+  if (member) return { id: member[0], name: member[1].name };
+  const friend = notReplied(expected, members).find((one) => sameName(one.name, name));
+  if (friend) return friend;
+  const id = idFromName(name);
+  const held = members[id];
+  if (!held) return { id, name: expected[id] ?? name };
+  // Another spelling of a member's own name ("R.B." for "RB") is still that member.
+  if (idFromName(held.name) === id) return { id, name: held.name };
+  let n = 2;
+  const fresh = () => `${id.slice(0, 37).replace(/-+$/, "")}-${n}`;
+  while (members[fresh()] || expected[fresh()]) n++;
+  return { id: fresh(), name };
+}
+
+/** Whether two names are one name: the same once trimmed, in any case. */
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 }

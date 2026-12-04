@@ -92,14 +92,16 @@ export function comeBack(tripId: string, uid: string, memberId: MemberId): Promi
 
 /**
  * Saves a member's reply; a new reply replaces the old one (case 7). It
- * writes the three fields one by one, so the member's photo stays. The
+ * writes the fields one by one, so the member's photo stays. The name goes
+ * only with a first reply: later, this device may hold an old name, and
+ * the organizer's rename must not be undone by a reply (exception 66). The
  * Activity line goes in the same write: "joined" for a first reply,
  * "reply-changed" for a different one, none for the same reply again.
  * Inputs: the trip, the member, the member's name, the reply, and the
  * member's record before this reply (null for a first reply).
  * Output: the write result.
  * Examples (checked on the emulator):
- *   RB taps "Maybe" after "I'm in" → members/rb.reply = "maybe"; RB's photo stays; a "reply-changed" line, text "maybe"
+ *   RB taps "Maybe" after "I'm in" → members/rb.reply = "maybe"; RB's name and photo stay; a "reply-changed" line, text "maybe"
  *   RJ replies for the first time  → members/rj and a "joined" line by rj
  */
 export function saveReply(tripId: string, memberId: MemberId, name: string, reply: Reply, previous: Member | null): Promise<WriteResult> {
@@ -110,7 +112,26 @@ export function saveReply(tripId: string, memberId: MemberId, name: string, repl
       : previous.reply !== reply
         ? activityLine(tripId, { kind: "reply-changed", by: memberId, text: reply })
         : {};
-  return write({ [field("name")]: name, [field("reply")]: reply, [field("at")]: Date.now(), ...line });
+  const first = previous === null ? { [field("name")]: name } : {};
+  return write({ ...first, [field("reply")]: reply, [field("at")]: Date.now(), ...line });
+}
+
+/**
+ * Renames a member. The id stays, so every place that shows the member
+ * reads the new name at once. The member renames itself; an organizer may
+ * rename any member (the rules allow the name and nothing else of theirs).
+ * Check the name with checkName() first: the rules check only its length.
+ *
+ * Inputs: the trip, the member, and the new name, trimmed, 1 to 24 characters.
+ * Output: the write result: "refused" when this device may not rename the
+ * member. With no connection the write waits and lands when it is back.
+ * Examples (checked on the emulator):
+ *   RB's device saves "Robert"         → members/rb/name = "Robert"; the crew sheet and the Feed show "Robert"
+ *   the organizer saves "Rob" for rb   → members/rb/name = "Rob"
+ *   KA's device saves "Bob" for rb     → { ok: false, reason: "refused" }
+ */
+export function rename(tripId: string, memberId: MemberId, name: string): Promise<WriteResult> {
+  return write({ [paths.memberField(tripId, memberId, "name")]: name });
 }
 
 const KEY_STORE = "organizerKey";
