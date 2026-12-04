@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Face, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
-import type { WriteResult } from "../../../lib/db";
 import type { ActivityEntry, ActivityReply, MemberId } from "../../../types/trip";
-import { lineWords, whenLabels, type Draft } from "../lib/lines";
+import { lineWords, whenLabels } from "../lib/lines";
 import { MessageText } from "./Player";
 import { PollBox } from "./Poll";
 
@@ -139,8 +138,8 @@ interface WrittenProps {
   /** True while this device's post waits for the server. */
   sending: boolean;
   onVote: (index: number) => void;
-  /** Saves a poll's new words. */
-  onEdit: (words: Required<Draft>) => Promise<WriteResult>;
+  /** Opens "Edit poll" for this poll. */
+  onEdit: () => void;
   onDelete: () => void;
   /** The reactions row; it takes the "Reply" control on its own line. */
   reactions: (after: ReactNode) => ReactNode;

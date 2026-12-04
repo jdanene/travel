@@ -141,10 +141,11 @@ Paths live in one file, `web/src/lib/paths.ts`. The rules file repeats them; the
     venues    { {venueId}: { name, destination, areaId?, lat, lng, line?, onMap?, big? } }   big: true when international DJs play there (D18); the seed's default only for a show with no big of its own (D19)
     tagNames  { {tag}: name }                  any member makes one; never changes; 1 to 24 characters (D19)
     custom    { {placeId}: { name, kind: "event"|"food"|"beach"|"activity"|"other", destination, lat, lng, link?, addedBy, at } }   a friend's place ("Add to map"); inside the destination's box; the adder or an organizer removes it; no edits
-  activity    { {id}: { kind, by?, at, text?, ref?, options? } }   the Activity list (design exception 25); id from push(); create-only.
+  activity    { {id}: { kind, by?, at, text?, ref?, options?, edited?, editedBy?, rev? } }   the Activity list (design exception 25); id from push(); create-only but a poll's words.
               kind: joined, reply-changed, dates-added, dates-confirmed, dates-changed, stay-added, stay-confirmed, event-added,
               event-in, link-added, place-added, event-found (the events check; no by), post (text 1-1000), poll (text and 2-4 options of 1-100).
               Each action writes its line in its own multi-path write (web/src/lib/activity.ts). The author or an organizer deletes a post or a poll.
+              Any member changes a poll's words (design exception 49) with edited (when), editedBy (its own member) and rev (one higher).
   activityVotes   { {id}: { {memberId}: optionIndex } }      a member's vote on a poll; it can change
   activityReplies { {id}: { {replyId}: { by, at, text } } }  replies under a post or a poll; create-only
 /tripSecrets/{tripId}            no phone can read this branch, except the two nodes below that say so
@@ -167,7 +168,7 @@ Rules, in words:
 - A device writes an answer, a heart, an "in" mark or a reply only under the member its uid points to.
 - A device adds a date option with `addedBy` equal to its member, never over one that exists, with both days inside 1 Feb to 31 Mar 2027 and from not after to. The adder or an organizer removes an option that is not confirmed, with its answers in the same write. The page offers Remove only while nobody but the adder has voted; the rules cannot count votes.
 - A device adds a link and removes its own; an organizer removes any link.
-- A device writes an Activity line once, with `by` equal to its member (an `event-found` line has no `by`); nobody edits a line. The author or an organizer deletes a post or a poll, with its votes and replies in the same write. Votes and replies only under the device's own member.
+- A device writes an Activity line once, with `by` equal to its member (an `event-found` line has no `by`). Nobody edits a line but a poll's words: any member changes them, with `editedBy` equal to its member and `rev` one higher than before (1 when there is none), so of two members who save from the same words the first wins. Who asked, when and how many options never change. The author or an organizer deletes a post or a poll, with its votes and replies in the same write. Votes and replies only under the device's own member.
 - An organizer confirms dates or a stay only where none is confirmed, or undoes the confirm; so the first of two organizers wins.
 - A device adds a stay option or a show with `addedBy` equal to its member. It edits or removes a show only when it added it, or when it is an organizer.
 - Only an organizer writes `dates/confirmed`, `stay/locks`, `stay/lockRev`, `crew/organizers`, and removes `stay/confirmed`; a lock write sets `stay/lockRev` one higher than it was. A device becomes an organizer when its claim holds a key that exists, or when it is signed in with a verified email that is on `tripSecrets/{tripId}/admins`.

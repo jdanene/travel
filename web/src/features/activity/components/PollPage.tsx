@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Notice } from "../../../components/Notice";
 import type { ActivityEntry, MemberId } from "../../../types/trip";
-import { editPoll, vote } from "../api/activity";
+import { vote } from "../api/activity";
 import { Head, Who, type Viewer } from "./Entries";
-import { PollBox } from "./Poll";
+import { EditPoll, PollBox } from "./Poll";
 import "./Activity.css";
 
 interface PollPageProps {
@@ -22,6 +22,9 @@ interface PollPageProps {
  * name of who asked. A visitor sees no friend's face, name or vote, as the
  * link may be forwarded (exception 33).
  *
+ * The page holds "Edit poll", so a member's sheet stays open with its words
+ * when the poll is deleted under it.
+ *
  * Inputs: the trip, the poll's id, its line and votes, and the viewer or null.
  * Output: the card; or one notice when the poll is gone.
  * Examples (checked on the emulator at 390 px and 1650 px):
@@ -32,7 +35,16 @@ interface PollPageProps {
  */
 export function PollPage({ tripId, pollId, entry, votes, viewer }: PollPageProps) {
   const [problem, setProblem] = useState(false);
-  if (entry?.kind !== "poll" || !entry.options) return <Notice>This poll was removed.</Notice>;
+  // The poll as it was when "Edit poll" opened. The sheet is the second child of both returns, so it keeps its words when the card turns into the notice.
+  const [opened, setOpened] = useState<ActivityEntry | null>(null);
+  const editor = opened && viewer && <EditPoll tripId={tripId} id={pollId} memberId={viewer.memberId} opened={opened} now={entry} votes={votes} onClose={() => setOpened(null)} />;
+  if (entry?.kind !== "poll" || !entry.options)
+    return (
+      <>
+        <Notice>This poll was removed.</Notice>
+        {editor}
+      </>
+    );
 
   const box = (
     <PollBox
@@ -42,25 +54,28 @@ export function PollPage({ tripId, pollId, entry, votes, viewer }: PollPageProps
       votes={votes}
       viewer={viewer}
       onVote={(index) => viewer && void vote(tripId, pollId, viewer.memberId, index).then((result) => setProblem(!result.ok))}
-      onEdit={(words) => editPoll(tripId, pollId, words)}
+      onEdit={() => setOpened(entry)}
     />
   );
   return (
-    <section className="feedcard poll-page" aria-label="Poll">
-      {viewer ? (
-        <div className="row">
-          <Who viewer={viewer} id={entry.by} />
-          <div className="row-body">
-            <Head name={entry.by ? (viewer.names[entry.by] ?? entry.by) : ""} at={entry.at} viewer={viewer} />
+    <>
+      <section className="feedcard poll-page" aria-label="Poll">
+        {viewer ? (
+          <div className="row">
+            <Who viewer={viewer} id={entry.by} />
+            <div className="row-body">
+              <Head name={entry.by ? (viewer.names[entry.by] ?? entry.by) : ""} at={entry.at} viewer={viewer} />
+            </div>
           </div>
-        </div>
-      ) : null}
-      {box}
-      {problem && (
-        <p className="msg-error" role="alert">
-          That did not save. Try again.
-        </p>
-      )}
-    </section>
+        ) : null}
+        {box}
+        {problem && (
+          <p className="msg-error" role="alert">
+            That did not save. Try again.
+          </p>
+        )}
+      </section>
+      {editor}
+    </>
   );
 }

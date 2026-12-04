@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { newActivityId } from "../../../lib/activity";
 import type { ActivityEntry, ActivityReactions, ActivityReply, MemberId } from "../../../types/trip";
-import { editPoll, post, postGif, react, remove, reply, vote, removeReply } from "../api/activity";
+import { post, postGif, react, remove, reply, vote, removeReply } from "../api/activity";
 import type { KlipyItem } from "../lib/klipy";
 import type { Draft } from "../lib/lines";
 import { lineWords, whenLabels } from "../lib/lines";
@@ -9,6 +9,7 @@ import { reactionKey } from "../lib/reactions";
 import { Composer, type ReplyTarget } from "./Composer";
 import { LineRow, Written, type ThreadProps, type Viewer } from "./Entries";
 import { ReactionPicker } from "./Pickers";
+import { EditPoll } from "./Poll";
 import { ReactionRow } from "./ReactionRow";
 import "./Activity.css";
 
@@ -79,6 +80,8 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  // The poll whose "Edit poll" is open, as it was when it opened. The Feed holds it, so the sheet outlives a poll deleted under it.
+  const [editing, setEditing] = useState<{ id: string; opened: ActivityEntry } | null>(null);
   // The threads this friend folded with "Hide replies" (every other one is open), and the line the message bar answers (reply mode), by line id.
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = useCallback((id: string, open: boolean) => {
@@ -101,8 +104,10 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
   const keepFrom = useRef<{ height: number; top: number } | null>(null);
   const now = useMinuteClock();
 
-  // Oldest first, as a chat reads.
+  // Oldest first, as a chat reads. A line with no kind or time is never drawn: it is this device's own edit of a poll
+  // deleted meanwhile, which the SDK shows on its own until the server refuses it.
   const ids = Object.entries(entries ?? {})
+    .filter(([, entry]) => entry.kind !== undefined && typeof entry.at === "number")
     .sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1))
     .map(([id]) => id);
   // A new line never pushes the oldest drawn one out of the window, so a video playing in it keeps playing (exception 36).
@@ -332,7 +337,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
                           thread={threadOf(id)}
                           sending={sending.has(id)}
                           onVote={(index) => void vote(tripId, id, memberId, index).then(report)}
-                          onEdit={(words) => editPoll(tripId, id, words)}
+                          onEdit={() => setEditing({ id, opened: entry })}
                           onDelete={() => void remove(tripId, id).then(report)}
                           reactions={reactionsOf(id)}
                         />
@@ -386,6 +391,9 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
           setPicking(null);
         }}
       />
+      {editing && (
+        <EditPoll tripId={tripId} id={editing.id} memberId={memberId} opened={editing.opened} now={entries?.[editing.id]} votes={votes?.[editing.id]} onClose={() => setEditing(null)} />
+      )}
     </section>
   );
 }

@@ -252,20 +252,29 @@ describe("database rules", () => {
     await assertSucceeds(set(ref(a, paths.activityEntry(T, "q1")), { kind: "poll", by: "alice", at: 1, text: "Villa or hotel?", options: ["Villa", "Hotel"] }));
   });
 
-  it("29b. lets a poll's author change its words only, and refuses another friend, an organizer, or another option", async () => {
-    const edit = (words: { text?: string; options?: string[]; at?: number }) => ({
-      ...(words.at ? { [`${paths.activityEntry(T, "q1")}/at`]: words.at } : {}),
-      [paths.pollField(T, "q1", "text")]: words.text ?? "Villa or a hotel?",
-      [paths.pollField(T, "q1", "options")]: words.options ?? ["A villa", "Hotel"],
-      [paths.pollField(T, "q1", "edited")]: 5,
+  it("29b. lets any member change a poll's words as itself, one revision at a time, and refuses a visitor, a stale save, or a change to who asked, when or how many options", async () => {
+    // The organizer's poll, edited before editors and revisions were stored.
+    const entry = paths.activityEntry(T, "q4");
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), entry), { kind: "poll", by: "olga", at: 1, text: "Villa?", options: ["Villa", "Hotel"], edited: 2 }));
+    const edit = (editor: string, rev: number | null, extra: object = {}) => ({
+      [paths.pollField(T, "q4", "text")]: "Villa or a hotel?",
+      [paths.pollField(T, "q4", "options")]: ["A villa", "Hotel"],
+      [paths.pollField(T, "q4", "edited")]: 5,
+      [paths.pollField(T, "q4", "editedBy")]: editor,
+      [paths.pollField(T, "q4", "rev")]: rev,
+      ...extra,
     });
-    await assertFails(update(ref(db("uid-b")), edit({})));
-    await assertFails(update(ref(db("uid-o")), edit({})));
-    await assertFails(update(ref(db("uid-a")), edit({ options: ["Villa", "Hotel", "Hostel"] })));
-    await assertFails(update(ref(db("uid-a")), edit({ text: "" })));
-    await assertFails(update(ref(db("uid-a")), edit({ at: 9 })));
+    await assertFails(update(ref(db("uid-x")), edit("xena", 1)));
+    await assertFails(update(ref(db("uid-b")), edit("carl", 1)));
+    await assertFails(update(ref(db("uid-b")), edit("bob", 1, { [`${entry}/by`]: "bob" })));
+    await assertFails(update(ref(db("uid-b")), edit("bob", 1, { [`${entry}/at`]: 9 })));
+    await assertFails(update(ref(db("uid-b")), edit("bob", 1, { [paths.pollField(T, "q4", "options")]: ["A", "B", "C"] })));
+    await assertFails(update(ref(db("uid-b")), edit("bob", null)));
+    await assertFails(update(ref(db("uid-b")), edit("bob", 2)));
     await assertFails(set(ref(db("uid-a"), paths.pollField(T, "p1", "edited")), 5));
-    await assertSucceeds(update(ref(db("uid-a")), edit({})));
+    await assertSucceeds(update(ref(db("uid-b")), edit("bob", 1)));
+    await assertFails(update(ref(db("uid-c")), edit("carl", 1)));
+    await assertSucceeds(update(ref(db("uid-c")), edit("carl", 2)));
   });
 
   it("30. lets a member vote and reply under its own member, change its vote, and refuses under another", async () => {

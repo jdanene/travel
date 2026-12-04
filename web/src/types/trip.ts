@@ -260,8 +260,8 @@ export type ActivityKind =
 
 /**
  * One line in the Activity list: trips/{tripId}/activity/{id}, id from
- * push(), so ids sort by time. Only a poll's words are ever edited, by its
- * author; a post or a poll may be deleted by its author or an organizer.
+ * push(), so ids sort by time. Only a poll's words are ever edited, by any
+ * member; a post or a poll may be deleted by its author or an organizer.
  */
 export interface ActivityEntry {
   kind: ActivityKind;
@@ -278,8 +278,16 @@ export interface ActivityEntry {
   ref?: string;
   /** A poll's 2 to 4 options. Their number and order never change, so a vote (an index) stays on its option. */
   options?: string[];
-  /** When the author last changed a poll's words; absent on a poll never edited. */
+  /** When a member last changed a poll's words; absent on a poll never edited. */
   edited?: number;
+  /** Who last changed a poll's words; absent on a poll never edited, or edited before 3 Dec 2026. */
+  editedBy?: MemberId;
+  /**
+   * How many times a poll's words have changed since 3 Dec 2026. Each edit
+   * writes one more, so of two members who save from the same words the
+   * first saves and the rules refuse the second. Absent means 0.
+   */
+  rev?: number;
   /** A GIF or sticker post: the picture's https address on KLIPY's media host (a post with a GIF needs no text). */
   gif?: string;
   /** The GIF's size in px, so the feed keeps its place before it loads. */

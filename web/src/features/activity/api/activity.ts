@@ -35,18 +35,29 @@ export function vote(tripId: string, id: string, memberId: MemberId, index: numb
 
 /**
  * Changes a poll's words: its question and its options, in one write with
- * the time of the edit (owner, 1 Dec 2026: "edit the text in polls"). Only
- * its author may. The options keep their number and order, so every vote
- * stays on its option.
- * Inputs: the trip, the poll's id, and words that checkPoll() accepted, with as many options as the poll has.
- * Output: the write result; "refused" for anyone but the author, or a poll that is gone.
- * Examples (checked on the emulator): RB turns "Hotel" into "Hostel" → the new word on every phone, with its votes
+ * the time of the edit, the editor, and the poll's revision one higher than
+ * the one the editor read (owner, 1 Dec 2026: "edit the text in polls";
+ * 3 Dec 2026: "allow anyone to change the poll"). Any member may. The
+ * options keep their number and order, so every vote stays on its option.
+ * When someone saved after the editor read the poll, the revision has moved
+ * on and the rules refuse this write, so their words are not overwritten.
+ *
+ * Inputs: the trip, the poll's id, the editor's member, the poll as the
+ * editor read it, and words that checkPoll() accepted, with as many options
+ * as the poll has.
+ * Output: the write result; "refused" for a device that has not joined, a
+ * poll that is gone, or a poll someone changed after the editor read it.
+ * Examples (checked on the emulator with two profiles):
+ *   KA turns RB's "Hotel" into "Hostel"   → the new word on every phone, with its votes; rev 1, editedBy "ka"
+ *   KA and MB save from the same words    → KA's lands; MB's is "refused"
  */
-export function editPoll(tripId: string, id: string, words: Required<Draft>): Promise<WriteResult> {
+export function editPoll(tripId: string, id: string, memberId: MemberId, read: ActivityEntry, words: Required<Draft>): Promise<WriteResult> {
   return write({
     [paths.pollField(tripId, id, "text")]: words.text,
     [paths.pollField(tripId, id, "options")]: words.options,
     [paths.pollField(tripId, id, "edited")]: Date.now(),
+    [paths.pollField(tripId, id, "editedBy")]: memberId,
+    [paths.pollField(tripId, id, "rev")]: (read.rev ?? 0) + 1,
   });
 }
 
