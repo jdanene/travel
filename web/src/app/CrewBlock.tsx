@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Face, usePhoto, type Person } from "../components/Avatars";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
+import type { CrewView } from "../features/crew/api/crew";
+import { NameEdit } from "../features/crew/components/NameEdit";
 import { crewCounts, type CrewList, type CrewRow } from "./lib/crewList";
 import "./CrewBlock.css";
 
@@ -87,13 +89,31 @@ export function CrewTitle({ list, you, onYou, onSee, reply }: CrewTitleProps) {
 /**
  * "The crew · 8", the sheet behind "See the crew" (mock 5): IN, MAYBE,
  * CAN'T and NOT REPLIED, each with its count, a face, the name ("You" for
- * yourself) and the small line; an empty group says "Nobody".
+ * yourself) and the small line; an empty group says "Nobody". For an
+ * organizer, every other friend who replied has a name to tap and change
+ * (NameEdit, design exception 66); your own name changes in your own sheet.
  *
- * Inputs: whether it is open, the crew list, your member, and closing.
+ * Inputs: whether it is open, the crew list, your member, closing, and,
+ * for an organizer only, the trip and the crew view the renames need.
  * Output: the sheet.
- * Examples (checked on the emulator): "See the crew" → IN · 6 with Dom "organizer · 13–23 Feb · 4 events", CAN'T · 0 "Nobody"
+ * Examples (checked on the emulator):
+ *   "See the crew"                 → IN · 6 with RB "organizer · 13–23 Feb · 4 events", CAN'T · 0 "Nobody"
+ *   the organizer taps "KA"        → the field "Name" with "KA" in it, in KA's row
+ *   a friend, or a not-replied row → plain names, nothing to tap
  */
-export function CrewSheet({ open, list, youId, onClose }: { open: boolean; list: CrewList; youId: string; onClose: () => void }) {
+export function CrewSheet({
+  open,
+  list,
+  youId,
+  onClose,
+  renames,
+}: {
+  open: boolean;
+  list: CrewList;
+  youId: string;
+  onClose: () => void;
+  renames?: { tripId: string; crew: CrewView };
+}) {
   const groups: Array<[string, CrewRow[]]> = [
     ["IN", list.in],
     ["MAYBE", list.maybe],
@@ -116,7 +136,11 @@ export function CrewSheet({ open, list, youId, onClose }: { open: boolean; list:
                 <div key={row.id} className="pr">
                   <Face person={row} className={row.id === youId ? "you" : ""} />
                   <span>
-                    <b>{row.id === youId ? "You" : row.name}</b>
+                    {renames && row.id !== youId && renames.crew.byId[row.id] ? (
+                      <NameEdit tripId={renames.tripId} memberId={row.id} crew={renames.crew} label="Name" className="pr-name" />
+                    ) : (
+                      <b>{row.id === youId ? "You" : row.name}</b>
+                    )}
                     {row.line && <small>{row.line}</small>}
                   </span>
                 </div>

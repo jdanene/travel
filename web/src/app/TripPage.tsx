@@ -256,6 +256,7 @@ function ReadyPage({
           list={list}
           youId={crew.memberId}
           onClose={() => setCrewOpen(false)}
+          renames={crew.isOrganizer ? { tripId, crew } : undefined}
         />
       )}
       {crew.memberId && crew.member && (
@@ -264,6 +265,7 @@ function ReadyPage({
           tripId={tripId}
           memberId={crew.memberId}
           member={crew.member}
+          crew={crew}
           onClose={() => setPhotoOpen(false)}
         />
       )}

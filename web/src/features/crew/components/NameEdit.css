@@ -1,0 +1,19 @@
+/* A member's name, changed in place (NameEdit.tsx): the name with a small pencil, and the field it turns into. */
+.name-edit { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; padding: 0.375rem 0; margin: -0.375rem 0; text-align: left; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease-out, opacity 120ms ease-out; }
+.name-edit:active { transform: scale(0.97); opacity: 0.7; }
+.name-edit-text { min-width: 0; overflow-wrap: anywhere; }
+.name-edit svg.i { flex: none; color: var(--mut); stroke-width: 2; }
+@media (hover: hover) { .name-edit:hover .name-edit-text { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; } }
+
+/* The field glides in where the name was. */
+.name-edit-form { width: 100%; animation: name-edit-in 160ms ease-out; }
+.name-edit-form .field { margin-bottom: 0.5rem; }
+.name-edit-form .field-error { margin-top: 0; }
+.name-edit-form .notice { margin: 0 0 0.5rem; }
+@keyframes name-edit-in { from { opacity: 0; transform: translateY(-0.25rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .name-edit { transition: none; }
+  .name-edit:active { transform: none; }
+  .name-edit-form { animation: none; }
+}

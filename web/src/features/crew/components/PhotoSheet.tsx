@@ -9,6 +9,8 @@ import { savePhoto } from "../api/photo";
 import { readPhone, savePhone } from "../api/phone";
 import { PhotoField } from "../../../components/PhotoField";
 import { PhoneField } from "./PhoneField";
+import { NameEdit } from "./NameEdit";
+import type { CrewView } from "../api/crew";
 import { DEFAULT_COUNTRY, countryOf, showPhone, toE164 } from "../lib/phone";
 import "./PhotoSheet.css";
 
@@ -20,21 +22,24 @@ interface PhotoSheetProps {
   tripId: string;
   memberId: MemberId;
   member: Member;
+  /** The crew, so a new name can be checked against the others'. */
+  crew: CrewView;
   onClose: () => void;
 }
 
 /**
  * "You": the sheet a joined friend opens by tapping their own face on the
  * flyer. On top is the same face as on the page, large: the photo, or the
- * initials in the friend's own crew colour. Under it are their name and the
+ * initials in the friend's own crew colour. Under it are their name, which
+ * a tap turns into its field (NameEdit, design exception 66), and the
  * photo action ("Add a photo", black, or "Change photo" and "Remove
  * photo"). Below a line is the optional phone for trip texts. A photo
  * change saves at once; the circles across the page follow when the write
  * lands. Focus starts on Close, so a tap draws no ring and nothing opens
  * the keyboard.
  *
- * Inputs: whether it is open, the trip, this device's member and their
- * record, and what closing does.
+ * Inputs: whether it is open, the trip, this device's member, their
+ * record and the crew, and what closing does.
  * Output: the sheet. A refused write says "This was not saved."; with no
  * connection the change waits and lands later, and the sheet says "No
  * connection" if the SDK gives up. Of two quick photo changes, only the
@@ -44,7 +49,7 @@ interface PhotoSheetProps {
  *   pick a photo     → the circle shows it, "Change photo" and "Remove photo"; KA's circles on the page change too
  *   "Remove photo"   → back to the orange "KA"
  */
-export function PhotoSheet({ open, tripId, memberId, member, onClose }: PhotoSheetProps) {
+export function PhotoSheet({ open, tripId, memberId, member, crew, onClose }: PhotoSheetProps) {
   const [failure, setFailure] = useState<WriteResult | null>(null);
   const latest = useRef(0);
 
@@ -71,7 +76,7 @@ export function PhotoSheet({ open, tripId, memberId, member, onClose }: PhotoShe
           <span className="you-face" aria-hidden="true">
             <Face person={{ id: memberId, name: member.name }} className="you-big" />
           </span>
-          <p className="you-name">{member.name}</p>
+          <NameEdit tripId={tripId} memberId={memberId} crew={crew} label="Your name" className="you-name" />
           <PhotoField photo={member.photo ?? null} onChange={change} main />
           {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
         </div>
