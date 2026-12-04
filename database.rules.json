@@ -36,7 +36,11 @@
             "$memberId": {
               ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() === $memberId",
               ".validate": "newData.hasChildren(['name', 'reply', 'at'])",
-              "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+              "name": {
+                /* An organizer may rename any member who exists, and nothing else of theirs (design exception 66). */
+                ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && data.exists() && newData.exists()",
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+              },
               "reply": { ".validate": "newData.isString() && newData.val().matches(/^(in|maybe|out)$/)" },
               "at": { ".validate": "newData.isNumber()" },
               /* Optional: the member's own photo, a small JPEG data URL (no Firebase Storage on the free plan). */

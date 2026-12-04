@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -404,5 +404,22 @@ describe("database rules", () => {
     await assertSucceeds(update(ref(p), lock("s1", 2, { [paths.stayLock(T, "s2")]: null })));
     // An older confirm is never written again.
     await assertFails(update(ref(o), { [paths.stayConfirmed(T, "bali")]: { stayId: "s1", by: "olga", at: 4 }, [paths.stayLockRev(T)]: 3 }));
+  });
+
+  it("42. lets a member rename itself and an organizer rename a member, only its name, never another friend, a missing member or 25 characters (exception 66)", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), {
+        "crew/members/rb": { name: "RB", reply: "in", at: 1 },
+        "crew/devices/uid-rb": "rb",
+      }),
+    );
+    const name = (memberId: string) => paths.memberField(T, memberId, "name");
+    await assertSucceeds(set(ref(db("uid-rb"), name("rb")), "Robert"));
+    await assertFails(set(ref(db("uid-a"), name("rb")), "Bobby"));
+    await assertSucceeds(set(ref(db("uid-o"), name("rb")), "Rob"));
+    await assertFails(set(ref(db("uid-o"), paths.memberField(T, "rb", "reply")), "out"));
+    await assertFails(set(ref(db("uid-o"), paths.memberField(T, "rb", "photo")), "data:image/jpeg;base64,AAAA"));
+    await assertFails(set(ref(db("uid-o"), name("nobody")), "Ghost"));
+    await assertFails(set(ref(db("uid-o"), name("rb")), "R".repeat(25)));
   });
 });
