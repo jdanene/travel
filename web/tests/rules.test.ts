@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -421,5 +421,16 @@ describe("database rules", () => {
     await assertFails(set(ref(db("uid-o"), paths.memberField(T, "rb", "photo")), "data:image/jpeg;base64,AAAA"));
     await assertFails(set(ref(db("uid-o"), name("nobody")), "Ghost"));
     await assertFails(set(ref(db("uid-o"), name("rb")), "R".repeat(25)));
+  });
+
+  it("43. lets only an organizer write the itinerary, under its own member, of 1 to 2000 characters, and nothing else in it (exception 67)", async () => {
+    const at = paths.itinerary(T);
+    await assertSucceeds(set(ref(db("uid-o"), at), { text: "🌴 <b>Bali</b>", by: "olga", at: 1 }));
+    await assertFails(set(ref(db("uid-a"), at), { text: "🌴 Bali", by: "alice", at: 2 }));
+    await assertFails(set(ref(db("uid-o"), at), { text: "🌴 Bali", by: "alice", at: 3 }));
+    await assertFails(set(ref(db("uid-o"), at), { text: "", by: "olga", at: 4 }));
+    await assertFails(set(ref(db("uid-o"), at), { text: "x".repeat(2001), by: "olga", at: 5 }));
+    await assertFails(set(ref(db("uid-o"), at), { text: "🌴 Bali", by: "olga", at: 6, extra: true }));
+    await assertSucceeds(set(ref(db("uid-o"), at), null));
   });
 });

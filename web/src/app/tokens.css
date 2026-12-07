@@ -26,6 +26,8 @@ html { font-size: clamp(1rem, 0.83rem + 0.3vw, 1.1875rem); }
   --on-page: #f4f1ea;
   --on-page-mut: #c9c3b8;
   --paper: var(--page);
+  /* The stamp's smoke, as rgb channels for an alpha: its wisps (TripDatesStamp.css) and the itinerary's puffs (Itinerary.css). */
+  --smoke: 220 214 205;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }

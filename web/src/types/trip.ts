@@ -72,7 +72,7 @@ export interface Dates {
   itinerary?: Itinerary;
 }
 
-/** The itinerary as typed: 1 to 1000 characters, one line per line; by is the organizer's member. */
+/** The itinerary as typed: up to 1000 characters of words, one line per line, with their styles' tags (lib/marks.ts) 1 to 2000 in all; by is the organizer's member. */
 export interface Itinerary {
   text: string;
   by: MemberId;

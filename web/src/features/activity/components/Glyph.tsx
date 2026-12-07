@@ -1,7 +1,8 @@
 import { parse } from "@twemoji/parser";
 import { Fragment, useState } from "react";
 import { emoteUrl, twemojiUrl } from "../lib/emoji";
-import { readLines, readMarks, type Line } from "../lib/marks";
+import { readLines, readMarks, type Line } from "../../../lib/marks";
+import { MarkedRuns } from "../../../components/MarkedRuns";
 import { readMessage } from "../../../lib/players";
 import { splitEmotes, type EmojiChoice } from "../lib/reactions";
 
@@ -101,13 +102,7 @@ export function QuestionText({ text, className }: { text: string; className: str
 /** One line's pieces, each in its styles; a blank line keeps its height. */
 function drawnLine(line: Line): React.ReactNode {
   if (line.runs.length === 0) return <br />;
-  return line.runs.map((run, at) => {
-    let words: React.ReactNode = drawnPieces(run.text).map((piece) => <Fragment key={piece.key}>{piece.node}</Fragment>);
-    if (run.underline) words = <u>{words}</u>;
-    if (run.italic) words = <i>{words}</i>;
-    if (run.bold) words = <b>{words}</b>;
-    return <Fragment key={at}>{words}</Fragment>;
-  });
+  return <MarkedRuns runs={line.runs} words={(text) => drawnPieces(text).map((piece) => <Fragment key={piece.key}>{piece.node}</Fragment>)} />;
 }
 
 /** Splits words into what RichText and QuestionText draw: text, links, emoji and emotes. */

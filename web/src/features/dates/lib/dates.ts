@@ -1,6 +1,7 @@
 import type { TripDates } from "../../../components/TripDatesStamp";
 import { isDay } from "../../../lib/calendar";
 import { nights } from "../../../lib/format";
+import { readLines, tidyMarks, type Run } from "../../../lib/marks";
 import type { Answer, DateOption, Dates, Member, MemberId } from "../../../types/trip";
 
 const ANSWERS: readonly Answer[] = ["yes", "maybe", "no"];
@@ -133,51 +134,97 @@ export function confirmedDates(dates: Dates | undefined): TripDates | null {
   return { from, to };
 }
 
-/** The longest itinerary, in characters as the browser and the rules count them (an emoji counts two). */
+/** The longest itinerary's words, in characters as the browser counts them (an emoji counts two); the styles do not count. */
 export const ITINERARY_MAX = 1000;
+/** The longest itinerary as stored, its styles' tags included (lib/marks.ts); database.rules.json holds the same, as a poll's question does. */
+export const ITINERARY_STORED_MAX = 2000;
 
 /** What leaving the itinerary's box does: nothing, save these words, or remove the itinerary. */
 export type ItineraryChange = { kind: "none" } | { kind: "save"; text: string } | { kind: "remove" };
 
 /**
  * Decides what leaving the itinerary's box does (design exception 67). The
- * words are kept as typed, line by line; only the blank space at the very
- * start and end goes, so a stray return never becomes an empty last line.
+ * words are kept as typed, line by line, with their bold, italic, underline
+ * and bullets; they are tidied as a poll's question is (tidyMarks), so the
+ * blank lines and space at the very start and end go and a stray return
+ * never becomes an empty last line.
  *
- * Inputs: draft — what the box holds; saved — the stored text, "" when
- * there is none.
+ * Inputs: draft — what the box holds, as MarksField reads it; saved — the
+ * stored text, "" when there is none.
  * Output: { kind: "none" } when nothing changed (no write), { kind:
- * "remove" } when the box was cleared, or { kind: "save", text }.
+ * "remove" } when the box was cleared or holds styles with no words, or
+ * { kind: "save", text }.
  * Examples:
- *   "🌴 Bali (6 nights)\n", saved ""                  → { kind: "save", text: "🌴 Bali (6 nights)" }
- *   "  \n ", saved "🌴 Bali (6 nights)"               → { kind: "remove" }
- *   "🌴 Bali (6 nights)  ", saved "🌴 Bali (6 nights)" → { kind: "none" }
+ *   "🌴 <b>Bali</b> (6 nights)\n", saved ""               → { kind: "save", text: "🌴 <b>Bali</b> (6 nights)" }
+ *   "  \n <b> </b>", saved "🌴 Bali (6 nights)"            → { kind: "remove" }
+ *   "🌴 Bali (6 nights)  ", saved "🌴 Bali (6 nights)"      → { kind: "none" }
  */
 export function checkItinerary(draft: string, saved: string): ItineraryChange {
-  const text = draft.trim();
-  if (text === saved) return { kind: "none" };
+  const text = tidyMarks(draft);
+  if (text === tidyMarks(saved)) return { kind: "none" };
   return text === "" ? { kind: "remove" } : { kind: "save", text };
 }
 
 /** A leading emoji: a pictograph with its modifiers and joined parts, or a flag (two regional letters). */
-const LEAD_EMOJI = /^(\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|‍\p{Extended_Pictographic}️?)*|\p{Regional_Indicator}{2})\s*/u;
+const LEAD_EMOJI = /^(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}\uFE0F?)*|\p{Regional_Indicator}{2})\s*/u;
+
+/** The bullet a bulleted line hangs in the emoji's column. */
+export const ITINERARY_BULLET = "•";
+
+/** One line of the itinerary as the page draws it: what leads it, its dates part, and the words after. */
+export interface ItineraryLine {
+  /** The line's first emoji, "•" for a bullet, or "". */
+  lead: string;
+  /** The words before the line's first ": ", drawn heavier (the owner's font pick); none when it has no ": ". */
+  dates: Run[];
+  /** The rest of the line from that ": ", or all of it. */
+  runs: Run[];
+}
 
 /**
- * Splits the itinerary into its lines, each with its leading emoji apart,
- * so the page can hang the emoji and wrap a long line under its words, as
- * the mock draws it (`.m1-plan .ln .e`).
+ * Splits the itinerary into its lines, each with what leads it and its
+ * dates part apart, so the page can hang the lead, wrap a long line under
+ * its words, and set the dates heavier, as the mock draws it
+ * (`.m1-plan .ln .e`, `.d`). A line leads with its first emoji, or with a
+ * bullet when it is one; a style around that emoji stays on the words
+ * after it. The dates part is the words before the first ": ".
  *
- * Inputs: text — the stored itinerary.
- * Output: one { lead, words } per line, in order; lead is "" for a line
- * that does not start with an emoji, and a blank line is { "", "" }.
+ * Inputs: text — the stored itinerary, plain or with styles (lib/marks.ts).
+ * Output: one ItineraryLine per line, in order; a blank line is { "", [], [] }.
  * Examples:
- *   "🌴 Bali (6 nights)\nBangkok"    → [{ lead: "🌴", words: "Bali (6 nights)" }, { lead: "", words: "Bangkok" }]
- *   "🏝️Phuket"                        → [{ lead: "🏝️", words: "Phuket" }]
- *   "16 Feb: Bali"                    → [{ lead: "", words: "16 Feb: Bali" }] (a digit is no emoji)
+ *   "🌴 Tue Feb 16 – Mon Feb 22: Bali" → [{ lead: "🌴", dates: ["Tue Feb 16 – Mon Feb 22"], runs: [": Bali"] }]
+ *   "<b>🏝️ Phuket</b> beach"            → [{ lead: "🏝️", dates: [], runs: ["Phuket" bold, " beach"] }]
+ *   "• Pack\n16 Feb: Bali"             → [{ lead: "•", dates: [], runs: ["Pack"] }, { lead: "", dates: ["16 Feb"], runs: [": Bali"] }] (a digit is no emoji)
  */
-export function itineraryLines(text: string): Array<{ lead: string; words: string }> {
-  return text.split(/\r?\n/).map((line) => {
-    const lead = LEAD_EMOJI.exec(line);
-    return lead ? { lead: lead[1], words: line.slice(lead[0].length) } : { lead: "", words: line };
+export function itineraryLines(text: string): ItineraryLine[] {
+  return readLines(text).map(({ bullet, runs }) => {
+    if (bullet) return { lead: ITINERARY_BULLET, ...splitDates(runs) };
+    const lead = runs.length ? LEAD_EMOJI.exec(runs[0].text) : null;
+    if (!lead) return { lead: "", ...splitDates(runs) };
+    // The words start after the emoji and any space after it, even when a style begins in that space.
+    const rest = [{ ...runs[0], text: runs[0].text.slice(lead[0].length) }, ...runs.slice(1)];
+    while (rest.length && !rest[0].text.trimStart()) rest.shift();
+    if (rest.length) rest[0] = { ...rest[0], text: rest[0].text.trimStart() };
+    return { lead: lead[1], ...splitDates(rest) };
   });
+}
+
+/** Cuts a line's pieces at its first ": ", even inside a styled piece; with none, every piece is in runs. */
+function splitDates(runs: Run[]): { dates: Run[]; runs: Run[] } {
+  const cut = runs.map((run) => run.text).join("").indexOf(": ");
+  if (cut < 0) return { dates: [], runs };
+  const dates: Run[] = [];
+  const after: Run[] = [];
+  let at = 0;
+  for (const run of runs) {
+    const end = at + run.text.length;
+    if (end <= cut) dates.push(run);
+    else if (at >= cut) after.push(run);
+    else {
+      dates.push({ ...run, text: run.text.slice(0, cut - at) });
+      after.push({ ...run, text: run.text.slice(cut - at) });
+    }
+    at = end;
+  }
+  return { dates, runs: after };
 }

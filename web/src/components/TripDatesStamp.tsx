@@ -37,6 +37,12 @@ const JOLT: Keyframe[] = [
 /** Whether this page load has played the opening stamp: it plays once per opening of the page. */
 let playedThisVisit = false;
 
+/** Who hears each opening of the stamp: the itinerary under it (exception 67). */
+const openingListeners = new Set<(opening: StampOpening) => void>();
+
+/** The stamp's button on the page now, or null; a page draws one stamp at a time. */
+let markOnPage: HTMLElement | null = null;
+
 /** The page's fonts are ready, or FONTS_CAP_MS has gone by. Never the window's load: photos and video can take seconds. */
 function fontsReady(): Promise<void> {
   return Promise.race([
@@ -46,6 +52,56 @@ function fontsReady(): Promise<void> {
 }
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Whether the stamp's opening is still to come on this visit; until it comes, the stamp keeps its place unseen. */
+const openingAhead = () => !playedThisVisit && !still() && typeof IntersectionObserver !== "undefined";
+
+/** One opening of the stamp, as what sits under it hears it. */
+export interface StampOpening {
+  /** The stamp's button, to measure where its smoke rolls off. */
+  mark: HTMLElement;
+  /** Milliseconds from now until the stamp hits: the end of its press. */
+  impactIn: number;
+}
+
+/**
+ * Calls listener as each opening of the stamp starts, so what sits under
+ * the stamp can come in from its impact (the itinerary's "smoke off the
+ * stamp", exception 67). An opening is the stamp coming down as the page
+ * opens or the splash lifts; a tap on the stamp is not one, and under
+ * reduced motion there is none. The timing stays here: the listener gets
+ * the time to the impact, never the stamp's own numbers.
+ *
+ * Inputs: listener, called with the stamp's button and the time to its impact.
+ * Output: a function that stops it.
+ * Examples (checked on the emulator):
+ *   "OPEN THE TRIP"    → listener({ mark, impactIn: 150 }) in the frame the splash starts to fade
+ *   a shared page      → listener({ mark, impactIn: 150 }) after the fonts, the stamp in view and the 500 ms beat
+ *   a tap on the stamp → nothing
+ */
+export function onStampOpening(listener: (opening: StampOpening) => void): () => void {
+  openingListeners.add(listener);
+  return () => void openingListeners.delete(listener);
+}
+
+/**
+ * The stamp on the page, as what sits under it sees it: its button, and
+ * whether its opening is still to come. While one is to come, the stamp
+ * keeps its place unseen, and so should anything that comes in with it.
+ *
+ * Inputs: none.
+ * Output: { mark, waiting }. mark is the stamp's button, or null before the
+ * stamp is drawn or when there is none. waiting is true from the page's
+ * first drawing until the first opening of this visit starts; it is always
+ * false under reduced motion.
+ * Examples (checked on the emulator):
+ *   the trip page under the splash        → { mark: <button>, waiting: true }
+ *   after "OPEN THE TRIP"                 → { mark: <button>, waiting: false }
+ *   the vote opened again, then confirmed → waiting: false; the new stamp shows at rest
+ */
+export function stampOnPage(): { mark: HTMLElement | null; waiting: boolean } {
+  return { mark: markOnPage?.isConnected ? markOnPage : null, waiting: openingAhead() };
+}
 
 /** The confirmed dates as the flyer shows them; the caller reads them from the trip. */
 export interface TripDates {
@@ -71,6 +127,9 @@ export interface TripDates {
  * then the stamp keeps its place, unseen, so nothing moves and nothing flashes. Every tap plays it again at once,
  * with the 12 ms buzz and the press, the confetti from under the finger at
  * impact; a tap while it runs starts it over, with one burst for that tap.
+ * Each opening, never a tap, tells what sits under the stamp when it will
+ * hit (onStampOpening), so the itinerary comes in on smoke off the stamp
+ * from that moment (exception 67).
  * Screen readers hear the whole range at once. Under reduced motion it
  * shows from the start, white, with no motion, no smoke and no confetti.
  * The home page, the invitation and the shared pages all draw it the same
@@ -92,16 +151,16 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
   const lengthId = useId();
   const stage = useRef<HTMLSpanElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
+  const mark = useRef<HTMLButtonElement>(null);
   const timers = useRef<{ burst?: number; rest?: number; jolt?: Animation }>({});
   const { range, length } = stampWords(dates);
   // Set once, at the first drawing: "pending" hides the stamp from the first paint until the opening starts.
   // React never writes it again, so play() owns the attribute after that.
-  const [opening] = useState(() =>
-    !playedThisVisit && !still() && typeof IntersectionObserver !== "undefined" ? "pending" : undefined,
-  );
+  const [opening] = useState(() => (openingAhead() ? "pending" : undefined));
 
   // Brings the stamp down from the start, and drops a burst still waiting from the last start: one burst per start.
-  const play = (from: () => { x: number; y: number }) => {
+  // An opening (not a tap) also tells what sits under the stamp, so it comes in from the impact.
+  const play = (from: () => { x: number; y: number }, isOpening = false) => {
     const box = slot.current;
     if (!box) return;
     playedThisVisit = true;
@@ -112,6 +171,8 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
     if (still()) return;
     void box.offsetWidth; // Let the browser see it at rest, so the next stamp starts from the top.
     box.setAttribute("data-play", "run");
+    const button = mark.current;
+    if (isOpening && button) for (const hear of openingListeners) hear({ mark: button, impactIn: ENTRANCE.press });
     // FlyerTitle draws the stamp right after the title block: that block jolts on impact.
     const title = stage.current?.previousElementSibling;
     if (title && typeof title.animate === "function")
@@ -130,13 +191,15 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
   useLayoutEffect(() => {
     const box = slot.current;
     const pending = timers.current;
+    const button = mark.current;
     if (!box) return;
-    const stopLifts = onShown(() => !still() && play(() => middleOf(box)));
+    markOnPage = button;
+    const stopLifts = onShown(() => !still() && play(() => middleOf(box), true));
     let gone = false;
     let beat = 0;
     let watch: IntersectionObserver | undefined;
     const go = () => {
-      beat = window.setTimeout(() => !gone && !playedThisVisit && play(() => middleOf(box)), ENTRANCE.beat);
+      beat = window.setTimeout(() => !gone && !playedThisVisit && play(() => middleOf(box), true), ENTRANCE.beat);
     };
     if (opening === "pending" && !covered())
       void fontsReady().then(() => {
@@ -155,6 +218,7 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
       });
     return () => {
       gone = true;
+      if (markOnPage === button) markOnPage = null;
       stopLifts();
       watch?.disconnect();
       window.clearTimeout(beat);
@@ -184,7 +248,7 @@ export function TripDatesStamp({ dates }: { dates: TripDates }) {
         ))}
         {/* The press moves this wrapper, so it never fights the button's own press under the finger. */}
         <span className="tds-motion">
-          <button type="button" className="tds-mark" aria-label={`Trip dates, ${range.replace(" – ", " to ")}`} aria-describedby={lengthId} onClick={cheer}>
+          <button ref={mark} type="button" className="tds-mark" aria-label={`Trip dates, ${range.replace(" – ", " to ")}`} aria-describedby={lengthId} onClick={cheer}>
             {/* The ink: the double border and the words, with the rough mask on them only, so the focus ring stays whole. */}
             <span className="tds-ink">
               <span className="tds-face">

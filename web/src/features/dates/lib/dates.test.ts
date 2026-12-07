@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDates, confirmedDates, confirmedOption, mostYes, notAnswered, summary } from "./dates";
+import { checkDates, checkItinerary, confirmedDates, confirmedOption, itineraryLines, mostYes, notAnswered, summary } from "./dates";
 
 // The header examples of the date counts: the typical case and the surprising one.
 const option = { from: "2027-02-13", to: "2027-02-23" };
@@ -49,5 +49,22 @@ describe("date counts", () => {
   it("confirmedDates gives the pill its range, and nothing once the option is removed", () => {
     expect(confirmedDates(confirmed)).toEqual({ from: "2027-02-13", to: "2027-02-23" });
     expect(confirmedDates(removed)).toBeNull();
+  });
+});
+
+describe("the itinerary (exception 67)", () => {
+  it("saves new words tidied, removes a cleared box, and writes nothing when unchanged", () => {
+    expect(checkItinerary("🌴 <b>Bali</b> (6 nights)\n", "")).toEqual({ kind: "save", text: "🌴 <b>Bali</b> (6 nights)" });
+    expect(checkItinerary("  \n <b> </b>", "🌴 Bali (6 nights)")).toEqual({ kind: "remove" });
+    expect(checkItinerary("🌴 Bali (6 nights)  ", "🌴 Bali (6 nights)")).toEqual({ kind: "none" });
+  });
+
+  it("hangs the lead and sets the dates apart", () => {
+    const plain = (text: string) => ({ text, bold: false, italic: false, underline: false });
+    expect(itineraryLines("🌴 Tue Feb 16 – Mon Feb 22: Bali")).toEqual([{ lead: "🌴", dates: [plain("Tue Feb 16 – Mon Feb 22")], runs: [plain(": Bali")] }]);
+    expect(itineraryLines("<b>🏝️ Phuket</b> beach")).toEqual([{ lead: "🏝️", dates: [], runs: [{ ...plain("Phuket"), bold: true }, plain(" beach")] }]);
+    const [bullet, dated] = itineraryLines("• Pack\n16 Feb: Bali");
+    expect(bullet.lead).toBe("•");
+    expect(dated).toEqual({ lead: "", dates: [plain("16 Feb")], runs: [plain(": Bali")] });
   });
 });

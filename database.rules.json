@@ -103,10 +103,11 @@
           },
           "itinerary": {
             /* The plan under the confirmed dates, as an organizer typed it (design exception 67). Only an organizer writes or
-               removes it, under their own member; it stays while the crew votes again, and the page shows it once dates are confirmed. */
+               removes it, under their own member; it stays while the crew votes again, and the page shows it once dates are confirmed.
+               Its text holds 1000 characters of words and the tags of their styles, as a poll's question does (lib/marks.ts). */
             ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true",
             ".validate": "newData.hasChildren(['text', 'by', 'at'])",
-            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000" },
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000" },
             "by": { ".validate": "newData.isString() && newData.val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()" },
             "at": { ".validate": "newData.isNumber()" },
             "$other": { ".validate": false }

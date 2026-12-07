@@ -1,5 +1,5 @@
 import type { ActivityEntry, MemberId } from "../../../types/trip";
-import { BULLET, plainMarks, tidyQuestion } from "./marks";
+import { BULLET, plainMarks, tidyMarks } from "../../../lib/marks";
 
 /**
  * The Activity list's pure rules: what each line says, how a poll counts,
@@ -140,7 +140,7 @@ export const MAX_OPTION = 100;
  *   { text: "Villa?", options: ["Villa", ""] }              → null   (one option)
  */
 export function readyDraft(draft: Draft): Draft | null {
-  const text = draft.options ? tidyQuestion(draft.text) : draft.text.trim();
+  const text = draft.options ? tidyMarks(draft.text) : draft.text.trim();
   if (text.length < 1 || text.length > (draft.options ? MAX_QUESTION : MAX_TEXT)) return null;
   if (!draft.options) return { text };
   const options = draft.options.map((option) => option.trim()).filter(Boolean);

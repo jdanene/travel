@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { drawLines, readField } from "../lib/fieldDom";
-import { MAX_TEXT } from "../lib/lines";
 import { BULLET, plainMarks, readLines } from "../lib/marks";
+import { drawLines, readField } from "./marksFieldDom";
+import "./MarksField.css";
 
 type Format = "bold" | "italic" | "underline" | "bullets";
 
@@ -23,28 +23,33 @@ const FORMATS: { id: Format; command: string; name: string; key?: string; sign: 
 ];
 
 /** What a caller can do to the field beyond reading and setting its words. */
-export interface QuestionHandle {
+export interface MarksHandle {
   /** Puts the cursor back where it was, or at the end. Call it inside a tap, so a phone raises its keyboard. */
   focus(): void;
   /** Puts words in at the cursor without focusing the field; spaced adds a space before them when a word is there. */
   insert(words: string, spaced: boolean): void;
 }
 
-interface QuestionFieldProps {
-  /** The question as stored (marks.ts). */
+interface MarksFieldProps {
+  /** The words as stored (lib/marks.ts). */
   value: string;
   onChange: (value: string) => void;
   /** The field's name for a screen reader. */
   label: string;
+  /** The most characters of words it takes; the styles do not count. */
+  maxLength: number;
   placeholder?: string;
   invalid?: boolean;
+  /** True while the caller saves: the field keeps its focus and words but takes no change. */
+  readOnly?: boolean;
   /** Ctrl+Enter or ⌘Enter. */
   onSubmit?: () => void;
 }
 
 /**
- * The field for a poll's question, with the only formatting it has (owner,
- * 1 Dec 2026): bold, italic, underline and bullets. What you see is what is
+ * The field for formatted words: a poll's question (owner, 1 Dec 2026) and
+ * the itinerary (exception 67, "same text edit that the poll has"), with
+ * the only formatting they have: bold, italic, underline and bullets. What you see is what is
  * posted; no symbols show. Ctrl or ⌘ with B, I or U turns a style on or off
  * for the selected words, or for what is typed next, and "- " at the start
  * of a line makes it a bullet. The four buttons over the words do the same
@@ -54,23 +59,28 @@ interface QuestionFieldProps {
  *
  * The browser's own editing does the work, so its undo and an iPhone's
  * B I U menu work too. Words are pasted plain, and their lines that start
- * with "- " or "•" become bullets. Typing stops at MAX_TEXT characters, as
+ * with "- " or "•" become bullets. Typing stops at maxLength characters, as
  * in the other fields; the styles do not count.
  *
- * Inputs: value, onChange, label, placeholder, invalid and onSubmit, as above; ref — a QuestionHandle.
+ * Inputs: value, onChange, label, maxLength, placeholder, invalid, readOnly and onSubmit, as above; ref — a MarksHandle.
  * Output: the buttons and the field.
  * Examples (checked on the emulator in Chrome, and on an iPhone simulator):
  *   select "Option 1", Ctrl+B            → "<b>Option 1</b>"; B is on
  *   type "- Bali", Enter, "Bangkok"      → two bullets, "• Bali\n• Bangkok"
  *   paste "Pack:\n- Passport" from Notes → "Pack:", then a bullet
  */
-export const QuestionField = forwardRef<QuestionHandle, QuestionFieldProps>(function QuestionField({ value, onChange, label, placeholder, invalid = false, onSubmit }, ref) {
+export const MarksField = forwardRef<MarksHandle, MarksFieldProps>(function MarksField({ value, onChange, label, maxLength, placeholder, invalid = false, readOnly = false, onSubmit }, ref) {
   const box = useRef<HTMLDivElement>(null);
   // The text the field shows now, so it is drawn again only when the caller sets other words.
   const shown = useRef("");
   // Where the cursor was last, for a button or the emoji panel that took the focus.
   const caret = useRef<Range | null>(null);
   const [on, setOn] = useState("");
+  // Read by the field's own listeners, which are set once.
+  const locked = useRef(readOnly);
+  locked.current = readOnly;
+  const max = useRef(maxLength);
+  max.current = maxLength;
 
   useLayoutEffect(() => {
     if (value === shown.current) return;
@@ -120,6 +130,7 @@ export const QuestionField = forwardRef<QuestionHandle, QuestionFieldProps>(func
   };
 
   const run = (command: string, words?: string) => {
+    if (locked.current) return;
     focus();
     // Tags, not CSS: <b> rather than a styled <span>.
     document.execCommand("styleWithCSS", false, "false");
@@ -128,14 +139,14 @@ export const QuestionField = forwardRef<QuestionHandle, QuestionFieldProps>(func
   };
 
   /** How many more characters fit, counting what is selected as free. */
-  const room = () => MAX_TEXT - plainMarks(readField(box.current!)).length + (document.getSelection()?.toString().length ?? 0);
+  const room = () => max.current - plainMarks(readField(box.current!)).length + (document.getSelection()?.toString().length ?? 0);
 
   useImperativeHandle(ref, () => ({
     focus,
     insert: (words, spaced) => {
       const at = place();
       const piece = document.createTextNode(spaced && /\S$/.test(upTo(at, "li, div").toString()) ? ` ${words}` : words);
-      if (piece.data.length > MAX_TEXT - plainMarks(readField(box.current!)).length) return;
+      if (locked.current || piece.data.length > max.current - plainMarks(readField(box.current!)).length) return;
       at.deleteContents();
       at.insertNode(piece);
       at.setStartAfter(piece);
@@ -149,6 +160,7 @@ export const QuestionField = forwardRef<QuestionHandle, QuestionFieldProps>(func
   useEffect(() => {
     const field = box.current!;
     const before = (event: InputEvent) => {
+      if (locked.current) return event.preventDefault();
       if (event.inputType === "deleteContentBackward" && startsBullet()) {
         event.preventDefault();
         run("insertUnorderedList");
@@ -243,6 +255,8 @@ export const QuestionField = forwardRef<QuestionHandle, QuestionFieldProps>(func
         aria-multiline="true"
         aria-label={label}
         aria-invalid={invalid}
+        aria-readonly={readOnly || undefined}
+        aria-busy={readOnly || undefined}
         aria-placeholder={placeholder}
         data-placeholder={placeholder}
         onInput={onInput}

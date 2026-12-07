@@ -1,7 +1,7 @@
-import { writeLines, type Line, type Run } from "./marks";
+import { writeLines, type Line, type Run } from "../lib/marks";
 
 /**
- * The question field's page elements, both ways: drawn from lines, and read
+ * MarksField's page elements, both ways: drawn from lines, and read
  * back. Reading keeps only words, bold, italic, underline and bullets, so
  * whatever a browser, a paste or a drop leaves in the field, nothing else
  * is ever stored.

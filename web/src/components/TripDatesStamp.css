@@ -27,7 +27,7 @@
 
 /* The smoke: four soft wisps over the mark, unseen at rest; they take no taps. */
 .tds-smoke { position: absolute; top: 20%; z-index: 3; width: 38px; height: 38px; border-radius: 50%; opacity: 0; pointer-events: none;
-  background: radial-gradient(closest-side, rgb(220 214 205 / .55), transparent); filter: blur(4px); }
+  background: radial-gradient(closest-side, rgb(var(--smoke) / .55), transparent); filter: blur(4px); }
 
 /* The entrance, the owner's demo "1 · Hot iron", played while data-play="run": on every opening of the page and on
    every tap. Its timing is the ENTRANCE constant in TripDatesStamp.tsx (--tds-*). The stamp comes straight down,

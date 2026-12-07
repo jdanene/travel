@@ -4,10 +4,10 @@ import { Icon } from "../../../components/Icon";
 import type { WriteResult } from "../../../lib/db";
 import type { KlipyItem } from "../lib/klipy";
 import { MAX_OPTION, MAX_TEXT, readyDraft, type Draft } from "../lib/lines";
-import { plainMarks, writeMarks } from "../lib/marks";
+import { plainMarks, writeMarks } from "../../../lib/marks";
 import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
 import { MessagePicker } from "./Pickers";
-import { QuestionField, type QuestionHandle } from "./QuestionField";
+import { MarksField, type MarksHandle } from "../../../components/MarksField";
 
 /** The line the bar is answering: its id, and who or what it answers ("KA", or an automatic line's words). */
 export interface ReplyTarget {
@@ -40,7 +40,7 @@ const FIRST_OPTIONS = 3;
  * something to send. "+" opens the extras; the one extra is Poll, which
  * turns the message into a question with 2 to 4 options shown above the
  * bar. The question has its own field in the bar, which can be formatted
- * (QuestionField); there Enter starts a line or a bullet, and Ctrl+Enter or
+ * (MarksField); there Enter starts a line or a bullet, and Ctrl+Enter or
  * ⌘Enter posts. The emoji button opens the Emoji | GIFs | Stickers panel: an emoji
  * goes in at the cursor (an emote shows as ":name:" and is stored as
  * Discord's <:name:id>), a GIF or sticker sends at once.
@@ -77,7 +77,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const [options, setOptions] = useState<string[] | null>(null);
   // A poll's question, with its formatting (marks.ts). The message's words wait in text meanwhile.
   const [question, setQuestion] = useState("");
-  const questionField = useRef<QuestionHandle>(null);
+  const questionField = useRef<MarksHandle>(null);
   const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ownField = useRef<HTMLTextAreaElement | null>(null);
@@ -271,9 +271,10 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
           </div>
         )}
         {polling && (
-          <QuestionField
+          <MarksField
             ref={questionField}
             label="Question"
+            maxLength={MAX_TEXT}
             placeholder="Ask a question"
             value={question}
             onChange={(words) => {

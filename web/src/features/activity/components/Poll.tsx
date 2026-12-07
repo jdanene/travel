@@ -7,12 +7,12 @@ import { ShareButton } from "../../../components/ShareButton";
 import { pollLink } from "../../../lib/share";
 import type { ActivityEntry, MemberId } from "../../../types/trip";
 import { editPoll } from "../api/activity";
-import { checkPoll, MAX_OPTION, pollHeadline, tally, type PollProblems } from "../lib/lines";
-import { tidyQuestion } from "../lib/marks";
+import { checkPoll, MAX_OPTION, MAX_TEXT, pollHeadline, tally, type PollProblems } from "../lib/lines";
+import { tidyMarks } from "../../../lib/marks";
 import { pickedEmotes, plainEmotes, withEmoteTokens } from "../lib/reactions";
 import type { Viewer } from "./Entries";
 import { QuestionText } from "./Glyph";
-import { QuestionField } from "./QuestionField";
+import { MarksField } from "../../../components/MarksField";
 
 interface PollBoxProps {
   tripId: string;
@@ -121,7 +121,7 @@ interface EditPollProps {
 
 /**
  * "Edit poll", in the shared sheet: the question with its formatting
- * (QuestionField) and each option's words, filled in from the poll as the
+ * (MarksField) and each option's words, filled in from the poll as the
  * sheet opened it. Any member may save. Options are not added or removed,
  * so every vote stays on its option; once somebody voted, the sheet says
  * so. A missing word is named under its field; a save that fails keeps
@@ -156,7 +156,7 @@ export function EditPoll({ tripId, id, memberId, opened, now, votes, onClose }: 
 
   const save = async () => {
     // An emote reads ":name:" in the field, as in the message bar; the stored question gets its picture back.
-    const words = { text: tidyQuestion(withEmoteTokens(text, pickedEmotes(opened.text ?? ""))), options: options.map((option) => option.trim()) };
+    const words = { text: tidyMarks(withEmoteTokens(text, pickedEmotes(opened.text ?? ""))), options: options.map((option) => option.trim()) };
     const found = checkPoll(words);
     setProblems(found);
     setFailed(false);
@@ -181,7 +181,7 @@ export function EditPoll({ tripId, id, memberId, opened, now, votes, onClose }: 
       >
         <div className="field">
           <small>Question</small>
-          <QuestionField label="Question" value={text} onChange={setText} invalid={!!problems.text} onSubmit={() => !saving && void save()} />
+          <MarksField label="Question" maxLength={MAX_TEXT} value={text} onChange={setText} invalid={!!problems.text} onSubmit={() => !saving && void save()} />
         </div>
         {problems.text && (
           <p className="field-error" role="alert">

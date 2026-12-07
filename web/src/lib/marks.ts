@@ -1,4 +1,10 @@
-/** A piece of a poll's question in one style. */
+/*
+ * Formatted words as stored: a poll's question and the itinerary (exception 67)
+ * keep bold, italic, underline and bullets in the text itself. MarksField writes
+ * them; MarkedRuns and the poll's QuestionText draw them.
+ */
+
+/** A piece of formatted words in one style. */
 export interface Run {
   text: string;
   bold: boolean;
@@ -13,13 +19,14 @@ const STYLES = { b: "bold", i: "italic", u: "underline" } as const;
 const TAGS = Object.keys(STYLES) as Array<keyof typeof STYLES>;
 
 /**
- * Reads the styles in a poll's question (owner, 1 Dec 2026: bold, italic,
- * underline and bullets, "thats the only formatting we need"). They are
+ * Reads the styles in formatted words (owner, 1 Dec 2026, of a poll's
+ * question: bold, italic, underline and bullets, "thats the only formatting
+ * we need"; the itinerary has the same). They are
  * stored in the text as <b>, <i> and <u> pairs. Only these tags are read,
  * and only in pairs, so the page never draws other HTML and a "<b>" that
  * nothing closes is shown as typed. A word such as "F**k" is never a style.
  *
- * Inputs: text — the question as stored.
+ * Inputs: text — the words as stored.
  * Output: its pieces in order, each with its styles; none for "".
  * Examples (each is a test in marks.test.ts):
  *   "Hi"                      → one plain piece
@@ -86,14 +93,14 @@ export function plainMarks(text: string): string {
     .join("");
 }
 
-/** One line of a question: its pieces, without the bullet that started it. */
+/** One line of formatted words: its pieces, without the bullet that started it. */
 export interface Line {
   bullet: boolean;
   runs: Run[];
 }
 
 /**
- * Splits a question into lines, so a bullet's second row can line up under
+ * Splits formatted words into lines, so a bullet's second row can line up under
  * its first word.
  *
  * Inputs: the stored text. Output: its lines in order; a blank line has no pieces.
@@ -130,16 +137,16 @@ export function writeLines(lines: Line[]): string {
 }
 
 /**
- * Takes off the lines with no words at a question's start and end, such as
- * the empty bullet left after the last one. A question with no words at
- * all, however it is styled, is "".
+ * Takes off the lines with no words at the start and end of formatted
+ * words, such as the empty bullet left after the last one, before they are
+ * stored. Words with none at all, however styled, are "".
  *
  * Inputs: the text as typed. Output: the text to store.
  * Examples (each is a test in marks.test.ts):
  *   "\n<b>Pack:</b>\n• Passport\n• " → "<b>Pack:</b>\n• Passport"
  *   "<b> </b>\n• "                   → ""
  */
-export function tidyQuestion(text: string): string {
+export function tidyMarks(text: string): string {
   const lines = readLines(text);
   const worded = lines.map((line) => line.runs.some((run) => run.text.trim() !== ""));
   return writeLines(lines.slice(Math.max(0, worded.indexOf(true)), worded.lastIndexOf(true) + 1)).trim();

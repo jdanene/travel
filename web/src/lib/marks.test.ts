@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainMarks, readLines, readMarks, tidyQuestion, writeLines, writeMarks } from "./marks";
+import { plainMarks, readLines, readMarks, tidyMarks, writeLines, writeMarks } from "./marks";
 
 const plain = { bold: false, italic: false, underline: false };
 const bold = { ...plain, bold: true };
@@ -52,7 +52,7 @@ describe("marks", () => {
   });
 
   it("takes off lines with no words at the start and end", () => {
-    expect(tidyQuestion("\n<b>Pack:</b>\n• Passport\n• ")).toBe("<b>Pack:</b>\n• Passport");
-    expect(tidyQuestion("<b> </b>\n• ")).toBe("");
+    expect(tidyMarks("\n<b>Pack:</b>\n• Passport\n• ")).toBe("<b>Pack:</b>\n• Passport");
+    expect(tidyMarks("<b> </b>\n• ")).toBe("");
   });
 });

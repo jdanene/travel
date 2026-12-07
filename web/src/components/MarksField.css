@@ -1,0 +1,20 @@
+/* MarksField (formatted words: a poll's question, the itinerary). B, I, U and bullets right over the words they change,
+   each 44 px tall. One that is on at the cursor is filled and darker, so it shows by more than colour. 16 px words, so
+   iOS does not zoom. Drawn for a light field; a dark place (the message bar, Activity.css) sets its own colours. */
+.qf { flex: 1; min-width: 0; }
+.qf b { font-weight: 700; }
+.qf-tools { display: flex; }
+.qf-tools button { flex: 0 1 2.75rem; min-width: 0; height: 2.75rem; display: grid; place-items: center; position: relative; color: var(--mut); font-size: 1rem; }
+.qf-tools button::before { content: ""; position: absolute; inset: 0.25rem; border-radius: 0.5rem; }
+.qf-tools button > * { position: relative; }
+.qf-tools button > i { font-family: Georgia, serif; }
+.qf-tools button[aria-pressed="true"] { color: var(--ink); }
+.qf-tools button[aria-pressed="true"]::before { background: rgba(0, 0, 0, 0.08); }
+.qf-words { font-size: max(16px, 1rem); line-height: 1.375; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; outline: 0; cursor: text; }
+.qf-words ul { list-style: disc; padding-left: 1.25rem; }
+/* The field or bar around it shows the focus. */
+.qf-words:focus-visible { outline: none; }
+.qf-words.empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--mut); pointer-events: none; }
+@media (hover: hover) {
+  .qf-tools button:hover { color: var(--ink); }
+}
