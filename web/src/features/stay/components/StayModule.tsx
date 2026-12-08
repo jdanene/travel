@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CityFold, FOLD_MS } from "../../../components/CityFold";
 import { Icon } from "../../../components/Icon";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import type { WriteResult } from "../../../lib/db";
 import { nights, weekdayRange } from "../../../lib/format";
 import { idFromName } from "../../../lib/ids";
@@ -92,7 +92,7 @@ function useOpenStays(): { open: ReadonlySet<string>; fold: (ids: string[], open
  * photo or name opens the stay sheet (StaySheet, exception 62), which
  * opens its bucket too, as does a Feed line or the map's stay card; there
  * an organizer locks the stay in, or undoes it with "Change". A refused or
- * failed write shows "This was not saved." or "No connection".
+ * failed write shows "This was not saved." (WriteNotice).
  * Examples (checked on the emulator at 390 px and 1650 px, 3 Dec 2026):
  *   the mock's stays, trip 15 Feb – 3 Mar → Bali "Mon 15 – Mon 22 Feb · 7 nights" "2 stays"; Koh Phangan "Locked in";
  *     "No stay yet" "Sun 28 Feb – Mon 1 Mar · 1 night"; Bangkok; Phuket "No dates yet"; "Add a place"
@@ -162,7 +162,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
     void undoStay(tripId, id, unconfirm, stay?.lockRev).then(report);
   };
 
-  const notice = failure && !failure.ok ? <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice> : null;
+  const notice = <WriteNotice failure={failure} />;
 
   const cards = (bucket: Bucket) => (
     <>

@@ -214,7 +214,7 @@ The number is the case's id. Each ticket lists its own.
 
 **Load and join (Trip 4, Trip 5, Trip 6)**
 1. The trip id is not in the database: the page says the link does not open a trip and to ask the organizer for the link. No retry.
-2. No connection on first load: the page says so after 5 seconds and tries again by itself; the SDK reconnects.
+2. No connection on first load: the page says so after 5 seconds in sight (a hidden tab's clock waits) and tries again by itself; the SDK reconnects.
 3. Anonymous sign-in fails (private mode, blocked storage): three tries, then a message with the reason and a "Try again" button.
 4. The same friend on a second phone picks their name: the device points to the same member.
 5. Two friends pick the same name: both devices point to one member. Allowed. The last answer wins.
@@ -286,7 +286,7 @@ The number is the case's id. Each ticket lists its own.
 
 ### 5.4 The retry story
 
-Nothing in this build costs money per call, so nothing needs the owner's hand to retry. Reads reconnect by themselves, for as long as the page is open, and the page says "No connection" after 5 seconds. Sign-in tries 3 times, then stops with the reason. The link reader tries 3 times in all (0 s, 1 s, 3 s), then gives way to typed inputs. A write waits in the page while the connection is down; a write the rules refuse never retries and shows its reason. A confirm is a transaction: the SDK retries it against fresh data, and when another organizer got there first the page shows that result. `ship.sh` never retries a step; it stops and names it.
+Nothing in this build costs money per call, so nothing needs the owner's hand to retry. Reads reconnect by themselves, for as long as the page is open, and the page says "No connection" after 5 seconds in sight; a write still waiting after 5 seconds says "Still saving…" while the connection is up. After a long hide or when the network comes back, the page makes the SDK open a fresh socket. Sign-in tries 3 times, then stops with the reason. The link reader tries 3 times in all (0 s, 1 s, 3 s), then gives way to typed inputs. A write waits in the page while the connection is down; a write the rules refuse never retries and shows its reason. A confirm is a transaction: the SDK retries it against fresh data, and when another organizer got there first the page shows that result. `ship.sh` never retries a step; it stops and names it.
 
 ### 5.5 References checked
 
@@ -842,7 +842,7 @@ No stay pins and no stay line while the dates are not confirmed.
 6. A venue has no coming show: its card shows the venue name and area only.
 7. The friend switches destination while a card is open: the card closes.
 
-**Failures.** Tiles are free and load by themselves; the library retries a tile. After 8 seconds with no tile, show the notice and the list.
+**Failures.** Tiles are free and load by themselves; the library retries a tile. After 8 seconds with no tile, show the notice and the list; a later tile, or "Try again", brings the map back.
 
 **Tests.** The header examples of `pins` (typical, edge cases 2 and 3) and `fanOut` (one pin, three on one spot).
 

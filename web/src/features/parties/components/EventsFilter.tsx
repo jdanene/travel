@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Icon } from "../../../components/Icon";
+import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 import type { DestinationId } from "../../../types/trip";
 import { pickCountry, type CountryFilter } from "../lib/countries";
@@ -174,7 +175,7 @@ interface EventsFilterChipsProps {
  * tap does, and how to make a tag.
  * Output: the chips and, while open, the field. Its refusals: "Type a
  * name.", "Use 24 characters or fewer.", "Use letters or numbers.", "Join
- * the trip to make tags." and "No connection".
+ * the trip to make tags." and "This was not saved.".
  * Examples (checked on the emulator at 375 px and 1650 px):
  *   first visit             → "Big nights" filled, "Rooftop", "All · 27" outlined, "+"
  *   "+", type "After dark", Add → an "After dark" chip, picked: "No events tagged yet. Open an event to add it."
@@ -212,7 +213,7 @@ export function EventsFilterChips({ filter, chips, total, onChoose, onMake }: Ev
     }
     setError(null);
     void onMake(tag, name).then((result) => {
-      if (!result.ok) return setError(result.reason === "refused" ? "Join the trip to make tags." : "No connection");
+      if (!result.ok) return setError(failureWords(result.reason, "Join the trip to make tags."));
       onChoose(tag);
       close();
     });

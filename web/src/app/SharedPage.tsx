@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PhotosProvider } from "../components/Avatars";
 import { FlyerTitle } from "../components/FlyerHead";
 import { Notice } from "../components/Notice";
+import { tripFailureWords } from "../components/noticeWords";
 import { PollPage } from "../features/activity/components/PollPage";
 import { crewOf } from "../features/crew/api/crew";
 import { confirmedDates } from "../features/dates/lib/dates";
@@ -37,7 +38,8 @@ import "./SharedPage.css";
  *   /trip/<id>/events/<showId> → the title, the event's card and facts, "See all 12 events", the bar
  *   /trip/<id>/polls/<pollId>  → the title, the poll, the bar
  *   /trip/wrong/events         → "This link does not open a trip. Ask the organizer for the link."
- *   emulator down              → "No connection" after 5 seconds
+ *   emulator down              → "No connection" after 5 seconds in sight
+ *   a refused read             → "The trip did not load.", its code, and "Try again"
  */
 export function SharedPage({ route }: { route: SharedRoute }) {
   const { tripId } = route;
@@ -53,7 +55,7 @@ export function SharedPage({ route }: { route: SharedRoute }) {
     case "failed":
       return (
         <Notice detail={state.reason} onRetry={state.retry}>
-          No connection
+          {tripFailureWords(state.reason)}
         </Notice>
       );
     case "ready": {

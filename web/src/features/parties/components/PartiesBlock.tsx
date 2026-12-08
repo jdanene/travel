@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
+import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 import { idFromName } from "../../../lib/ids";
 import { placeName } from "../../../lib/place";
@@ -161,7 +162,7 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
 
   const report = (result: WriteResult) => {
     if (result.ok) return;
-    setProblem(result.reason === "refused" ? "Only the friend who added it, or the organizer, can change it." : "No connection");
+    setProblem(failureWords(result.reason, "Only the friend who added it, or the organizer, can change it."));
   };
   const run = (pending: Promise<WriteResult>) => {
     setProblem(null);

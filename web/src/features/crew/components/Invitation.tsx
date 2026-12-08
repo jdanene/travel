@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Face } from "../../../components/Avatars";
 import { FlyerHead } from "../../../components/FlyerHead";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import type { TripDates } from "../../../components/TripDatesStamp";
 import type { WriteResult } from "../../../lib/db";
 import type { Reply, TripInfo } from "../../../types/trip";
@@ -93,7 +93,7 @@ export function Invitation({ tripId, uid, info, dates, crew }: InvitationProps) 
         )}
       </FlyerHead>
       <div className="invite-reply">
-        {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+        <WriteNotice failure={failure} />
         <ReplyCircles picked={crew.member?.reply} onPick={onReply} />
         <p className="cap">{repliedLine(crew.expected, crew.byId)} · no app, no account</p>
         {!crew.memberId && crew.members.length > 0 && (

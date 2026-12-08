@@ -8,6 +8,7 @@ import type { ListedShow } from "../lib/shows";
 import { EventCard } from "./EventCard";
 import { EventTags } from "./EventTags";
 import { ShareButton } from "../../../components/ShareButton";
+import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 
 interface ShowSheetProps {
@@ -57,7 +58,7 @@ interface ShowSheetProps {
  * this sheet and opens the edit sheet;
  * then the tags (EventTags) and "added by". The date row does nothing and
  * so has no control's look. A refused or failed "I'm in" says "This was
- * not saved." or "No connection" under it. A device that has not joined
+ * not saved." under it. A device that has not joined
  * sees no crew and no "I'm in". On a desktop the sheet does not scroll:
  * the card gives up height so the rest fits the window (exception 41).
  *
@@ -99,7 +100,7 @@ function ShowDetail({ show, where, venueLine, venuePhoto, going, you, addedByNam
   const answer = (next: boolean) => {
     setFailed(null);
     void onIn(next).then((result) => {
-      if (!result.ok) setFailed(result.reason === "refused" ? "This was not saved." : "No connection");
+      if (!result.ok) setFailed(failureWords(result.reason));
     });
   };
 

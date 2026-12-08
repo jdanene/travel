@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import { PlaceSearch } from "../../../components/PlaceSearch";
 import { buzz } from "../../../lib/buzz";
 import type { WriteResult } from "../../../lib/db";
@@ -20,7 +21,7 @@ import { AddPlaceForm } from "./AddPlaceForm";
 import { PinCard } from "./PinCard";
 import "./TripMap.css";
 
-/** How long the map waits for a first tile before it lists the pins instead (case 32). */
+/** How long the map waits for a first tile before it lists the pins instead (case 32); a later tile brings the map back. */
 const TILES_WAIT_MS = 8000;
 
 /** The pin icons: the mocks' music and home symbols, and one per kind of friend's place, drawn at one stroke. */
@@ -104,9 +105,11 @@ interface TripMapProps {
  * the map save it; "Cancel" or a chip ends adding. The new pin shows at
  * once, with its card open;
  * with no connection it shows here and reaches the others when the connection
- * is back. When no tile has loaded after 8 seconds, or the device cannot draw
- * the map (no WebGL), a notice and a plain list of the pins replace the
- * map; the list opens the same cards (case 32).
+ * is back. When no tile has loaded after 8 seconds, "The map did not load."
+ * with "Try again" and a plain list of the pins replace the map; the first
+ * tile to arrive, or "Try again", brings the map back. A device that cannot
+ * draw the map (no WebGL) gets "This device can't draw the map." and the
+ * list for good. The list opens the same cards (case 32).
  *
  * Full screen (owner, 1 Dec 2026: "expand the map and its full screen like
  * google maps", "only things relevant to app"; design exception 58).
@@ -137,6 +140,8 @@ interface Held {
   el: HTMLDivElement;
   /** Whether a first basemap tile has arrived. */
   loaded: boolean;
+  /** What the open TripMap does when a basemap tile arrives. */
+  onTile?: () => void;
 }
 let parked: Held | null = null;
 
@@ -184,11 +189,19 @@ function makeMap(el: HTMLDivElement, centre: { lat: number; lng: number }): MapL
   return made;
 }
 
-/** Marks the held map loaded when its first basemap tile arrives. */
+/** Marks the held map loaded when its first basemap tile arrives, and tells the open TripMap of each one. */
 function watchTiles(held: Held): void {
   held.map.on("data", (event) => {
-    if (event.dataType === "source" && "sourceId" in event && event.sourceId === BASEMAP_SOURCE && "tile" in event && event.tile) held.loaded = true;
+    if (!(event.dataType === "source" && "sourceId" in event && event.sourceId === BASEMAP_SOURCE && "tile" in event && event.tile)) return;
+    held.loaded = true;
+    held.onTile?.();
   });
+}
+
+/** Asks for the basemap again: its tiles, or the whole style when even that did not arrive. */
+function reloadBasemap(map: MapLibreMap): void {
+  if (map.getSource(BASEMAP_SOURCE)) map.refreshTiles(BASEMAP_SOURCE);
+  else map.setStyle(BASEMAP_STYLE, { diff: false });
 }
 
 /**
@@ -256,7 +269,10 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
   const [view, setView] = useState(start.current?.destination ?? destinations[0]?.id ?? "");
   const [selected, setSelected] = useState<string | null>(start.current?.id ?? null);
   const [group, setGroup] = useState<string[] | null>(null);
-  const [tilesFailed, setTilesFailed] = useState(false);
+  // Why the list stands in for the map: no tile yet ("Try again" brings it back), or no WebGL (for good).
+  const [noMap, setNoMap] = useState<"tiles" | "webgl" | null>(null);
+  const [mapTries, setMapTries] = useState(0);
+  const held = useRef<Held | null>(null);
   const [placing, setPlacing] = useState(false);
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [tapping, setTapping] = useState(false);
@@ -297,23 +313,28 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
       try {
         holder = { map: makeMap(el, centre), el, loaded: false };
       } catch {
-        setTilesFailed(true); // No WebGL: the list stands in for the map.
+        setNoMap("webgl"); // No WebGL: the list stands in for the map.
         return;
       }
       watchTiles(holder);
     }
     const kept = holder;
     const created = kept.map;
+    // The first tile, even a late one, brings the map back.
+    kept.onTile = () => setNoMap((now) => (now === "tiles" ? null : now));
+    held.current = kept;
     box.current.prepend(kept.el);
     created.resize();
     created.jumpTo({ center: [centre.lng, centre.lat], zoom: 10 });
-    // The box changes size with the window and when the module opens; the map follows it.
-    const resized = new ResizeObserver(() => created.resize());
-    resized.observe(box.current);
-    const timer = setTimeout(() => !kept.loaded && setTilesFailed(true), TILES_WAIT_MS);
+    // The box changes size with the window and when the module opens; the map follows it. A box hidden behind
+    // "The map did not load." keeps the map's last size, so its tiles keep loading and a late one brings it back.
+    const watched = box.current;
+    const resized = new ResizeObserver(() => watched.clientWidth > 0 && created.resize());
+    resized.observe(watched);
     map.current = created;
     return () => {
-      clearTimeout(timer);
+      kept.onTile = undefined;
+      held.current = null;
       resized.disconnect();
       map.current = null;
       framed.current = false;
@@ -326,6 +347,21 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     };
     // The map is made once; the chips and the pins move the camera.
   }, []);
+
+  // The wait for a first tile, from the opening and from each "Try again".
+  useEffect(() => {
+    const kept = held.current;
+    if (!kept || kept.loaded) return;
+    const timer = setTimeout(() => !kept.loaded && setNoMap("tiles"), TILES_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [mapTries]);
+
+  const retryMap = () => {
+    if (!map.current) return;
+    setNoMap(null);
+    setMapTries((n) => n + 1);
+    reloadBasemap(map.current);
+  };
 
   /**
    * Fits the camera to a destination's pins, or to every pin for "All"; a
@@ -820,7 +856,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
     return view ? { lat: view.lat, lng: view.lng } : { lat: centre?.lat ?? 0, lng: centre?.lng ?? 0 };
   };
 
-  const under = placing || chosen !== null || listed.length > 0 || tilesFailed || inView === 0 || searchShown;
+  const under = placing || chosen !== null || listed.length > 0 || noMap !== null || inView === 0 || searchShown;
   const startAdding = () => {
     setSelected(null);
     setGroup(null);
@@ -936,15 +972,16 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
             </div>
           )}
         </div>
-        {tilesFailed && <Notice>No connection</Notice>}
-        {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+        {noMap === "tiles" && <Notice onRetry={retryMap}>The map did not load.</Notice>}
+        {noMap === "webgl" && <Notice>This device can't draw the map.</Notice>}
+        <WriteNotice failure={failure} />
         {placing && !full && <PlaceSearch key={view} near={near} region={destinations} onPick={pick} onTapInstead={tapInstead} />}
         {hint && !full && (
           <p className="map-hint" role="status">
             {hint}
           </p>
         )}
-        <div className={`map-box${placing ? " placing" : ""}`} hidden={tilesFailed} role="region" aria-label={view === ALL ? "Map of the trip" : `Map of ${centre?.name ?? ""}`}>
+        <div className={`map-box${placing ? " placing" : ""}`} hidden={noMap !== null} role="region" aria-label={view === ALL ? "Map of the trip" : `Map of ${centre?.name ?? ""}`}>
           {/* MapLibre owns this element's classes, so React sets none on it. */}
           <div className="map-gl" ref={box} />
           {!full && (
@@ -972,9 +1009,9 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
             </p>
           )}
           {inView === 0 && !placing && <p className="sub" style={{ marginTop: 10 }}>No pins yet.</p>}
-          {(tilesFailed || listed.length > 0) && (
+          {(noMap !== null || listed.length > 0) && (
             <div className="pin-list">
-              {(tilesFailed ? ordered : listed).map((pin) => (
+              {(noMap !== null ? ordered : listed).map((pin) => (
                 <button key={pin.id} type="button" aria-pressed={pin.id === selected} onClick={() => open(pin)}>
                   {pin.name}
                 </button>
@@ -1018,7 +1055,7 @@ export function TripMap({ tripId, destinations, pins: every, memberId, isOrganiz
               onNote={removable(chosen) ? (note) => void notePlace(tripId, chosen.id.slice("place:".length), note).then(report) : undefined}
             />
           )}
-          {memberId && !tilesFailed && (!full || placing) && (
+          {memberId && noMap === null && (!full || placing) && (
             <button type="button" className="btn sec map-add" onClick={() => (placing ? stopPlacing() : startAdding())}>
               {!placing && <Icon name="plus" />}
               {placing ? "Cancel" : "Add to map"}

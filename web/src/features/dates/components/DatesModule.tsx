@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatars } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import type { WriteResult } from "../../../lib/db";
 import { weekdayRange, stayLength } from "../../../lib/format";
 import { initials } from "../../../lib/initials";
@@ -87,7 +88,7 @@ export function DatesModule({ tripId, info, dates, expected, members, memberId, 
       .filter(([, answer]) => answer === "yes")
       .map(([who]) => ({ id: who, name: name(who) }));
 
-  const failed = failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>;
+  const failed = <WriteNotice failure={failure} />;
 
   const show = (id: string) =>
     requestAnimationFrame(() => document.getElementById(`date-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));

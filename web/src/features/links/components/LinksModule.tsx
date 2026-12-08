@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../../../components/Icon";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import type { WriteResult } from "../../../lib/db";
 import type { LinkItem, Links, MemberId } from "../../../types/trip";
 import { Sheet } from "../../../components/Sheet";
@@ -51,7 +51,7 @@ export function LinksModule({ tripId, links, destinations, names, memberId, isOr
       <p className="sub" style={{ marginBottom: 8 }}>
         TikToks and Instas about the place you’re traveling to.
       </p>
-      {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+      <WriteNotice failure={failure} />
       {Object.keys(items).length === 0 && <p className="sub">No links yet.</p>}
       {destinations.map((place) => {
         const ids = Object.keys(items)

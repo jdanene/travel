@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Icon } from "../../../components/Icon";
 import { MarkedRuns } from "../../../components/MarkedRuns";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import { onStampOpening, stampOnPage } from "../../../components/TripDatesStamp";
 import { buzz } from "../../../lib/buzz";
 import type { WriteFailure } from "../../../lib/db";
@@ -13,7 +13,7 @@ import { checkItinerary, ITINERARY_MAX, ITINERARY_STORED_MAX, itineraryLines } f
 import { playSmokeEntrance } from "./smokeEntrance";
 import "./Itinerary.css";
 
-/** How long a save may wait before the box says it has no connection; the write still lands later. */
+/** How long a save may wait before the box says why it waits; the write still lands later. */
 const SLOW_MS = 5000;
 
 interface ItineraryProps {
@@ -64,8 +64,9 @@ interface ItineraryProps {
  * another organizer saves while this box is open, the box keeps what this
  * organizer typed, and the last save wins on every phone. A refused write
  * keeps the box and the typed words with "This was not saved."; with no
- * answer for 5 s it says "No connection", and the write lands when the
- * connection is back. Nothing retries by itself.
+ * answer for 5 s it says "No connection" while the page is offline, else
+ * "Still saving…" (WriteNotice), and the write lands when it can.
+ * Nothing retries by itself.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   an organizer, none yet, taps "Add the itinerary", types two lines, taps away → the two lines under the stamp on every phone
  *   an organizer selects "Bali", taps B, taps away                              → "Bali" bold on every phone; it comes in on smoke
@@ -248,7 +249,7 @@ export function Itinerary({ tripId, itinerary, editor }: ItineraryProps) {
           onSubmit={() => void save(true)}
         />
       </div>
-      {failure ? <Notice>{failure === "refused" ? "This was not saved." : "No connection"}</Notice> : slow && <Notice>No connection</Notice>}
+      <WriteNotice failure={failure} slow={slow} />
     </div>,
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 import { byTagName } from "../lib/tags";
 
@@ -60,7 +61,7 @@ export function EventTags({ showId, tags, names, onChange }: EventTagsProps) {
   const run = (tag: string, isOn: boolean) => {
     setProblem(null);
     void onChange(tag, isOn).then((result) => {
-      if (!result.ok) setProblem(result.reason === "refused" ? "Join the trip to change tags." : "No connection");
+      if (!result.ok) setProblem(failureWords(result.reason, "Join the trip to change tags."));
     });
   };
 

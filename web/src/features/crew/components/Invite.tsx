@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../../../components/Icon";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import { Sheet } from "../../../components/Sheet";
 import type { WriteFailure } from "../../../lib/db";
 import { canShare as browserCanShare, copyLink, shareLink, useFlash } from "../../../lib/share";
@@ -74,8 +74,8 @@ export function Invite({ tripId, info }: { tripId: string; info: TripInfo | unde
  *
  * Inputs: the trip, and the saved title.
  * Output: the card. A blank title is refused with "Type a title."; the field
- * holds at most 60 characters. A refused write says "This was not saved.",
- * a failed one "No connection", and the field stays open with the text. A
+ * holds at most 60 characters. A refused or failed write says "This was not
+ * saved." (WriteNotice), and the field stays open with the text. A
  * landed write closes the field and shows "Saved" with a check for 2 seconds.
  * Examples (checked by eye):
  *   no title saved → "You’re invited to “Indonesia/Thailand Trip 2027”. Tap here to access"
@@ -162,7 +162,7 @@ function InvitePreview({ tripId, saved }: { tripId: string; saved: string }) {
                   Type a title.
                 </p>
               )}
-              {failure && <Notice>{failure === "refused" ? "This was not saved." : "No connection"}</Notice>}
+              <WriteNotice failure={failure} />
               <div className="invite-pair">
                 <button type="button" className="btn sec" onClick={stopEdit}>
                   Cancel
@@ -198,7 +198,7 @@ function InvitePreview({ tripId, saved }: { tripId: string; saved: string }) {
  *
  * Inputs: the trip, and the invite title the share sheet carries.
  * Output: "Make an organizer link", then the new link with "Copy link" and
- * "Share". A refused write says "This was not saved."; a failed one "No connection".
+ * "Share". A refused or failed write says "This was not saved." (WriteNotice).
  * Examples (checked by eye): tap → a new key in organizerKeys; its link shows
  */
 function AddOrganizer({ tripId, title }: { tripId: string; title: string }) {
@@ -228,7 +228,7 @@ function AddOrganizer({ tripId, title }: { tripId: string; title: string }) {
           Make an organizer link
         </button>
       )}
-      {failure && <Notice>{failure === "refused" ? "This was not saved." : "No connection"}</Notice>}
+      <WriteNotice failure={failure} />
     </section>
   );
 }

@@ -1,12 +1,10 @@
 import { onValue, ref } from "firebase/database";
 import { useEffect, useState } from "react";
 import type { Trip } from "../types/trip";
+import { watchOffline } from "./connection";
 import { database, signIn, watchUid } from "./firebase";
 import * as paths from "./paths";
 import { forgetTrip, keepTrip, readTrip } from "./tripCache";
-
-/** How long the page waits, with no connection, before it says so. */
-const OFFLINE_AFTER_MS = 5000;
 
 /** A trip id that fits a database path; anything else cannot be a trip. */
 const TRIP_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -27,15 +25,19 @@ export type TripState =
  * Output, one of:
  *   loading   — signing in, or waiting for the first answer, on a device
  *               that has no copy of the trip yet.
- *   offline   — no first answer and no connection for 5 seconds from the
- *               page's start, under the splash too; the SDK keeps trying,
- *               and the state moves on by itself (case 2).
+ *   offline   — no first answer, and the page offline (lib/connection.ts:
+ *               no link for 5 seconds in sight, from the page's start,
+ *               under the splash too); the SDK keeps trying, and the state
+ *               moves on by itself (case 2).
  *   notFound  — the id is not a trip, or cannot be one (case 1). No retry.
  *   failed    — sign-in failed three times, or the read was refused; the
  *               reason is the SDK's code, and retry() starts again (case 3).
- *   ready     — the trip, this device's uid, and whether the connection is
- *               gone right now. The trip updates live under the page, and
- *               the uid follows a Google sign-in that changes it. With the
+ *               Only "auth/network-request-failed" means no connection.
+ *   ready     — the trip, this device's uid, and whether the page is
+ *               offline (lib/connection.ts); the trip's own answers never
+ *               change that, so a write in a short gap shows no notice.
+ *               The trip updates live under the page, and the uid follows
+ *               a Google sign-in that changes it. With the
  *               copy of the trip this device kept (lib/tripCache.ts), at any
  *               age, the first state is already ready, drawn from it, and
  *               the listener replaces it when its first answer comes. Each
@@ -62,33 +64,22 @@ export function useTrip(tripId: string): TripState {
     setState((current) => (current.status === "ready" ? current : { status: "loading" }));
 
     let stopped = false;
-    let connected = false;
-    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let offline = false;
     const stops: Array<() => void> = [];
     const retry = () => setAttempt((n) => n + 1);
 
-    const setOffline = (offline: boolean) =>
-      setState((current) => {
-        if (current.status === "ready") return current.offline === offline ? current : { ...current, offline };
-        if (current.status === "loading" && offline) return { status: "offline" };
-        if (current.status === "offline" && !offline) return { status: "loading" };
-        return current;
-      });
-
-    // The clock runs from the page's start, under the splash too: the page connects there as anywhere.
-    const startOfflineClock = () => {
-      clearTimeout(offlineTimer);
-      if (connected) return;
-      offlineTimer = setTimeout(() => !connected && setOffline(true), OFFLINE_AFTER_MS);
-    };
-    const watchConnection = (isConnected: boolean) => {
-      connected = isConnected;
-      if (connected) {
-        clearTimeout(offlineTimer);
-        setOffline(false);
-      } else startOfflineClock();
-    };
-    stops.push(onValue(ref(database, ".info/connected"), (snapshot) => watchConnection(snapshot.val() === true)));
+    // Only the page's connection moves the notice; each answer of the trip keeps it as it is.
+    stops.push(
+      watchOffline((now) => {
+        offline = now;
+        setState((current) => {
+          if (current.status === "ready") return current.offline === now ? current : { ...current, offline: now };
+          if (current.status === "loading" && now) return { status: "offline" };
+          if (current.status === "offline" && !now) return { status: "loading" };
+          return current;
+        });
+      }),
+    );
 
     void signIn().then((result) => {
       if (stopped) return;
@@ -117,7 +108,7 @@ export function useTrip(tripId: string): TripState {
             }
             const trip = snapshot.val() as Trip;
             keepTrip(tripId, uid, trip);
-            setState({ status: "ready", trip, uid, offline: !connected });
+            setState({ status: "ready", trip, uid, offline });
           },
           (error) => setState({ status: "failed", reason: (error as { code?: string }).code ?? error.message, retry }),
         ),
@@ -126,7 +117,6 @@ export function useTrip(tripId: string): TripState {
 
     return () => {
       stopped = true;
-      clearTimeout(offlineTimer);
       stops.forEach((stop) => stop());
     };
   }, [tripId, attempt]);

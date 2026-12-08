@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import { buzz } from "../../../lib/buzz";
 import type { WriteFailure } from "../../../lib/db";
 import type { MemberId } from "../../../types/trip";
@@ -8,7 +8,7 @@ import { rename, type CrewView } from "../api/crew";
 import { checkName, MAX_NAME, type NameCheck } from "../lib/crew";
 import "./NameEdit.css";
 
-/** How long a rename may wait before the field says it has no connection; the write still lands later. */
+/** How long a rename may wait before the field says why it waits; the write still lands later. */
 const SLOW_MS = 5000;
 
 /** The line under the field for each name checkName() refuses. */
@@ -42,8 +42,9 @@ interface NameEditProps {
  * write. An empty name, or one another friend has (in any case), keeps the
  * field open with one line under it, and nothing is saved. A refused write
  * keeps the field and the typed name with "This was not saved."; with no
- * answer for five seconds it says "No connection", and the write lands when
- * the connection is back. Nothing retries by itself.
+ * answer for five seconds it says "No connection" while the page is
+ * offline, else "Still saving…" (WriteNotice), and the write lands when it
+ * can. Nothing retries by itself.
  * Examples (checked on the emulator at 375 px and 1650 px):
  *   RB taps "RB", types "Robert", Enter → "Robert" in the sheet, the crew list and the Feed; a short buzz
  *   RB types "KA"                       → "Someone already has that name."; the field stays
@@ -172,7 +173,7 @@ export function NameEdit({ tripId, memberId, crew, label, className = "" }: Name
           {error}
         </p>
       )}
-      {failure ? <Notice>{failure === "refused" ? "This was not saved." : "No connection"}</Notice> : slow && <Notice>No connection</Notice>}
+      <WriteNotice failure={failure} slow={slow} />
     </form>
   );
 }

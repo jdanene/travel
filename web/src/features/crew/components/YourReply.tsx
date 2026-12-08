@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import type { WriteResult } from "../../../lib/db";
 import type { Member, MemberId, Reply } from "../../../types/trip";
 import { saveReply } from "../api/crew";
@@ -16,9 +16,9 @@ import "./YourReply.css";
  * "Can't" also brings the invitation back, as before.
  *
  * Inputs: the trip, this device's member and their record.
- * Output: the three buttons. A refused write says "This was not saved.";
- * with no connection the SDK keeps the change and the row says "No
- * connection" if it gives up.
+ * Output: the three buttons. A refused or failed write says "This was not
+ * saved." (WriteNotice); with no connection the SDK keeps the change and
+ * sends it when the connection is back.
  * Examples (checked on screen):
  *   KA is in, holds "Maybe" → Maybe picked; "1 in · 2 maybe"; Activity "KA said maybe"
  *   KA taps the reply already picked → nothing is written
@@ -38,7 +38,7 @@ export function YourReply({ tripId, memberId, member }: { tripId: string; member
 
   return (
     <div className="your-reply">
-      {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+      <WriteNotice failure={failure} />
       <ReplyCircles picked={member.reply} onPick={pick} />
     </div>
   );

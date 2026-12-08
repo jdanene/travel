@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Sheet } from "../../../components/Sheet";
 import { Notice } from "../../../components/Notice";
+import { WriteNotice } from "../../../components/WriteNotice";
 import { Icon } from "../../../components/Icon";
 import { Face } from "../../../components/Avatars";
 import type { WriteFailure, WriteResult } from "../../../lib/db";
@@ -14,7 +15,7 @@ import type { CrewView } from "../api/crew";
 import { DEFAULT_COUNTRY, countryOf, showPhone, toE164 } from "../lib/phone";
 import "./PhotoSheet.css";
 
-/** How long a number write may wait before the sheet says it has no connection; the write still lands later. */
+/** How long a number write may wait before the sheet says why it waits; the write still lands later. */
 const SLOW_MS = 5000;
 
 interface PhotoSheetProps {
@@ -40,10 +41,10 @@ interface PhotoSheetProps {
  *
  * Inputs: whether it is open, the trip, this device's member, their
  * record and the crew, and what closing does.
- * Output: the sheet. A refused write says "This was not saved."; with no
- * connection the change waits and lands later, and the sheet says "No
- * connection" if the SDK gives up. Of two quick photo changes, only the
- * last one's result shows, and closing the sheet clears it.
+ * Output: the sheet. A refused or failed write says "This was not saved."
+ * (WriteNotice); with no connection the change waits and lands later. Of
+ * two quick photo changes, only the last one's result shows, and closing
+ * the sheet clears it.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   KA with no photo, orange on the page → an orange "KA" circle, "KA" under it, a black "Add a photo"
  *   pick a photo     → the circle shows it, "Change photo" and "Remove photo"; KA's circles on the page change too
@@ -78,7 +79,7 @@ export function PhotoSheet({ open, tripId, memberId, member, crew, onClose }: Ph
           </span>
           <NameEdit tripId={tripId} memberId={memberId} crew={crew} label="Your name" className="you-name" />
           <PhotoField photo={member.photo ?? null} onChange={change} main />
-          {failure && !failure.ok && <Notice>{failure.reason === "refused" ? "This was not saved." : "No connection"}</Notice>}
+          <WriteNotice failure={failure} />
         </div>
         {open && <YourPhone tripId={tripId} memberId={memberId} />}
       </div>
@@ -97,9 +98,10 @@ export function PhotoSheet({ open, tripId, memberId, member, crew, onClose }: Ph
  * "Save number" is never greyed out: an empty or unreadable number answers
  * "Check the number." under the field, and nothing is saved. While a save
  * is out the buttons wait; after five seconds without an answer the sheet
- * says "No connection", and the write still lands when the connection is
- * back. Focus follows the change: to "Change number" after a save, to the
- * field on "Change number", to the heading after a remove.
+ * says "No connection" while the page is offline, else "Still saving…"
+ * (WriteNotice), and the write still lands when it can. Focus follows the
+ * change: to "Change number" after a save, to the field on "Change
+ * number", to the heading after a remove.
  *
  * Inputs: the trip and this device's member.
  * Output: the phone section. While reading, a grey block the field's size;
@@ -260,8 +262,7 @@ function YourPhone({ tripId, memberId }: { tripId: string; memberId: MemberId })
           </div>
         </form>
       )}
-      {failure && <Notice>{failure === "refused" ? "This was not saved." : "No connection"}</Notice>}
-      {slow && !failure && <Notice>No connection</Notice>}
+      <WriteNotice failure={failure} slow={slow} />
     </section>
   );
 }

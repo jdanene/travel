@@ -1,5 +1,6 @@
 import { PhotosProvider } from "../components/Avatars";
 import { Notice } from "../components/Notice";
+import { tripFailureWords } from "../components/noticeWords";
 import {
   crewOf,
   useOrganizerLink,
@@ -58,7 +59,8 @@ import { SharedPoll } from "./SharedPage";
  *   a new device    → the invitation
  *   after a reply   → the home page
  *   /trip/wrong     → "This link does not open a trip. Ask the organizer for the link."
- *   emulator down   → "No connection" after 5 seconds
+ *   emulator down   → "No connection" after 5 seconds in sight
+ *   a refused read  → "The trip did not load.", its code, and "Try again"
  */
 export function TripPage({ tripId }: { tripId: string }) {
   const state = useTrip(tripId);
@@ -80,7 +82,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     case "failed":
       return (
         <Notice detail={state.reason} onRetry={state.retry}>
-          No connection
+          {tripFailureWords(state.reason)}
         </Notice>
       );
     case "ready":
