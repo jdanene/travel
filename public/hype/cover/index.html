@@ -31,14 +31,15 @@
   // keeps swapping through the whole pool (owner, 24 Nov 2026: "the pics should keep rotating over the set"), on
   // hype.js's board(): random order, each item once per round, none on two cards at once, a photo about 4 s, a clip
   // to its end, two clips at most at once, a soft cross-fade inside the card. Reduced motion: the cards stay still.
+  // Cards bleed past the box's edges, unless the frame asks for them inside (see inside() below).
   const H = HYPE, board = document.getElementById("board");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let shape = "";
   function lay(animate) {
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth, h = innerHeight, fit = inside();
     const cols = w < 520 ? 3 : w < 800 ? 4 : 5, rows = h < 300 ? 2 : h < 560 ? 3 : 4;
-    if (`${cols}x${rows}` === shape) return;
-    shape = `${cols}x${rows}`;
+    if (`${cols}x${rows}${fit ? " inside" : ""}` === shape) return;
+    shape = `${cols}x${rows}${fit ? " inside" : ""}`;
     board.querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
     board.replaceChildren();
     document.body.classList.toggle("still", !animate);
@@ -48,8 +49,11 @@
       c.className = "card";
       const cw = 100 / cols, rh = 100 / rows, col = k % cols, row = Math.floor(k / cols) % rows;
       const jitter = n => (Math.sin(k * 9.7 + n) * 0.5) * 6;
-      c.style.cssText = `left:${col * cw - 3 + jitter(1)}vw; top:${row * rh - 4 + jitter(2)}vh; width:${cw + 7}vw; height:${rh + 10}vh;` +
-        `--r:${(Math.sin(k * 3.1) * 7).toFixed(1)}deg; animation-delay:${(k * 0.12).toFixed(2)}s; z-index:${k}`;
+      const turn = Math.sin(k * 3.1) * 7;
+      const box = fit ? placeInside(w, h, cols, rows, col, row, turn, jitter)
+        : { left: col * cw - 3 + jitter(1), top: row * rh - 4 + jitter(2), width: cw + 7, height: rh + 10 };
+      c.style.cssText = `left:${box.left}vw; top:${box.top}vh; width:${box.width}vw; height:${box.height}vh;` +
+        `--r:${turn.toFixed(1)}deg; animation-delay:${(k * 0.12).toFixed(2)}s; z-index:${k}`;
       board.append(c);
       cards.push(c);
     }
@@ -57,6 +61,26 @@
       const stills = H.mix().filter(it => it.kind !== "vid");
       cards.forEach((c, k) => stills[k] && c.append(H.el(stills[k], "", { small: true })));
     } else H.board(cards, H.photos, 4000, 2);
+  }
+  // Whether the trip app wants every card whole inside this frame: its stylesheet sets --collage-cards: inside on the
+  // frame (web/src/components/FlyerHead.css, on a phone; owner, 7 Dec 2026: "dont" cut off the pictures). Opened on
+  // its own, or anywhere else, the cards bleed as before.
+  function inside() {
+    try { return getComputedStyle(frameElement).getPropertyValue("--collage-cards").trim() === "inside"; } catch (err) { return false; }
+  }
+  // One card's box, in vw and vh, for a frame that keeps every card whole: the box is split into cols × rows cells
+  // inside an 8 px margin (the card's 3 px white outline and a little air); each card is one cell, nudged by its
+  // jitter, then pushed back in until the card, turned by its angle, clears the margin on every side. Edge cards
+  // overlap their neighbours a little more; none is cut by the frame.
+  //   390 × 392, 3 × 3, a card turned 7° → about 125 × 125 px, its turned corners at least 8 px inside the frame
+  function placeInside(w, h, cols, rows, col, row, turn, jitter) {
+    const margin = 8, cellW = (w - 2 * margin) / cols, cellH = (h - 2 * margin) / rows;
+    const rad = Math.abs(turn) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    const halfX = (cellW * cos + cellH * sin) / 2, halfY = (cellW * sin + cellH * cos) / 2;
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    const x = clamp(margin + (col + 0.5) * cellW + jitter(1) * w / 100, margin + halfX, w - margin - halfX);
+    const y = clamp(margin + (row + 0.5) * cellH + jitter(2) * h / 100, margin + halfY, h - margin - halfY);
+    return { left: (x - cellW / 2) / w * 100, top: (y - cellH / 2) / h * 100, width: cellW / w * 100, height: cellH / h * 100 };
   }
   // Under the trip page's splash (design exception 64) the cards wait for its lift, so the splash keeps the phone's
   // work to itself and its button answers at once. They drop in just after the stamp lands (AFTER_STAMP_MS), so their

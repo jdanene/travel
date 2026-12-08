@@ -1,12 +1,15 @@
-/* The top of the flyer (design 12, .fly .hero and .fly .nm). */
+/* The top of the flyer (design 12, .fly .hero and .fly .nm). The title overlaps the photo's foot by --title-overlap. */
+.flyer { --title-overlap: 1.75rem; }
 .flyer-hero { position: relative; overflow: hidden; isolation: isolate; height: 20.625rem; margin: 0 -1.25rem; background: #ddd center 35% / cover no-repeat; border-radius: 0 0 1.875rem 1.875rem; }
+/* The invitation and the home page share the tall photo on a phone, so no picture is cut off (exception 9, owner,
+   7 Dec 2026: "dont do that"). */
 .flyer-hero.tall { height: 26.25rem; }
-/* After a reply the photo is shorter, so the first module buttons show without scrolling (exception 9). */
-.flyer-hero.short { height: clamp(11rem, 30vh, 15rem); }
-/* The hype collage fills the cover's box; the cliff photo under it shows until the cards land. Taps pass through. */
-.flyer-collage { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; pointer-events: none; background: transparent; }
+/* The hype collage over the cliff photo, which shows until the cards land. Taps pass through. On a phone the collage
+   stops where the title starts and keeps every card whole inside itself (public/hype/cover/, inside()). */
+.flyer-collage { position: absolute; inset: 0; width: 100%; height: calc(100% - var(--title-overlap)); border: 0; display: block; pointer-events: none; background: transparent;
+  --collage-cards: inside; }
 /* No face above it (owner, 26 Nov 2026: "remove organizers picture"): the title itself overlaps the photo's foot. */
-.flyer-name { text-align: center; margin-top: -1.75rem; position: relative; }
+.flyer-name { text-align: center; margin-top: calc(-1 * var(--title-overlap)); position: relative; }
 
 /* The title block, in the hype page's type (public/assets/hype.css, .title and .dest): the trip's name in
    Anton with a white fill, a black outline and a hard shadow, slightly tilted; under it the countries and
@@ -20,7 +23,9 @@
 
 /* Desktop: the photo is a rounded picture in its column, not a full-bleed band. */
 @media (min-width: 900px) {
-  .flyer-hero, .flyer-hero.short { height: clamp(20rem, 46vh, 30rem); margin: 0; border-radius: 1.75rem; }
+  .flyer-hero, .flyer-hero.tall { height: clamp(20rem, 46vh, 30rem); margin: 0; border-radius: 1.75rem; }
+  /* The collage fills the rounded picture and its cards bleed past its edges, as the hype page's do. */
+  .flyer-collage { height: 100%; --collage-cards: bleed; }
   .flyer-trip { font-size: clamp(2.5rem, 1.6rem + 1.4vw, 3.25rem); }
   .flyer-where { font-size: clamp(1.5rem, 1.1rem + 0.6vw, 1.875rem); }
 }

@@ -29,7 +29,7 @@ import { readRoute } from "./lib/route";
  * Output: true when it drew; #root then holds <main class="frame"
  * data-first-paint>, which App.tsx reads.
  * Examples (checked in Chrome and on the iPhone simulator, on the emulator, at 390 px and 1650 px):
- *   the trip page, a friend who joined   → the short cover, "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", the stamp's place
+ *   the trip page, a friend who joined   → the tall cover, "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027", the stamp's place
  *   the trip page, a new device          → the same over the tall invitation photo; from 900 px the photo on the left
  *                                          and the title on the right, where the invitation puts them
  *   /trip/<id>/polls/<pollId>, a second visit → the shared title block, then the poll when the app runs
@@ -51,7 +51,7 @@ export function paintFirst(): boolean {
   const memberId = trip.crew?.devices?.[uid];
   const home = hasJoined(memberId ? trip.crew?.members?.[memberId] : undefined);
   const head = el("header", { class: "flyer" },
-    el("div", { class: `flyer-hero ${home ? "short" : "tall"}`, style: `background-image: url(${COVER})` }),
+    el("div", { class: "flyer-hero tall", style: `background-image: url(${COVER})` }),
     el("div", { class: "flyer-name" }, ...title(info, dates)),
   );
   root.replaceChildren(frame(home ? el("div", { class: "split", "aria-busy": "true" }, head, el("div", { class: "modules" })) : el("div", { class: "invite", "aria-busy": "true" }, head)));

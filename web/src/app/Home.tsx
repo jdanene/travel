@@ -140,7 +140,7 @@ export function Home({ trip, memberId, crew, canChangeDates = false, itinerary, 
 
   return (
     <div className="split" ref={page}>
-      <FlyerHead info={trip.info} photo="short" dates={dates}>
+      <FlyerHead info={trip.info} photo="tall" dates={dates}>
         {dates && itinerary}
         {canChangeDates && dates && (
           <button

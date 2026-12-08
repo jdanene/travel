@@ -10,8 +10,9 @@ const COLLAGE = "/hype/cover/";
 interface FlyerHeadProps {
   /** The trip's info; a half-written trip without it shows the photo alone. */
   info: TripInfo | undefined;
-  /** The photo's height: tall on the invitation (12/1); short on the home page once a friend has joined. */
-  photo?: "tall" | "short";
+  /** The photo's height on a phone: tall on the invitation (12/1) and the home page (12/2), so no picture is cut off
+   *  (exception 9; the home page's short photo ended 7 Dec 2026). From 900 px the page sets it. */
+  photo?: "tall";
   /** The confirmed dates, shown as a stamp under the title; none before the confirm. */
   dates?: TripDates | null;
   /** Lines under the title block: the note, the crew (mock 5), or "All set". */
@@ -28,7 +29,9 @@ interface FlyerHeadProps {
  * The cover is the hype collage in a frame over the cliff photo; under
  * reduced motion or Save-Data it is the cliff photo alone. Under the
  * splash the collage's cards wait for its lift and drop in as the trip
- * shows (public/hype/cover/, exception 64). The title block
+ * shows (public/hype/cover/, exception 64). On a phone the frame ends where
+ * the title starts and keeps every card whole inside it; from 900 px the
+ * cards bleed past the picture's edges, as the hype page's do. The title block
  * is the trip's name in the hype title's face, then the countries and the
  * months in the hype script; it is the page's one h1, and screen readers
  * hear it as one sentence. On a phone the title overlaps the photo's foot.
@@ -44,7 +47,7 @@ interface FlyerHeadProps {
  * picture in the left column.
  * Examples (checked at 375 px and at 1650 px on the emulator):
  *   invitation → the collage, then "Bali · Koh Phangan", "(Indonesia, Thailand) · Feb 2027"; no face
- *   home page  → the title over the photo's foot, the crew under it
+ *   home page  → the same tall photo on a phone, every card whole; the title over the photo's foot, the crew under it
  *   reduced motion           → the cliff photo, no collage
  */
 export function FlyerHead({ info, photo, dates, children }: FlyerHeadProps) {
