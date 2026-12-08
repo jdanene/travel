@@ -30,6 +30,9 @@ const PATHS = {
   edit: <><path d="M5 19h3.5L18.5 9a2.5 2.5 0 0 0-3.5-3.5L5 15.5V19z" /><path d="m13.5 7 3.5 3.5" /></>,
   // The Stay timeline mock's padlock, for "Locked in" (design exception 65).
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
+  // Not in the mocks; drawn in their style for the Feed's "Add photos" and a GIF's play (design exception 68).
+  photo: <><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17.5 4.6-4.6a1.5 1.5 0 0 1 2.1 0l3.3 3.3 1.8-1.8a1.5 1.5 0 0 1 2.1 0l2.6 2.6" /></>,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
 };
 
 export type IconName = keyof typeof PATHS;

@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -432,5 +432,31 @@ describe("database rules", () => {
     await assertFails(set(ref(db("uid-o"), at), { text: "x".repeat(2001), by: "olga", at: 5 }));
     await assertFails(set(ref(db("uid-o"), at), { text: "🌴 Bali", by: "olga", at: 6, extra: true }));
     await assertSucceeds(set(ref(db("uid-o"), at), null));
+  });
+
+  it("44. lets a member post pictures with its line in one write, under its own member, never over one or past the size, and the poster or an organizer delete them, even when one is already gone (exception 68)", async () => {
+    const a = db("uid-a");
+    const jpeg = (chars: number) => "data:image/jpeg;base64," + "A".repeat(chars - 23);
+    const line = (id: string, media: object[]) => ({ [paths.activityEntry(T, id)]: { kind: "post", by: "alice", at: 1, media } });
+    await assertSucceeds(update(ref(a), { ...line("m1", [{ id: "pic1", w: 1280, h: 960 }]), [paths.mediaItem(T, "pic1")]: { by: "alice", at: 1, data: jpeg(1000) } }));
+    await assertSucceeds(update(ref(a), { [paths.activityEntry(T, "m4")]: { kind: "poll", by: "alice", at: 1, text: "Which villa?", options: ["This", "That"], media: [{ id: "pic6", w: 10, h: 10 }] }, [paths.mediaItem(T, "pic6")]: { by: "alice", at: 1, data: jpeg(100) } }));
+    await assertSucceeds(get(ref(db("uid-c"), paths.mediaItem(T, "pic1"))));
+    await assertFails(get(ref(db(), paths.mediaItem(T, "pic1"))));
+    await assertFails(get(ref(db("uid-c"), "media")));
+    // A line naming a picture that is not saved with it, a picture over another, under another member, or too large.
+    await assertFails(update(ref(a), line("m2", [{ id: "nowhere", w: 10, h: 10 }])));
+    await assertFails(set(ref(db("uid-c"), paths.mediaItem(T, "pic1")), { by: "carl", at: 2, data: jpeg(1000) }));
+    await assertFails(set(ref(a, paths.mediaItem(T, "pic2")), { by: "bob", at: 1, data: jpeg(1000) }));
+    await assertFails(set(ref(a, paths.mediaItem(T, "pic3")), { by: "alice", at: 1, data: jpeg(450001) }));
+    await assertFails(set(ref(a, paths.mediaItem(T, "pic4")), { by: "alice", at: 1, data: "data:image/png;base64,AAAA" }));
+    await assertSucceeds(set(ref(a, paths.mediaItem(T, "gif1")), { by: "alice", at: 1, data: "data:image/gif;base64,R0lGODlh" }));
+    // Another friend cannot delete them; the poster can, and an organizer can, with the line.
+    await assertFails(set(ref(db("uid-c"), paths.mediaItem(T, "gif1")), null));
+    await assertSucceeds(set(ref(a, paths.mediaItem(T, "gif1")), null));
+    await assertSucceeds(update(ref(db("uid-o")), { [paths.activityEntry(T, "m1")]: null, [paths.mediaItem(T, "pic1")]: null }));
+    // A line whose picture is already gone can still be deleted with it.
+    await assertSucceeds(update(ref(a), { ...line("m3", [{ id: "pic5", w: 10, h: 10 }]), [paths.mediaItem(T, "pic5")]: { by: "alice", at: 1, data: jpeg(100) } }));
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), paths.mediaItem(T, "pic5")), null));
+    await assertSucceeds(update(ref(a), { [paths.activityEntry(T, "m3")]: null, [paths.mediaItem(T, "pic5")]: null }));
   });
 });

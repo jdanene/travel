@@ -3,6 +3,7 @@ import { Face, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import type { ActivityEntry, ActivityReply, MemberId } from "../../../types/trip";
 import { lineWords, whenLabels } from "../lib/lines";
+import { Pictures } from "./Pictures";
 import { MessageText } from "./Player";
 import { PollBox } from "./Poll";
 
@@ -137,6 +138,10 @@ interface WrittenProps {
   thread: ThreadProps;
   /** True while this device's post waits for the server. */
   sending: boolean;
+  /** This device's post with pictures that the server did not take: what "Try again" does (design exception 68). */
+  onRetry?: () => void;
+  /** Opens the full-screen viewer on one of the line's pictures. */
+  onView: (index: number) => void;
   onVote: (index: number) => void;
   /** Opens "Edit poll" for this poll. */
   onEdit: () => void;
@@ -157,20 +162,28 @@ interface WrittenProps {
  * hover with a mouse, always on a touch screen) that opens "Delete for
  * everyone?".
  *
+ * A message's own photos and GIFs (design exception 68) show under its
+ * words (Pictures.tsx); a tap opens one full screen. When such a message
+ * did not save, it stays in the list on this device only, with "This was
+ * not saved." and "Try again"; its "…" then takes it off this device.
+ *
  * Inputs: the entry and its id, the viewer, its votes, its thread, whether
- * it is still sending, what voting, editing a poll and deleting do, and the reactions row.
+ * it is still sending, what "Try again" does on a message that did not
+ * save, what a tap on a picture opens, what voting, editing a poll and deleting do, and the reactions row.
  * Output: the block.
  * Examples (checked on the emulator with two profiles):
  *   TO's poll, 4 Yes and 1 No, you voted Yes → "Yes" with a check, its bar at 80 %, "5 of 8 voted · tap to change your vote"
  *   2 replies                                 → both show under the post, "Hide replies" folds them
  *   "Reply" tapped                            → "Replying to TO" over the bar, the post lightly marked
  */
-export function Written({ tripId, id, entry, viewer, votes, thread, sending, onVote, onEdit, onDelete, reactions }: WrittenProps) {
+export function Written({ tripId, id, entry, viewer, votes, thread, sending, onRetry, onView, onVote, onEdit, onDelete, reactions }: WrittenProps) {
   const [asking, setAsking] = useState(false);
   const block = useRef<HTMLElement>(null);
   const author = entry.by ? person(viewer, entry.by).name : "";
   const mayDelete = entry.by === viewer.memberId || viewer.isOrganizer;
   const poll = entry.kind === "poll" && entry.options !== undefined;
+  // A message that did not save lives on this device only: no thread, no emoji, nothing to vote on.
+  const settled = !sending && !onRetry;
 
   // Only the delete question folds on a tap outside; a thread stays open until "Hide replies".
   useFoldOutside(asking, block, thread.answering ? id : null, () => setAsking(false));
@@ -186,16 +199,25 @@ export function Written({ tripId, id, entry, viewer, votes, thread, sending, onV
             {mayDelete && !sending && !asking && <MoreButton onClick={() => setAsking(true)} />}
           </Head>
         </span>
-        {asking && <DeleteAsk onDelete={onDelete} onKeep={() => setAsking(false)} />}
+        {asking && (onRetry ? <DeleteAsk onDelete={onDelete} onKeep={() => setAsking(false)} note="It was never sent." /> : <DeleteAsk onDelete={onDelete} onKeep={() => setAsking(false)} />)}
         {entry.gif && (
           <img className="fp-gif" src={entry.gif} alt="GIF" width={entry.gifW} height={entry.gifH} style={entry.gifW && entry.gifH ? { aspectRatio: `${entry.gifW} / ${entry.gifH}` } : undefined} loading="lazy" decoding="async" />
         )}
         {entry.text && !poll && <MessageText className="fp-t" text={entry.text} />}
+        {entry.media && entry.media.length > 0 && <Pictures tripId={tripId} pictures={entry.media} author={author} sending={sending} onOpen={onView} />}
         {poll && (
-          <PollBox tripId={tripId} id={id} entry={entry} votes={votes} viewer={viewer} sending={sending} onVote={onVote} onEdit={onEdit} />
+          <PollBox tripId={tripId} id={id} entry={entry} votes={votes} viewer={viewer} sending={sending || !settled} onVote={onVote} onEdit={onEdit} />
         )}
-        {!sending && reactions(replyControl)}
-        {!sending && panel}
+        {onRetry && !sending && (
+          <p className="fp-failed" role="alert">
+            This was not saved.
+            <button type="button" onClick={onRetry}>
+              Try again
+            </button>
+          </p>
+        )}
+        {settled && reactions(replyControl)}
+        {settled && panel}
       </div>
     </article>
   );

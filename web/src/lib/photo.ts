@@ -73,3 +73,56 @@ export function landscapeCrop(width: number, height: number, long = PLACE_PHOTO_
   const scale = Math.min(1, long / width);
   return { x: 0, y, w: width, h, width: Math.round(width * scale), height: Math.round(h * scale) };
 }
+
+/**
+ * A picture posted in the Feed (design exception 68): a photo shrunk to
+ * 1280 px on its long side as a JPEG, or a GIF kept as it is, so it still
+ * moves. Each lives outside the trip, at media/{tripId}/{mediaId}, so the
+ * trip listener never downloads it (database.rules.json holds the same limits).
+ */
+export const POST_PHOTO_LONG = 1280;
+/** About 250 KB of JPEG; past it the page tries lower qualities. */
+export const POST_PHOTO_TARGET_CHARS = 340_000;
+/** About 330 KB of JPEG: the most the rules take for a photo. */
+export const POST_PHOTO_MAX_CHARS = 450_000;
+/** The largest GIF file a friend may post: 2.5 MB. */
+export const GIF_MAX_BYTES = 2.5 * 1024 * 1024;
+/** That GIF as a data URL: base64 makes 4 characters of every 3 bytes. */
+export const GIF_MAX_CHARS = "data:image/gif;base64,".length + 4 * Math.ceil(GIF_MAX_BYTES / 3);
+
+/**
+ * The size a Feed photo is drawn at: the whole picture, its long side at
+ * most `long` px, never enlarged, with its shape kept.
+ *
+ * Inputs: width and height of the decoded picture (both above 0), and the long side.
+ * Output: { width, height } in whole pixels, each at least 1.
+ * Examples (each one is a test in photo.test.ts):
+ *   postSize(4032, 3024) → { width: 1280, height: 960 }   a landscape phone photo
+ *   postSize(800, 600)   → { width: 800, height: 600 }    a small one stays as it is
+ *   postSize(10, 20000)  → { width: 1, height: 1280 }     a very thin strip keeps a pixel of width
+ */
+export function postSize(width: number, height: number, long = POST_PHOTO_LONG): { width: number; height: number } {
+  const scale = Math.min(1, long / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/**
+ * A GIF's width and height, read from its first ten bytes ("GIF87a" or
+ * "GIF89a", then the width and the height, each two bytes, low byte first),
+ * so a GIF keeps its place in the Feed before it loads, with no decoding.
+ *
+ * Inputs: the start of the file's bytes (ten or more).
+ * Output: { width, height }, or null when the bytes are not a GIF or a side is 0.
+ * Examples (each one is a test in photo.test.ts):
+ *   the bytes of "GIF89a" then 0x40 0x01 0xf0 0x00 → { width: 320, height: 240 }
+ *   a PNG's bytes                                    → null
+ *   "GIF89a" with a width of 0                       → null
+ */
+export function gifSize(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.length < 10) return null;
+  const head = String.fromCharCode(...bytes.slice(0, 6));
+  if (head !== "GIF87a" && head !== "GIF89a") return null;
+  const width = bytes[6] | (bytes[7] << 8);
+  const height = bytes[8] | (bytes[9] << 8);
+  return width && height ? { width, height } : null;
+}

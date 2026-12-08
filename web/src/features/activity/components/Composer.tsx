@@ -4,8 +4,10 @@ import { Icon } from "../../../components/Icon";
 import type { WriteResult } from "../../../lib/db";
 import type { KlipyItem } from "../lib/klipy";
 import { MAX_OPTION, MAX_TEXT, readyDraft, type Draft } from "../lib/lines";
+import { MAX_PICTURES } from "../lib/pictures";
 import { plainMarks, writeMarks } from "../../../lib/marks";
 import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
+import { AttachButton, Tray, useTray, type Ready } from "./Attach";
 import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
 
@@ -18,8 +20,12 @@ export interface ReplyTarget {
 interface ComposerProps {
   /** The field's placeholder and name: "Message". */
   placeholder: string;
-  /** Sends the draft: a message, a poll, or in reply mode a reply. The bar clears before this settles; a failure brings the words back with the reason. */
-  onSend: (draft: Draft) => Promise<WriteResult>;
+  /**
+   * Sends the draft: a message, a poll, or in reply mode a reply, with the pictures waiting in the bar (none in
+   * reply mode; the words may be empty when there are pictures). The bar clears before this settles; a failure
+   * brings the words back with the reason, unless the Feed keeps the whole message to try again (a message with pictures).
+   */
+  onSend: (draft: Draft, pictures: Ready[]) => Promise<WriteResult>;
   /** Sends a GIF or sticker from the emoji panel: a message, or in reply mode a reply. */
   onGif?: (item: KlipyItem) => Promise<WriteResult>;
   /** Reply mode: the line answered, or null for a plain message. */
@@ -50,6 +56,11 @@ const FIRST_OPTIONS = 3;
  * whatever is sent, words or a GIF, goes into that line's thread. Words
  * typed stay in the bar when reply mode starts or ends; a poll being
  * written waits, hidden, until it does.
+ *
+ * The photo button beside it adds the friend's own photos and GIFs, up to
+ * four, which wait over the bar with an × each until sent with the words
+ * (design exception 68); a reply has none, so in reply mode the button
+ * goes and the pictures wait, hidden, as a poll does.
  *
  * Sending clears the bar at once and keeps the keyboard up; the line shows
  * in the list straight away (the caller marks it "Sending…"). A failed send
@@ -85,7 +96,11 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const form = useRef<HTMLFormElement>(null);
   // A reply is words or a GIF, never a poll: in reply mode the poll fields wait, hidden.
   const polling = options !== null && !replyTo;
-  const draft = readyDraft({ text: withEmoteTokens(polling ? question : text, emotes.current), options: polling ? options : undefined });
+  const tray = useTray();
+  // Pictures go with a message or a poll, never a reply; words may be left out when there are pictures.
+  const pictures = replyTo ? [] : tray.ready;
+  const words = readyDraft({ text: withEmoteTokens(polling ? question : text, emotes.current), options: polling ? options : undefined });
+  const draft = pictures === null ? null : (words ?? (!polling && pictures.length > 0 ? { text: "" } : null));
   // What is typed now, for a failed send to see when it comes back.
   const typed = useRef("");
   typed.current = polling ? question : text;
@@ -110,6 +125,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
     event?.preventDefault();
     if (!draft) return;
     const kept = { text, question, options, emotes: emotes.current };
+    const sent = replyTo ? [] : tray.take();
     emotes.current = {};
     if (polling) {
       // The question's field goes; the message field takes the focus first, so a phone's keyboard stays up.
@@ -119,7 +135,8 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
     } else setText("");
     setMenu(false);
     setError(null);
-    void onSend(draft).then((result) => {
+    tray.clearError();
+    void onSend(draft, sent).then((result) => {
       if (result.ok) return;
       // Bring the words back only into an empty bar, so nothing typed since is lost.
       if (field.current && typed.current === "") {
@@ -238,6 +255,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
           </div>
         </div>
       )}
+      {!replyTo && <Tray staged={tray.staged} onDrop={tray.drop} />}
       {replyTo && (
         <div className="msg-reply">
           <span>
@@ -305,6 +323,16 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             }}
           />
         </label>
+        {!replyTo && (
+          <AttachButton
+            full={tray.staged.length >= MAX_PICTURES}
+            onPick={(files) => {
+              setError(null);
+              void tray.add(files);
+            }}
+            onFull={tray.refuseMore}
+          />
+        )}
         <button
           ref={emojiButton}
           type="button"
@@ -349,9 +377,9 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         onEmoji={insert}
         onGif={onGif ? sendGif : undefined}
       />
-      {error && (
+      {(error ?? (replyTo ? null : tray.error)) && (
         <p className="msg-error" role="alert">
-          {error}
+          {error ?? tray.error}
         </p>
       )}
     </form>

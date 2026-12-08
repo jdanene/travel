@@ -302,6 +302,29 @@ export interface ActivityEntry {
   /** The GIF's size in px, so the feed keeps its place before it loads. */
   gifW?: number;
   gifH?: number;
+  /**
+   * A post's or a poll's own pictures, 1 to 4, in the order picked (design
+   * exception 68). Each names its picture under media/{tripId}, which the
+   * trip listener never reads, and carries its size, so the Feed keeps its
+   * place before the picture loads.
+   */
+  media?: PictureRef[];
+}
+
+/** One picture of a Feed line: its id under media/{tripId}, its size in px, and whether it is a GIF. */
+export interface PictureRef {
+  id: string;
+  w: number;
+  h: number;
+  gif?: true;
+}
+
+/** A picture as stored at media/{tripId}/{mediaId}: who posted it, when, and the picture as a data URL. */
+export interface MediaItem {
+  by: MemberId;
+  at: number;
+  /** A JPEG of at most 1280 px on its long side, or a GIF of at most 2.5 MB, as a data URL. */
+  data: string;
 }
 
 export interface Trip {

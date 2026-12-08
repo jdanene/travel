@@ -132,3 +132,9 @@ export const activityReactions = (tripId: string, id: string) => `trips/${tripId
 
 /** One emoji a member put on a Feed line; a member may put several. The key is reactions.ts's reactionKey(). */
 export const activityReaction = (tripId: string, id: string, memberId: string, key: string) => `trips/${tripId}/activityReactions/${id}/${memberId}/${key}`;
+
+/** Every picture posted in one trip's Feed, outside the trip so its listener never downloads them (design exception 68). */
+export const media = (tripId: string) => `media/${tripId}`;
+
+/** One picture posted in the Feed: { by, at, data }, read once when its line comes into view. */
+export const mediaItem = (tripId: string, mediaId: string) => `media/${tripId}/${mediaId}`;

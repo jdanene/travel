@@ -1,13 +1,16 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { newActivityId } from "../../../lib/activity";
+import { keepPicture, newMediaId } from "../../../lib/media";
 import type { ActivityEntry, ActivityReactions, ActivityReply, MemberId } from "../../../types/trip";
-import { post, postGif, react, remove, reply, vote, removeReply } from "../api/activity";
+import { pictureRefs, post, postGif, react, remove, reply, vote, removeReply, type Picture } from "../api/activity";
+import type { Ready } from "./Attach";
 import type { KlipyItem } from "../lib/klipy";
 import type { Draft } from "../lib/lines";
 import { lineWords, whenLabels } from "../lib/lines";
 import { reactionKey } from "../lib/reactions";
 import { Composer, type ReplyTarget } from "./Composer";
 import { LineRow, Written, type ThreadProps, type Viewer } from "./Entries";
+import { PictureViewer } from "./Pictures";
 import { ReactionPicker } from "./Pickers";
 import { EditPoll } from "./Poll";
 import { ReactionRow } from "./ReactionRow";
@@ -50,6 +53,13 @@ interface ActivityProps {
  * "Show earlier"). The list keeps one height and fades at an edge that
  * has more beyond it; the bar sits under it and never covers a line.
  *
+ * A message may carry the friend's own photos and GIFs (design exception
+ * 68): it shows at once from this phone's copies, each picture marked
+ * "Sending…"; the pictures and the line land together. When they do not
+ * land, the message stays at the foot on this phone with "This was not
+ * saved." and "Try again", which sends the same message once more. A tap on
+ * a picture opens it full screen.
+ *
  * Every line has one shape: the face, the name with the time beside it,
  * what happened or what was said under it, then its emoji pills. A
  * friend's own post shows at once, marked "Sending…" until the server
@@ -79,6 +89,10 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
   const [shown, setShown] = useState(FIRST);
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
+  // This device's messages with pictures that the server did not take, by line id, kept to try again (exception 68).
+  const [unsaved, setUnsaved] = useState<ReadonlyMap<string, { entry: ActivityEntry; pictures: Picture[] }>>(new Map());
+  // The full-screen picture viewer: the line's pictures and the one tapped.
+  const [viewing, setViewing] = useState<{ pictures: NonNullable<ActivityEntry["media"]>; index: number; author: string } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   // The poll whose "Edit poll" is open, as it was when it opened. The Feed holds it, so the sheet outlives a poll deleted under it.
   const [editing, setEditing] = useState<{ id: string; opened: ActivityEntry } | null>(null);
@@ -106,7 +120,9 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
 
   // Oldest first, as a chat reads. A line with no kind or time is never drawn: it is this device's own edit of a poll
   // deleted meanwhile, which the SDK shows on its own until the server refuses it.
-  const ids = Object.entries(entries ?? {})
+  // A message that did not save joins the list on this device only, in its place by time, until it saves or is taken off.
+  const lines: Record<string, ActivityEntry> = { ...Object.fromEntries([...unsaved].map(([id, kept]) => [id, kept.entry])), ...entries };
+  const ids = Object.entries(lines)
     .filter(([, entry]) => entry.kind !== undefined && typeof entry.at === "number")
     .sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1))
     .map(([id]) => id);
@@ -126,7 +142,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
   });
 
   const viewer: Viewer = { memberId, isOrganizer, names, crewSize, now };
-  const alone = crewSize <= 1 && ids.every((id) => entries![id].kind === "joined");
+  const alone = crewSize <= 1 && ids.every((id) => lines[id].kind === "joined");
 
   const toFoot = useCallback((smooth: boolean) => {
     const box = scroller.current;
@@ -194,8 +210,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
     return () => watch.disconnect();
   }, [alone, ids.length === 0]);
 
-  const send = <T,>(write: (id: string) => Promise<T>): Promise<T> => {
-    const id = newActivityId(tripId);
+  const send = <T,>(write: (id: string) => Promise<T>, id = newActivityId(tripId)): Promise<T> => {
     setSending((old) => new Set(old).add(id));
     return write(id).then((result) => {
       setSending((old) => {
@@ -207,6 +222,37 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
     });
   };
   const report = (result: { ok: boolean }) => setProblem(result.ok ? null : "That did not save. Try again.");
+
+  // Sends a message with pictures under its own id; when it does not save, keeps it on this device to try again.
+  const sendWithPictures = (id: string, draft: Draft, pictures: Picture[]) => {
+    setUnsaved((before) => {
+      if (!before.has(id)) return before;
+      const next = new Map(before);
+      next.delete(id);
+      return next;
+    });
+    void send((lineId) => post(tripId, lineId, memberId, draft, pictures), id).then((result) => {
+      if (result.ok) return;
+      const at = Date.now();
+      const media = pictureRefs(pictures);
+      const entry: ActivityEntry = draft.options
+        ? { kind: "poll", by: memberId, at, text: draft.text, options: draft.options, media }
+        : { kind: "post", by: memberId, at, ...(draft.text ? { text: draft.text } : {}), media };
+      setUnsaved((before) => new Map(before).set(id, { entry, pictures }));
+    });
+  };
+  const postPictures = (draft: Draft, ready: Ready[]) => {
+    const pictures = ready.map((picture): Picture => ({ id: newMediaId(tripId), url: picture.url, width: picture.width, height: picture.height }));
+    // This phone draws its own pictures from these copies, before the server has them, and never downloads them back.
+    pictures.forEach((picture) => keepPicture(tripId, picture.id, picture.url));
+    sendWithPictures(newActivityId(tripId), draft, pictures);
+  };
+  const forget = (id: string) =>
+    setUnsaved((before) => {
+      const next = new Map(before);
+      next.delete(id);
+      return next;
+    });
 
   // The answered line sits at the foot of the list, right above the bar, so it stays in sight with the keyboard up.
   // Only the list scrolls here; the page is the bar's business (Composer, useAboveKeyboard).
@@ -313,7 +359,8 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
                 </button>
               )}
               {visible.map((id) => {
-                const entry = entries![id];
+                const entry = lines[id];
+                const kept = entries?.[id] ? undefined : unsaved.get(id);
                 const { day } = whenLabels(entry.at, now);
                 const divider = day !== lastDay;
                 lastDay = day;
@@ -336,9 +383,11 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
                           votes={votes?.[id]}
                           thread={threadOf(id)}
                           sending={sending.has(id)}
+                          onRetry={kept ? () => sendWithPictures(id, { text: kept.entry.text ?? "", options: kept.entry.options }, kept.pictures) : undefined}
+                          onView={(index) => entry.media && setViewing({ pictures: entry.media, index, author: names[entry.by ?? ""] ?? entry.by ?? "" })}
                           onVote={(index) => void vote(tripId, id, memberId, index).then(report)}
                           onEdit={() => setEditing({ id, opened: entry })}
-                          onDelete={() => void remove(tripId, id).then(report)}
+                          onDelete={() => (kept ? forget(id) : void remove(tripId, id, entry).then(report))}
                           reactions={reactionsOf(id)}
                         />
                       ) : (
@@ -379,7 +428,13 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
         fieldRef={field}
         replyTo={replyTo && entries?.[replyTo] ? { id: replyTo, label: answerLabel(entries[replyTo], names) } : null}
         onCancelReply={() => setReplyTo(null)}
-        onSend={(draft: Draft) => (replyTo ? sendReply(draft.text) : send((id) => post(tripId, id, memberId, draft)))}
+        onSend={(draft: Draft, pictures: Ready[]) => {
+          if (replyTo) return sendReply(draft.text);
+          if (pictures.length === 0) return send((id) => post(tripId, id, memberId, draft));
+          // The Feed keeps a message with pictures that did not save, so the bar has nothing to bring back.
+          postPictures(draft, pictures);
+          return Promise.resolve({ ok: true } as const);
+        }}
         onGif={(item: KlipyItem) => (replyTo ? sendReply(item.full) : send((id) => postGif(tripId, id, memberId, item.full)))}
       />
       <ReactionPicker
@@ -391,6 +446,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
           setPicking(null);
         }}
       />
+      <PictureViewer tripId={tripId} open={viewing} onClose={() => setViewing(null)} />
       {editing && (
         <EditPoll tripId={tripId} id={editing.id} memberId={memberId} opened={editing.opened} now={entries?.[editing.id]} votes={votes?.[editing.id]} onClose={() => setEditing(null)} />
       )}

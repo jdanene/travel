@@ -236,7 +236,7 @@
                deletes a line: a post or a poll from the Feed (its votes and replies go in the same write), or an
                automatic line when its thing is removed (owner, 24 Nov 2026: going out or deleting a link takes its line). */
             ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && ((!data.exists() && (newData.child('by').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || (newData.child('kind').val() === 'event-found' && !newData.child('by').exists()))) || (data.exists() && !newData.exists() && (data.child('by').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)) || (data.child('kind').val() === 'poll' && newData.child('kind').val() === 'poll' && newData.child('editedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() && newData.child('rev').isNumber() && newData.child('rev').val() !== data.child('rev').val() && newData.child('by').val() === data.child('by').val() && newData.child('at').val() === data.child('at').val() && newData.child('edited').isNumber() && newData.child('options').child('2').exists() === data.child('options').child('2').exists() && newData.child('options').child('3').exists() === data.child('options').child('3').exists()))",
-            ".validate": "$id.length <= 40 && newData.hasChildren(['kind', 'at']) && ((newData.child('kind').val() !== 'post' && newData.child('kind').val() !== 'poll') || newData.hasChild('text') || (newData.child('kind').val() === 'post' && newData.hasChild('gif'))) && ((newData.child('kind').val() === 'poll') === newData.child('options').exists()) && (newData.child('kind').val() !== 'poll' || newData.child('options').hasChildren(['0', '1']))",
+            ".validate": "$id.length <= 40 && newData.hasChildren(['kind', 'at']) && ((newData.child('kind').val() !== 'post' && newData.child('kind').val() !== 'poll') || newData.hasChild('text') || (newData.child('kind').val() === 'post' && (newData.hasChild('gif') || newData.hasChild('media')))) && ((newData.child('kind').val() === 'poll') === newData.child('options').exists()) && (newData.child('kind').val() !== 'poll' || newData.child('options').hasChildren(['0', '1']))",
             "kind": { ".validate": "newData.isString() && newData.val().matches(/^(joined|reply-changed|dates-added|dates-confirmed|dates-changed|stay-added|stay-confirmed|event-added|event-in|link-added|place-added|event-found|post|poll)$/)" },
             "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "at": { ".validate": "newData.isNumber()" },
@@ -255,6 +255,18 @@
             "gif": { ".validate": "newData.isString() && newData.val().length <= 400 && newData.val().matches(/^https:\\/\\/static\\.klipy\\.com\\/[A-Za-z0-9_.\\/-]+$/) && newData.parent().child('kind').val() === 'post'" },
             "gifW": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000" },
             "gifH": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4000" },
+            /* A post's or a poll's own pictures (design exception 68): 1 to 4, each naming a picture under media/$tripId
+               that exists once this write lands, so a line never points at a picture that was not saved with it. */
+            "media": {
+              "$i": {
+                ".validate": "$i.matches(/^[0-3]$/) && newData.hasChildren(['id', 'w', 'h']) && (newData.parent().parent().child('kind').val() === 'post' || newData.parent().parent().child('kind').val() === 'poll') && newData.parent().parent().parent().parent().parent().parent().child('media').child($tripId).child(newData.child('id').val()).exists()",
+                "id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,40}$/)" },
+                "w": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000" },
+                "h": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000" },
+                "gif": { ".validate": "newData.val() === true" },
+                "$other": { ".validate": false }
+              }
+            },
             "$other": { ".validate": false }
           }
         },
@@ -370,6 +382,25 @@
               }
             }
           }
+        }
+      }
+    },
+
+    "media": {
+      "$tripId": {
+        /* The Feed's pictures (design exception 68), outside the trip so its listener never downloads them; a phone
+           reads one when its line comes into view. Whoever may read the trip may read them. A member adds a picture
+           under its own member, once, in the write that adds its line; the poster or an organizer deletes it, with
+           the line. Deleting a picture that is already gone is allowed, so a line whose picture went first can still go. A photo is a JPEG of at most 450 000 characters (about 330 KB); a GIF is at most 2.5 MB as a file
+           (web/src/lib/photo.ts, GIF_MAX_CHARS). */
+        ".read": "auth != null",
+        "$mediaId": {
+          ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && ((!data.exists() && (!newData.exists() || newData.child('by').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val())) || (data.exists() && !newData.exists() && (data.child('by').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)))",
+          ".validate": "$mediaId.length <= 40 && newData.hasChildren(['by', 'at', 'data'])",
+          "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "at": { ".validate": "newData.isNumber()" },
+          "data": { ".validate": "newData.isString() && ((newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 450000) || (newData.val().beginsWith('data:image/gif;base64,') && newData.val().length <= 3495278))" },
+          "$other": { ".validate": false }
         }
       }
     },
