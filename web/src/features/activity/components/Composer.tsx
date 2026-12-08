@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon";
 import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 import type { KlipyItem } from "../lib/klipy";
 import { MAX_OPTION, MAX_TEXT, readyDraft, type Draft } from "../lib/lines";
-import { MAX_PICTURES } from "../lib/pictures";
+import { carried, MAX_PICTURES } from "../lib/pictures";
 import { plainMarks, writeMarks } from "../../../lib/marks";
 import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
-import { AttachButton, Tray, useTray, type Ready } from "./Attach";
+import { AttachButton, DropTarget, Tray, TRAY_FULL, useFileDrop, useTray, type Ready } from "./Attach";
 import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
 
@@ -35,7 +35,14 @@ interface ComposerProps {
   onCancelReply?: () => void;
   /** The field, for a caller that must focus it inside a tap ("Reply" on a line), so iOS raises the keyboard. */
   fieldRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
+  /** The whole chat (the Feed's card), where photos may be dropped; the drop target is drawn over it. */
+  dropZone: React.RefObject<HTMLElement>;
 }
+
+/** The line under the bar when pictures are pasted or dropped in reply mode (design exception 68). */
+const NO_PICTURES_IN_REPLY = "Pictures can't go with a reply.";
+/** The line under the bar when a picture from a web page is dropped as its address, not as a file. */
+const SAVE_FIRST = "Save the picture first, then drop it here.";
 
 /** How many option fields a new poll starts with (the mock's Option 1, 2 and 3 (optional)). */
 const FIRST_OPTIONS = 3;
@@ -61,7 +68,11 @@ const FIRST_OPTIONS = 3;
  * The photo button beside it adds the friend's own photos and GIFs, up to
  * four, which wait over the bar with an × each until sent with the words
  * (design exception 68); a reply has none, so in reply mode the button
- * goes and the pictures wait, hidden, as a poll does.
+ * goes and the pictures wait, hidden, as a poll does. A photo pasted into
+ * any field of the bar, or dropped anywhere on the chat (dropZone), joins
+ * the same pictures; its words, if it brought any, paste as always, unless
+ * they are only the file's name. In reply mode a pasted or dropped photo
+ * stays out, and the line under the bar says why.
  *
  * Sending clears the bar at once and keeps the keyboard up; the line shows
  * in the list straight away (the caller marks it "Sending…"). A failed send
@@ -70,15 +81,16 @@ const FIRST_OPTIONS = 3;
  * sends and Shift+Enter adds a line. The field keeps 16 px text, so iOS
  * does not zoom, and it scrolls itself above the keyboard as it opens.
  *
- * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply and fieldRef, as above.
+ * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply, fieldRef and dropZone, as above.
  * Output: the bar.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   type "Hi" → the send arrow scales in; Enter on a laptop → the bar clears, the line lands at the foot of the feed
  *   "+", then "Poll" → three option fields slide in above the bar; the field reads "Ask a question", with B, I, U and bullets over it
  *   replyTo KA's line → "Replying to KA ×" over the field, no "+"; send → the reply lands in KA's thread
  *   😀, then 🔥 → "🔥" at the cursor; the panel stays for more
+ *   paste a screenshot into "Message" → a tile over the bar; in reply mode → "Pictures can't go with a reply."
  */
-export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef }: ComposerProps) {
+export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef, dropZone }: ComposerProps) {
   const [text, setText] = useState("");
   const [picking, setPicking] = useState(false);
   const emojiButton = useRef<HTMLButtonElement>(null);
@@ -106,6 +118,30 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const typed = useRef("");
   typed.current = polling ? question : text;
   useAboveKeyboard(form, field);
+
+  // Picked, pasted or dropped: the one way into the tray. A reply carries no pictures, so it says so instead.
+  const takePictures = (files: File[]) => {
+    if (files.length === 0) return;
+    if (replyTo) return setError(NO_PICTURES_IN_REPLY);
+    setError(null);
+    void tray.add(files);
+  };
+  // The reply's refusal goes with the reply.
+  useEffect(() => {
+    if (!replyTo) setError((line) => (line === NO_PICTURES_IN_REPLY ? null : line));
+  }, [replyTo]);
+  const dragging = useFileDrop(dropZone, { onFiles: takePictures, onWebPicture: () => setError(replyTo ? NO_PICTURES_IN_REPLY : SAVE_FIRST) });
+
+  // A photo on the clipboard joins the tray; words with it paste as usual, unless they are only its file name.
+  const pastePictures = (event: ClipboardEvent<HTMLFormElement>) => {
+    const { files, namesOnly } = carried(event.clipboardData);
+    if (files.length === 0) return;
+    if (namesOnly) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    takePictures(files);
+  };
 
   // The menu shuts on Escape and on a tap anywhere else.
   useEffect(() => {
@@ -221,7 +257,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const keepFocus = { onPointerDown: (event: { preventDefault: () => void }) => event.preventDefault(), onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() };
 
   return (
-    <form ref={form} className="msg" onSubmit={send} data-answering={replyTo?.id}>
+    <form ref={form} className="msg" onSubmit={send} onPasteCapture={pastePictures} data-answering={replyTo?.id}>
       {!replyTo && (
         <div className={`msg-poll${options ? " open" : ""}`} aria-hidden={!options}>
           <div className="msg-poll-in">
@@ -327,10 +363,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         {!replyTo && (
           <AttachButton
             full={tray.staged.length >= MAX_PICTURES}
-            onPick={(files) => {
-              setError(null);
-              void tray.add(files);
-            }}
+            onPick={takePictures}
             onFull={tray.refuseMore}
           />
         )}
@@ -378,6 +411,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         onEmoji={insert}
         onGif={onGif ? sendGif : undefined}
       />
+      {dragging && dropZone.current && createPortal(<DropTarget refusal={replyTo ? NO_PICTURES_IN_REPLY : tray.staged.length >= MAX_PICTURES ? TRAY_FULL : null} />, dropZone.current)}
       {(error ?? (replyTo ? null : tray.error)) && (
         <p className="msg-error" role="alert">
           {error ?? tray.error}

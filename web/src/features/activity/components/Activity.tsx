@@ -58,7 +58,8 @@ interface ActivityProps {
  * "Sending…"; the pictures and the line land together. When they do not
  * land, the message stays at the foot on this phone with "This was not
  * saved." and "Try again", which sends the same message once more. A tap on
- * a picture opens it full screen.
+ * a picture opens it full screen. Photos dropped anywhere on the card, or
+ * pasted into the bar, wait over the bar as picked ones do.
  *
  * Every line has one shape: the face, the name with the time beside it,
  * what happened or what was said under it, then its emoji pills. A
@@ -109,6 +110,8 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
   }, []);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement | null>(null);
+  // The whole card takes dropped photos (Composer's dropZone), not only the small bar.
+  const card = useRef<HTMLElement>(null);
   const [unseen, setUnseen] = useState(false);
   const [edges, setEdges] = useState({ top: false, foot: false });
   const pickAnchor = useRef<HTMLElement | null>(null);
@@ -341,7 +344,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
 
   let lastDay = "";
   return (
-    <section className="feedcard" aria-labelledby="activity-title">
+    <section ref={card} className="feedcard" aria-labelledby="activity-title">
       <h2 id="activity-title">Feed</h2>
       {alone ? (
         <p className="empty">
@@ -426,6 +429,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
       <Composer
         placeholder="Message"
         fieldRef={field}
+        dropZone={card}
         replyTo={replyTo && entries?.[replyTo] ? { id: replyTo, label: answerLabel(entries[replyTo], names) } : null}
         onCancelReply={() => setReplyTo(null)}
         onSend={(draft: Draft, pictures: Ready[]) => {

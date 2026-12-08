@@ -263,7 +263,9 @@ export const MarksField = forwardRef<MarksHandle, MarksFieldProps>(function Mark
         onKeyDown={onKeyDown}
         onPaste={(event) => {
           event.preventDefault();
-          paste(event.clipboardData.getData("text/plain"));
+          // A photo alone brings no words: nothing to paste, and a selection stays.
+          const words = event.clipboardData.getData("text/plain");
+          if (words) paste(words);
         }}
       />
     </div>
