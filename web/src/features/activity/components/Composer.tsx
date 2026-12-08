@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon";
+import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
 import type { KlipyItem } from "../lib/klipy";
 import { MAX_OPTION, MAX_TEXT, readyDraft, type Draft } from "../lib/lines";
@@ -146,7 +147,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
           setOptions(kept.options);
         } else setText(kept.text);
       }
-      setError(result.reason === "refused" ? "Not sent: only friends on the trip can post." : "Not sent: no connection. Try again.");
+      setError(failureWords(result.reason, "Not sent: only friends on the trip can post."));
     });
   };
 
@@ -186,7 +187,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
     setPicking(false);
     setError(null);
     void onGif?.({ ...item }).then((result) => {
-      if (!result.ok) setError(result.reason === "refused" ? "Not sent: only friends on the trip can post." : "Not sent: no connection. Try again.");
+      if (!result.ok) setError(failureWords(result.reason, "Not sent: only friends on the trip can post."));
     });
   };
 
