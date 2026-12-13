@@ -308,3 +308,19 @@ test("APLUS Hanoi: the act without the date and the club, a year fixed from when
   assert.equal(lists.readAplusHanoi("<p>Nothing here</p>", url), null);
 });
 // ---- end of Vietnam, added 1 Dec 2026 ----
+
+// ---- The Philippines, added 13 Dec 2026 ----
+test("HelixPay: every dated night in the shop's data, a ticket's page and picture when one is on sale, a ticket tier dropped; no events and no data", () => {
+  const url = "https://octopusmakati.helixpay.ph/";
+  const html = page("helixpay-octopus.html");
+  const nights = lists.readHelixPay(html, url);
+  reads(nights, 3, "2026-01-23", "2026-12-19",
+    { name: "ANGEMI", date: "2026-12-19", link: "https://octopusmakati.helixpay.ph/products/pre-sale-tickets-for-angemi",
+      image: "https://cdn.helixpay.ph/images/products/43527/140b2fa9_d457_4cb1_964a_57178eaa978d.webp", startTime: "21:00", place: "5043 P. BURGOS ST. POBLACION, MAKATI" });
+  assert.equal(nights.find((night) => night.name === "RUDEEJAY").link, url);
+  const kimoji = lists.readHelixPay(html.replace('"RUDEEJAY"', '"KIMOJI Live in Nokal (PRESALE)"').replace('"9PM"', '"Doors open at 9pm"'), url);
+  assert.deepEqual([kimoji[0].name, kimoji[0].startTime], ["KIMOJI Live in Nokal", "21:00"]);
+  assert.deepEqual(lists.readHelixPay('<script>\n merchant: {"events":[]},\n</script>', url), []);
+  assert.equal(lists.readHelixPay("<p>Nothing here</p>", url), null);
+});
+// ---- end of the Philippines, added 13 Dec 2026 ----

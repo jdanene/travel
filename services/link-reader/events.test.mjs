@@ -204,6 +204,8 @@ test("actAlone takes the presenter, country, tour, city, venue and date off a na
   assert.equal(actAlone("Baby J (Sunset Set)", "Savaya"), "Baby J");
   assert.equal(actAlone("Retox Sessions proudly presents LATMUN at Baccarat", "Baccarat"), "LATMUN");
   assert.equal(actAlone("Ồn Ào presents Oppidan (UK) - Hà Nội"), "Oppidan");
+  assert.equal(actAlone("FU (TKY) and Jadalareign (NYC) Live in Nokal", "Nokal"), "FU and Jadalareign");
+  assert.equal(actAlone("DANGA: Live in Manila", "Nokal"), "DANGA");
   assert.equal(actAlone("Sydney"), "Sydney");
 });
 
@@ -379,3 +381,32 @@ test("checkEvents puts Techno Airlines' Hanoi rows at Unmute, the trip's venue, 
   assert.equal(placeNamed(SOURCES.find((source) => source.venue === "Techno Airlines (hoChiMinhCity 2027-01)").places, "Lưu Bar")?.venue, "Luu Bar");
 });
 // ---- end of Vietnam, added 1 Dec 2026 ----
+
+// ---- The Philippines, added 13 Dec 2026 ----
+test("checkEvents reads Octopus's shop and UNKNWN's parties at Puerta Real Gardens only; a shop that lost its data fails alone", async (t) => {
+  const octopus = SOURCES.find((source) => source.venue === "Octopus");
+  const unknwn = SOURCES.find((source) => source.venue === "UNKNWN");
+  const shop = page("helixpay-octopus.html").replace('"date":"2026-12-19"', '"date":"2027-02-20"');
+  const parties = '<script>\n merchant: {"events":[{"id":1,"name":"Unknwn 11 years","location":"Puerta real gardens","date":"2027-02-06","start_time":"1pm"},{"id":2,"name":"UNKNWN","location":"TBA","date":"2027-02-20","start_time":"9pm"}]},\n</script>';
+  t.mock.method(globalThis, "fetch", async (url) => new Response(url.startsWith("https://unknwn.life/") ? parties : shop, { status: 200 }));
+  assert.deepEqual((await checkEvents([octopus, unknwn])).events, [
+    { destination: "manila", venue: "Puerta Real Gardens", area: "Intramuros", date: "2027-02-06", artist: "Unknwn 11 years", link: "https://unknwn.life/", startTime: "13:00" },
+    { destination: "manila", venue: "Octopus", area: "Poblacion", date: "2027-02-20", artist: "ANGEMI", link: "https://octopusmakati.helixpay.ph/products/pre-sale-tickets-for-angemi",
+      image: "https://cdn.helixpay.ph/images/products/43527/140b2fa9_d457_4cb1_964a_57178eaa978d.webp", startTime: "21:00", big: true },
+  ]);
+
+  t.mock.method(globalThis, "fetch", async (url) => new Response(url.startsWith("https://unknwn.life/") ? parties : "<!doctype html><title>Octopus Makati</title>", { status: 200 }));
+  const answer = await checkEvents([octopus, unknwn]);
+  assert.deepEqual(answer.failed, [{ venue: "Octopus", reason: "unreadable", page: "https://octopusmakati.helixpay.ph/" }]);
+  assert.equal(answer.events.length, 1);
+});
+
+test("checkEvents puts Techno Airlines' Makati rows at Apotheka", async (t) => {
+  const january = SOURCES.find((source) => source.venue === "Techno Airlines (makati 2027-01)");
+  t.mock.method(globalThis, "fetch", async () => new Response(page("techno-airlines-makati.html").replace("<b>20</b>", "<b>29</b>"), { status: 200 }));
+  assert.deepEqual((await checkEvents([january])).events, [
+    { destination: "manila", venue: "Apotheka", area: "Poblacion", date: "2027-01-29", artist: "Irie Sunday: 16 Year Irieversary",
+      link: "https://www.technoairlines.com/event/irie-sunday-16-year-irieversary-apotheka-2026-12-20", startTime: "18:00" },
+  ]);
+});
+// ---- end of the Philippines, added 13 Dec 2026 ----

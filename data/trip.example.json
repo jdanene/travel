@@ -46,6 +46,9 @@
     },
     "hanoi": {
       "name": "Hanoi"
+    },
+    "manila": {
+      "name": "Manila"
     }
   },
   "dateOptions": [

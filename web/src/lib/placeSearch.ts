@@ -83,12 +83,14 @@ function km(a: Spot, b: Spot): number {
  * Output: the nearest destination's id, or undefined when none has a centre.
  * Examples (each is a test in placeSearch.test.ts):
  *   Canggu (-8.65, 115.13) among Bali, Koh Phangan, Phuket, Singapore, Koh Samui, Bangkok, Sydney, Melbourne, Perth,
- *     Brisbane, Ho Chi Minh City, Hanoi → "bali"
+ *     Brisbane, Ho Chi Minh City, Hanoi, Manila → "bali"
  *   CLUB SEEN in Chaweng (9.52, 100.06), 25 km south of Koh Phangan           → "kohSamui"
  *   AETHER in Silom (13.73, 100.54)                                          → "bangkok"
- *   Chiang Mai (18.79, 98.99), far from all twelve                           → "bangkok"
+ *   Chiang Mai (18.79, 98.99), far from all thirteen                         → "bangkok"
  *   APLUS Hanoi (21.04, 105.85)                                              → "hanoi"
  *   Phnom Penh (11.56, 104.92), in Cambodia                                  → "hoChiMinhCity"
+ *   Octopus in Makati (14.56, 121.03)                                        → "manila"
+ *   Boracay (11.96, 121.92), far from all thirteen                           → "manila"
  *   Ivy in Sydney (-33.87, 151.21)                                           → "sydney"
  *   Byron Bay (-28.64, 153.61), in Sydney's state but nearer Brisbane        → "brisbane"
  */

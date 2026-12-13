@@ -778,6 +778,61 @@ function hanoiDate(name, posted) {
 }
 // ---- end of Vietnam, added 1 Dec 2026 ----
 
+// ---- The Philippines, added 13 Dec 2026 ----
+
+/**
+ * A HelixPay ticket shop (https://<club>.helixpay.ph/, or the club's own
+ * domain on HelixPay), where Manila's clubs and promoters sell their nights.
+ * The page draws itself by script, but it carries the shop's data in
+ * `window.HELIXPAY = Object.freeze({ … })`: one line `merchant: {…},` whose
+ * `events` hold every night the shop has sold, past ones too, each with a
+ * name, a location, a date and a start ("9PM", "10:00PM", "Doors open at
+ * 9pm"), and one line `initialProducts: […],` with the tickets on sale. A
+ * night with a ticket on sale links to that ticket's page and has its
+ * picture; any other links to the shop. A night with no date (the club's
+ * weekday entry tickets) is not a night. A ticket tier at the end of a name,
+ * "(PRESALE)" or "(EARLY BIRD TICKETS)", is dropped, so its tiers read as one
+ * night. place is the event's location, for a promoter whose nights move.
+ *
+ * Examples (fixtures/helixpay-octopus.html, cut from Octopus Makati's shop on 13 Dec 2026; each is a test in
+ * event-lists.test.mjs):
+ *   → 3 nights, among them { name: "ANGEMI", date: "2026-12-19", link: "https://octopusmakati.helixpay.ph/products/pre-sale-tickets-for-angemi",
+ *     image: "https://cdn.helixpay.ph/images/products/43527/…webp", startTime: "21:00", place: "5043 P. BURGOS ST. POBLACION, MAKATI" }
+ *     and { name: "RUDEEJAY", date: "2026-01-23", link: "https://octopusmakati.helixpay.ph/", startTime: "21:00", … }
+ *   "KIMOJI Live in Nokal (PRESALE)", start "Doors open at 9pm" → { name: "KIMOJI Live in Nokal", startTime: "21:00", … }
+ *   a shop with no events, merchant: {"events":[]}       → []
+ *   a page without the shop's data                       → null   (HelixPay has changed its page)
+ */
+export function readHelixPay(html, pageUrl) {
+  const merchant = scriptValue(html, "merchant");
+  const events = merchant?.events;
+  if (!Array.isArray(events)) return null;
+  const products = scriptValue(html, "initialProducts");
+  const ticketOf = (event) => (Array.isArray(products) ? products : []).find((product) => product?.event_id === event?.id && typeof product.slug === "string");
+  return events.map((event) => {
+    const ticket = ticketOf(event);
+    const name = String(event?.name ?? "").replace(/\s*\([^)]*\b(?:pre-?sale|tickets?|early bird)\b[^)]*\)\s*$/i, "");
+    const path = ticket ? `/products/${encodeURIComponent(ticket.slug)}` : "/";
+    return at(night(name, dayOf(String(event?.date ?? "")), path, pageUrl, eventImage(ticket?.images?.[0]?.image_path, pageUrl), eventTimes(clockWithMinutes(event?.start_time))), decodeEntities(String(event?.location ?? "")));
+  }).filter(Boolean);
+}
+
+// One `key: value,` line of the shop's script data, parsed as JSON; undefined when the line is missing or broken.
+function scriptValue(html, key) {
+  const line = html.match(new RegExp(`^\\s*${key}:\\s*([[{].*[\\]}]),\\s*$`, "m"))?.[1];
+  try {
+    return line === undefined ? undefined : JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+}
+
+// "9PM" as "9:00 PM", so the shared clock reads an hour written without its minutes; any other text is unchanged.
+function clockWithMinutes(text) {
+  return typeof text === "string" ? text.replace(/(?<![:\d])(\d{1,2})\s*([ap])\.?m\b/i, "$1:00 $2m") : text;
+}
+// ---- end of the Philippines, added 13 Dec 2026 ----
+
 // ---- Shared by the readers ----
 
 // The list in a JSON answer (at key, when given; "data.items" goes two deep), or null for anything else.

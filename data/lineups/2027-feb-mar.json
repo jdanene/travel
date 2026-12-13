@@ -1828,6 +1828,19 @@
    "startTime": "22:00",
    "endTime": "04:00",
    "big": true
+  },
+  {
+   "date": "2027-02-06",
+   "artist": "Unknwn 11 years",
+   "note": "UNKNWN's own ticket shop (event 8640), as its name is written there, so the events check finds the same name; ends on 7 Feb. No line-up yet",
+   "venue": "Puerta Real Gardens",
+   "area": "Intramuros",
+   "place": "Manila",
+   "source": "https://unknwn.life/",
+   "verified": true,
+   "about": "UNKNWN's eleventh birthday party in the Intramuros gardens, from 1 pm into the next day. No line-up yet.",
+   "startTime": "13:00",
+   "big": false
   }
  ],
  "not_announced": [
@@ -1864,7 +1877,8 @@
   "FISHER's Out 2 Lunch: moved from May 2026 to 2027, with no dates yet",
   "Pitch Music & Arts, 5 to 9 Mar 2027: on, but at Moyston in country Victoria, outside the four cities, so it is not listed",
   "Peggy Gou, Baby J, HUGEL, Brunello, Ben Böhmer, FISHER and Adam Ten: no Australian date found for 25 Jan to 31 Mar 2027",
-  "Vietnam, checked 1 Dec 2026: of its five clubs, only Unmute has announced a night from 25 Jan to 31 Mar 2027 (Bakey, 29 Jan). APLUS Saigon, Ciné Saigon and APLUS Hanoi list nothing after 5 Dec 2026, and Luu Bar's last listed night is 9 Jan 2027"
+  "Vietnam, checked 1 Dec 2026: of its five clubs, only Unmute has announced a night from 25 Jan to 31 Mar 2027 (Bakey, 29 Jan). APLUS Saigon, Ciné Saigon and APLUS Hanoi list nothing after 5 Dec 2026, and Luu Bar's last listed night is 9 Jan 2027",
+  "Manila, checked 13 Dec 2026: Octopus's last listed night is Angemi on 19 Dec 2026, Nokal's is Pam Anantr on 12 Dec 2026, and Apotheka's on Techno Airlines is 20 Dec 2026. Rainbow Disco Club Manila (Antal, Monkey Timers) on 30 Jan 2027 has no venue yet and is on Resident Advisor only"
  ],
  "kept": [
   "Full Moon Party on 2027-03-22: the events check found it, and the owner keeps it (1 Dec 2026). It replaces the owner's earlier choice to leave it out."

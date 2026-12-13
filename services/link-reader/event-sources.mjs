@@ -37,6 +37,7 @@ import { plainHttps } from "./sites.mjs";
 import { readCafeDelMarBali, readCafeDelMarPhuket, readCeLaVi, readDesaKitsune, readDoorsOpen, readFullMoonParty, readKlymax, readEventsCalendar, readConcerts50, readFuzzy, readMarquee, readPica, readPotatoHead, readRiviera, readRoundhouse, readTechnoAirlines, readUntitled, readZumana } from "./event-lists.mjs";
 import { readBaligasm, readBarfunkNight, readGoabase, readHalfMoon, readMixmagAsia, readPhuketNet, readRetoxSessions, readSamuiTravelHub, readWaterfall, readZamna, readZouk } from "./event-lists.mjs";
 import { readAplusHanoi, readAplusSaigon, readCineSaigon } from "./event-lists.mjs";
+import { readHelixPay } from "./event-lists.mjs";
 
 export const SOURCES = [
   {
@@ -98,6 +99,7 @@ export const SOURCES = [
   ...australia(),
   ...asia(),
   ...vietnam(),
+  ...philippines(),
 ];
 
 /**
@@ -140,10 +142,12 @@ export function actBeforeBar(name) {
  *   actAlone("Baby J (Sunset Set)", "Savaya")                                        → "Baby J"
  *   actAlone("Retox Sessions proudly presents LATMUN at Baccarat", "Baccarat")       → "LATMUN"
  *   actAlone("Ồn Ào presents Oppidan (UK) - Hà Nội")                                 → "Oppidan"
- *   actAlone("Sydney")                                                               → "Sydney"   (nothing else in the name)
+ *   actAlone("FU (TKY) and Jadalareign (NYC) Live in Nokal", "Nokal")                → "FU and Jadalareign"
+ *   actAlone("DANGA: Live in Manila", "Nokal")                                       → "DANGA"
+ *   actAlone("Sydney")                                                           → "Sydney"   (nothing else in the name)
  */
 export function actAlone(name, venue = "") {
-  const cities = "sydney|melbourne|brisbane|perth|fremantle|australia|hanoi|ha noi|hà nội|saigon|sai gon|sài gòn|ho chi minh city|hcmc";
+  const cities = "sydney|melbourne|brisbane|perth|fremantle|australia|hanoi|ha noi|hà nội|saigon|sai gon|sài gòn|ho chi minh city|hcmc|metro manila|manila|makati|mnl";
   const extra = `\\btour\\b|\\b(?:${cities}|syd|mel|bne)\\b|\\b20\\d\\d\\b|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b`;
   // NFKC turns the bold letters some names are written in into plain ones.
   const whole = name.normalize("NFKC").replace(/[®™]/g, "").trim();
@@ -155,8 +159,8 @@ export function actAlone(name, venue = "") {
     .replace(new RegExp(`\\s*[([](?:live\\b[^)\\]]*|sunset set|${cities})[)\\]]`, "gi"), "")
     .replace(new RegExp(`(?:\\s+[-–—]+|\\s*,|\\s+@)\\s+(?=[^-–—]*(?:${extra})).*$`, "i"), "")
     .trim();
-  const at = venue && `|(?:\\s+(?:@|at|[-–—]+))?\\s+${venue.replace(/[^\p{L}\p{N}\s]/gu, "\\$&")}`;
-  const tail = new RegExp(`(?:[\\s,–-]+20\\d\\d|(?:[\\s,–-]+live in)?[\\s,–-]+(?:${cities})${at})$`, "i");
+  const at = venue && `|(?:\\s+(?:@|at|live (?:in|at)|[-–—]+))?\\s+${venue.replace(/[^\p{L}\p{N}\s]/gu, "\\$&")}`;
+  const tail = new RegExp(`(?:[\\s,–-]+20\\d\\d|(?:[\\s,:–-]+live in)?[\\s,–-]+(?:${cities})${at})$`, "i");
   while (tail.test(act)) act = act.replace(tail, "").trim();
   return act || whole;
 }
@@ -437,16 +441,47 @@ function vietnam() {
 }
 // ---- end of Vietnam, added 1 Dec 2026 ----
 
+// ---- The Philippines, added 13 Dec 2026 (design/app/README.md, exception 71) ----
+
+// The trip's four venues in Metro Manila, as data/places.json names them. aliases are the other names the pages use.
+function philippinePlaces() {
+  return inCity("manila", [
+    ["Octopus", "Poblacion", "Octopus Makati", "OCTOPUS"],
+    ["Nokal", "Legazpi Village", "Nokal Manila", "Nokal Discotheque"],
+    ["Apotheka", "Poblacion", "Apotheka Manila"],
+    ["Puerta Real Gardens", "Intramuros", "Puerta Réal Gardens"],
+  ]);
+}
+
+// The clubs' own ticket shops first, then the listings, in australia()'s order. Octopus, Nokal and UNKNWN sell every
+// night on a HelixPay shop, whose page holds all of them, past ones too, so one page is the whole list. Apotheka's shop
+// holds no dates; Techno Airlines lists its nights, and UNKNWN's too if it ever does.
+function philippines() {
+  const places = philippinePlaces();
+  const philippine = (name) => places.find(({ venue }) => venue === name);
+  return [
+    { ...philippine("Octopus"), url: "https://octopusmakati.helixpay.ph/", list: readHelixPay, actName: actAlone },
+    { ...philippine("Nokal"), url: "https://nokal.helixpay.ph/", list: readHelixPay, actName: actAlone },
+    // A promoter whose parties move; only those at a trip venue are read (its anniversaries at Puerta Real Gardens).
+    { venue: "UNKNWN", places, url: "https://unknwn.life/", list: readHelixPay, actName: actAlone },
+    // Techno Airlines files Makati's clubs under Makati and the old city under Manila.
+    ...listedMonths("manila", places, "makati", "makati"),
+    ...listedMonths("manila", places),
+  ];
+}
+// ---- end of the Philippines, added 13 Dec 2026 ----
+
 // The venues of one destination, each written as [venue, area, ...aliases].
 function inCity(destination, venues) {
   return venues.map(([venue, area, ...aliases]) => ({ venue, destination, area, aliases }));
 }
 
 // A city's club nights at Techno Airlines, one page a month for the window, at those of the places in that city.
-// slug is the city in the site's addresses when it is not the destination's id ("ho-chi-minh-city").
-function listedMonths(city, places, slug = city) {
+// slug is the city in the site's addresses when it is not the destination's id ("ho-chi-minh-city"), and label names
+// the pages in "failed" when a destination has two cities on the site (Manila's "makati" pages).
+function listedMonths(city, places, slug = city, label = city) {
   return ["2027-01", "2027-02", "2027-03"].map((month) => ({
-    venue: `Techno Airlines (${city} ${month})`,
+    venue: `Techno Airlines (${label} ${month})`,
     places: places.filter(({ destination }) => destination === city),
     url: `https://www.technoairlines.com/events/${slug}/${month}`,
     list: readTechnoAirlines,

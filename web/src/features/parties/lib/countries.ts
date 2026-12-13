@@ -42,7 +42,7 @@ const LAST_COUNTRY = "Australia";
  * Inputs: destinations — info/destinations, which may be missing.
  * Output: a comparison of two destination ids, for sort().
  * Examples (each is a test in countries.test.ts):
- *   the trip's twelve, by id → Bali; Singapore; Bangkok, Koh Phangan, Koh Samui, Phuket; Hanoi, Ho Chi Minh City;
+ *   the trip's thirteen, by id → Bali; Manila; Singapore; Bangkok, Koh Phangan, Koh Samui, Phuket; Hanoi, Ho Chi Minh City;
  *     Brisbane, Melbourne, Perth, Sydney
  *   Sydney, an unknown id, a place with no country, Phuket → Phuket, the unknown id, the place, Sydney
  */
@@ -100,7 +100,8 @@ export function groupByCountry<City extends { destination: DestinationId }>(dest
  * Output: the countries, in that order; empty when nothing is listed.
  * Examples (each is a test in countries.test.ts):
  *   Phuket, Singapore and Bali events, a Koh Phangan, a Koh Samui and a Bangkok venue → Indonesia, Singapore, Thailand
- *   the same with a Brisbane, a Sydney, a Hanoi and a Ho Chi Minh City venue → Indonesia, Singapore, Thailand, Vietnam, Australia
+ *   the same with a Brisbane, a Sydney, a Hanoi, a Ho Chi Minh City and a Manila venue
+ *     → Indonesia, Philippines, Singapore, Thailand, Vietnam, Australia
  *   an event at a destination with no country, one in Bali → Indonesia
  */
 export function countryChips(destinations: Destinations, listed: Array<{ destination: DestinationId }>): string[] {
