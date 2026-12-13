@@ -115,6 +115,8 @@ function ReadyPage({
   const [mapFocus, setMapFocus] = useState<string | null>(null);
   // The stay whose sheet is open (exception 62): a card, a Feed line about a stay, or the map's stay card opens it.
   const [openStay, setOpenStay] = useState<string | null>(null);
+  // The event whose sheet is open: a row in Events, or a Feed line about that event (exception 70).
+  const [openShow, setOpenShow] = useState<string | null>(null);
   // The events check runs once a friend has joined; a friend who can't make it still sees the list.
   useEventCheck(tripId, trip, crew.member ? crew.memberId : null);
   useWarmMap(trip);
@@ -209,10 +211,13 @@ function ReadyPage({
                         openModule("stay");
                       };
                     }
+                    // A line about an event still listed opens Events with its city open and its sheet up.
+                    const showId = target === "parties" && entry.ref && trip.parties?.shows?.[entry.ref] ? entry.ref : undefined;
                     return () => {
-                      // A line about an event opens Events with that event's city open.
-                      const show = target === "parties" && entry.ref ? trip.parties?.shows?.[entry.ref] : undefined;
-                      if (show) cities.fold([show.destination], true);
+                      if (showId) {
+                        cities.fold([trip.parties!.shows![showId]!.destination], true);
+                        setOpenShow(showId);
+                      }
                       openModule(target);
                     };
                   }}
@@ -233,6 +238,7 @@ function ReadyPage({
                   openModule("map");
                 },
                 { open: openStay, set: setOpenStay },
+                { id: openShow, set: setOpenShow },
               )
             }
           />
@@ -335,6 +341,7 @@ function moduleSlots(
   mapFocus: { pin: string | null; clear: () => void },
   seeMap: (place?: MapPlace) => void,
   stays: { open: string | null; set: (id: string | null) => void },
+  openShow: { id: string | null; set: (id: string | null) => void },
 ): Record<ModuleId, ReactNode> {
   return {
     dates: crew.memberId && (
@@ -374,6 +381,7 @@ function moduleSlots(
           filter={filter}
           onFilter={setFilter}
           cities={cities}
+          openShow={openShow}
         />
         {/* The daily events check runs on its own; the owner asked for no button (24 Nov 2026). */}
       </>
@@ -467,7 +475,8 @@ function destinationList(trip: Trip): Array<{ id: string; name: string }> {
  * Where a tap on an automatic Activity line goes: the module its thing
  * lives in, or the crew sheet for a join or a reply. Posts and polls open
  * nothing; they act in place. A line about a stay still listed also opens
- * that stay's sheet (the Feed's opener, exception 62).
+ * that stay's sheet (the Feed's opener, exception 62), and a line about an
+ * event still listed opens that event's sheet (exception 70).
  * Inputs: the line. Output: a module id, "crew", or null.
  * Examples (checked on the emulator): "KA added a place: Cliffside villa" → "stay"; "RJ joined" → "crew";
  *   "DO added a stay in Kuta: …" → "stay", and the page opens the Kuta stay's sheet (1 Dec 2026)

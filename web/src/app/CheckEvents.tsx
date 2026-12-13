@@ -67,7 +67,8 @@ export function useEventCheck(tripId: string, trip: Trip, memberId: MemberId | n
 /**
  * Claims the check, asks the reader, and writes the new shows; a show the
  * reader calls a Big night (`big`) comes tagged Big nights, and nothing
- * else decides it (design exception 54). The claim is a transaction on
+ * else decides it (design exception 54). Only those shows get a Feed line;
+ * the rest go into Events quietly (design exception 70). The claim is a transaction on
  * parties/lastCheck, so of two phones that open the trip at once only one
  * asks the reader.
  */
@@ -96,15 +97,21 @@ async function runCheck(tripId: string, tripNow: () => Trip, memberId: MemberId,
   // What is listed or removed is checked on this phone's latest trip, and every save starts in the same step, with no wait between.
   const shows = Object.entries(newShows(found.events, tripNow(), now));
   const bigIds = new Set(found.events.filter((event) => event.big).map(showId));
-  // One write per show, so a show another phone just added (refused) does not hold back the rest. Each show's
-  // "New event found" line goes in its write; the line has no `by`, since nobody added the show. So does its tag: the
-  // tag goes on once, so one a friend takes off never comes back.
+  // One write per show, so a show another phone just added (refused) does not hold back the rest. A show the reader
+  // knows by name (big: an act or party on its list) gets its tag and its "New event found" line in the same write; the
+  // line has no `by`, since nobody added the show. Any other show goes only into Events, with no Feed line (owner,
+  // 13 Dec 2026: "if its not a named artist dont post it in the feed ... its clutter"). The tag goes on once, so one a
+  // friend takes off never comes back.
   const results = await Promise.all(
     shows.map(([id, show]) =>
       write({
         [paths.show(tripId, id)]: show,
-        ...(bigIds.has(id) ? { [paths.showTag(tripId, id, BIG)]: true } : {}),
-        ...activityLine(tripId, { kind: "event-found", text: `${showLine(show)}, ${dayMonth(show.date)}`, ref: id }),
+        ...(bigIds.has(id)
+          ? {
+              [paths.showTag(tripId, id, BIG)]: true,
+              ...activityLine(tripId, { kind: "event-found", text: `${showLine(show)}, ${dayMonth(show.date)}`, ref: id }),
+            }
+          : {}),
       }),
     ),
   );

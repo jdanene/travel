@@ -45,6 +45,8 @@ interface PartiesBlockProps {
   cities: OpenCities;
   /** On the shared events page: each event's own page, which its row links to instead of opening the sheet. */
   eventHref?: (showId: string) => string;
+  /** The show whose sheet is open, when the page holds it, so a Feed line about an event opens its sheet (exception 70); else the block keeps its own. */
+  openShow?: { id: string | null; set: (id: string | null) => void };
 }
 
 /**
@@ -102,9 +104,11 @@ interface PartiesBlockProps {
  *   memberId null    → the same groups and chips; no Add, Share, "+", "I'm in", faces or counts; a row opens /trip/<id>/events/<showId>
  *   tap "Thailand", then "Big nights" → only Thailand, with the cities that have Big nights; "All · N" counts Thailand's events
  */
-export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, filter, onFilter: setFilter, cities, eventHref }: PartiesBlockProps) {
+export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, filter, onFilter: setFilter, cities, eventHref, openShow }: PartiesBlockProps) {
   const [sheet, setSheet] = useState<SheetState>(null);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [ownDetail, setOwnDetail] = useState<string | null>(null);
+  const detail = openShow ? openShow.id : ownDetail;
+  const setDetail = openShow ? openShow.set : setOwnDetail;
   // The show whose sheet opened the edit sheet: closing or saving the edit brings that sheet back.
   const [editFrom, setEditFrom] = useState<string | null>(null);
   // The venue heading whose club sheet is open.
