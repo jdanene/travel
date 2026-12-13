@@ -115,12 +115,20 @@ test("Fuzzy: each poster with the parts of its place, with and without Sydney", 
 test("Concerts50: a venue's shows with no picture, not a cancelled one; none listed is []", () => {
   const url = "https://concerts50.com/venues/australia/sydney/ivy-sydney";
   const html = page("concerts50-ivy.html");
-  const [andreSoueid, guyJ] = lists.readConcerts50(html, url);
+  const [andreSoueid, guyJ, sebastienLeger] = lists.readConcerts50(html, url);
   assert.deepEqual(guyJ, { name: "Return to Rio Presents GUY J", date: "2027-02-21", link: "https://concerts50.com/show/guy-j-in-sydney-tickets-feb-21-2027", startTime: "15:00" });
-  assert.deepEqual(lists.readConcerts50(html.replace("EventScheduled", "EventCancelled"), url), [guyJ]);
+  assert.deepEqual(lists.readConcerts50(html.replace("EventScheduled", "EventCancelled"), url), [guyJ, sebastienLeger]);
   assert.equal(andreSoueid.startTime, "21:00");
   assert.deepEqual(lists.readConcerts50(html.replaceAll("MusicEvent", "Place"), url), []);
   assert.equal(lists.readConcerts50("<title>Page not found</title>", url), null);
+});
+
+test("Concerts50: a name in parts is read from the part that names the show's performer", () => {
+  const url = "https://concerts50.com/venues/australia/sydney/ivy-sydney";
+  const html = page("concerts50-ivy.html");
+  assert.equal(lists.readConcerts50(html, url)[2].name, "Sebastien Leger");
+  const unnamed = lists.readConcerts50(html.replace("Sébastien Léger", "Someone Else"), url)[2];
+  assert.equal(unnamed.name, "Rio | Sebastien Leger");
 });
 
 test("Untitled Group: one show per ticket block, with the lines that hold its venue, and a date with dots", () => {

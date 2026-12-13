@@ -302,11 +302,15 @@ export function readFuzzy(html, pageUrl) {
  * A venue's page on Concerts50, a listings site: one schema.org Event per
  * show, with its own page and its start. A cancelled show is left out. The
  * pictures are of artists, and can show another one of the same name (its
- * Chicane is "la-chicane"), so none is taken. A venue with nothing listed
- * gives [].
+ * Chicane is "la-chicane"), so none is taken. A name split by bars ("Rio |
+ * Sebastien Leger") is read from the part that names one of the show's
+ * performers, because the act need not come first; with no such part the
+ * name stays whole. A venue with nothing listed gives [].
  *
  * Examples (fixtures/concerts50-ivy.html; each is a test in event-lists.test.mjs):
  *   → among them { name: "Return to Rio Presents GUY J", date: "2027-02-21", link: "https://concerts50.com/show/…", startTime: "15:00" }
+ *   "Rio | Sebastien Leger", performer "Sébastien Léger" → name: "Sebastien Leger"
+ *   the same show with another performer                → name: "Rio | Sebastien Leger"
  *   the same page with that show cancelled → without it
  *   a venue's page with no show            → []
  *   any other page                         → null
@@ -321,8 +325,17 @@ export function readConcerts50(html, pageUrl) {
       return null;
     }
     if (!/Event$/.test(show?.["@type"]) || /Cancelled$/.test(show.eventStatus)) return null;
-    return night(show.name, dayOf(String(show.startDate)), show.url, pageUrl, undefined, eventTimes(show.startDate));
+    return night(performersPart(show), dayOf(String(show.startDate)), show.url, pageUrl, undefined, eventTimes(show.startDate));
   }).filter(Boolean);
+}
+
+// A Concerts50 show's name, or the part of it between bars that names one of its performers, accents aside.
+function performersPart(show) {
+  const plain = (text) => String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const performers = [show.performer].flat().map((performer) => plain(performer?.name)).filter(Boolean);
+  const parts = String(show.name ?? "").split("|");
+  if (parts.length < 2) return show.name;
+  return parts.find((part) => performers.some((performer) => plain(part).includes(performer))) ?? show.name;
 }
 
 /**
