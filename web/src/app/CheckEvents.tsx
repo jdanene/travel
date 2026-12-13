@@ -67,8 +67,9 @@ export function useEventCheck(tripId: string, trip: Trip, memberId: MemberId | n
 /**
  * Claims the check, asks the reader, and writes the new shows; a show the
  * reader calls a Big night (`big`) comes tagged Big nights, and nothing
- * else decides it (design exception 54). Only those shows get a Feed line;
- * the rest go into Events quietly (design exception 70). The claim is a transaction on
+ * else decides it (design exception 54). Only those shows get a Feed line,
+ * and never one in Australia; the rest go into Events quietly (design
+ * exception 70). The claim is a transaction on
  * parties/lastCheck, so of two phones that open the trip at once only one
  * asks the reader.
  */
@@ -95,8 +96,11 @@ async function runCheck(tripId: string, tripNow: () => Trip, memberId: MemberId,
   for (const { venue, reason } of found.failed) console.warn(`Events check: could not read ${venue} (${reason}).`);
 
   // What is listed or removed is checked on this phone's latest trip, and every save starts in the same step, with no wait between.
-  const shows = Object.entries(newShows(found.events, tripNow(), now));
+  const trip = tripNow();
+  const shows = Object.entries(newShows(found.events, trip, now));
   const bigIds = new Set(found.events.filter((event) => event.big).map(showId));
+  // Australia's events never post to the Feed (owner, 13 Dec 2026: "dont post anythign for austrlai an on the feed").
+  const posts = (id: string, destination: string) => bigIds.has(id) && trip.info?.destinations?.[destination]?.country !== "Australia";
   // One write per show, so a show another phone just added (refused) does not hold back the rest. A show the reader
   // knows by name (big: an act or party on its list) gets its tag and its "New event found" line in the same write; the
   // line has no `by`, since nobody added the show. Any other show goes only into Events, with no Feed line (owner,
@@ -106,11 +110,9 @@ async function runCheck(tripId: string, tripNow: () => Trip, memberId: MemberId,
     shows.map(([id, show]) =>
       write({
         [paths.show(tripId, id)]: show,
-        ...(bigIds.has(id)
-          ? {
-              [paths.showTag(tripId, id, BIG)]: true,
-              ...activityLine(tripId, { kind: "event-found", text: `${showLine(show)}, ${dayMonth(show.date)}`, ref: id }),
-            }
+        ...(bigIds.has(id) ? { [paths.showTag(tripId, id, BIG)]: true } : {}),
+        ...(posts(id, show.destination)
+          ? activityLine(tripId, { kind: "event-found", text: `${showLine(show)}, ${dayMonth(show.date)}`, ref: id })
           : {}),
       }),
     ),
