@@ -453,13 +453,16 @@ function philippinePlaces() {
   ]);
 }
 
-// The clubs' own ticket shops first, then the listings, in australia()'s order. Octopus, Nokal and UNKNWN sell every
-// night on a HelixPay shop, whose page holds all of them, past ones too, so one page is the whole list. Apotheka's shop
-// holds no dates; Techno Airlines lists its nights, and UNKNWN's too if it ever does.
+// The clubs' own pages first, then the listings, in australia()'s order. Octopus, Nokal and UNKNWN sell every night on
+// a HelixPay shop, whose page holds all of them, past ones too, so one page is the whole list; a night with a ticket on
+// sale has that ticket's picture. Apotheka's shop holds no dates; Techno Airlines lists its nights, and UNKNWN's too if
+// it ever does.
 function philippines() {
   const places = philippinePlaces();
   const philippine = (name) => places.find(({ venue }) => venue === name);
   return [
+    // Nokal's own site has one Event per coming night, each with its poster and times, so it comes before its shop.
+    { ...philippine("Nokal"), url: "https://nokal.ph/", actName: actAlone },
     { ...philippine("Octopus"), url: "https://octopusmakati.helixpay.ph/", list: readHelixPay, actName: actAlone },
     { ...philippine("Nokal"), url: "https://nokal.helixpay.ph/", list: readHelixPay, actName: actAlone },
     // A promoter whose parties move; only those at a trip venue are read (its anniversaries at Puerta Real Gardens).

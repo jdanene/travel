@@ -401,6 +401,17 @@ test("checkEvents reads Octopus's shop and UNKNWN's parties at Puerta Real Garde
   assert.equal(answer.events.length, 1);
 });
 
+test("checkEvents reads Nokal's own Event data with each night's poster and times, and leaves out its house nights", async (t) => {
+  const nokal = SOURCES.find((source) => source.url === "https://nokal.ph/");
+  const event = (name, day, image) => ({ "@type": "Event", name, startDate: `${day}T22:00:00+08:00`, endDate: "2027-02-20T04:00:00+08:00", ...(image ? { image } : {}) });
+  const graph = [event("Pam Anantr live at Nokal Discotheque", "2027-02-19", "https://nokal.ph/media/posters/2027-02-19-pam.jpeg"), event("Nokal Saturday", "2027-02-20")];
+  t.mock.method(globalThis, "fetch", async () => new Response(`<script type="application/ld+json">${JSON.stringify({ "@graph": graph })}</script>`, { status: 200 }));
+  assert.deepEqual((await checkEvents([nokal])).events, [
+    { destination: "manila", venue: "Nokal", area: "Legazpi Village", date: "2027-02-19", artist: "Pam Anantr live at Nokal Discotheque", link: "https://nokal.ph/",
+      image: "https://nokal.ph/media/posters/2027-02-19-pam.jpeg", startTime: "22:00", endTime: "04:00", big: true },
+  ]);
+});
+
 test("checkEvents puts Techno Airlines' Makati rows at Apotheka", async (t) => {
   const january = SOURCES.find((source) => source.venue === "Techno Airlines (makati 2027-01)");
   t.mock.method(globalThis, "fetch", async () => new Response(page("techno-airlines-makati.html").replace("<b>20</b>", "<b>29</b>"), { status: 200 }));
