@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { CityFold, FOLD_MS } from "../../../components/CityFold";
 import { Icon } from "../../../components/Icon";
+import { Notice } from "../../../components/Notice";
 import { WriteNotice } from "../../../components/WriteNotice";
+import { useOffline } from "../../../lib/connection";
 import type { WriteResult } from "../../../lib/db";
 import { nights, weekdayRange } from "../../../lib/format";
 import { idFromName } from "../../../lib/ids";
 import { useTripFacts } from "../../../lib/tripFacts";
 import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
-import { addStay, confirmStay, setHeart, undoStay } from "../api/stay";
+import { addStay, confirmStay, removeStay, setHeart, undoStay } from "../api/stay";
 import { lockClears, placedStays, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
 import { cityOfArea, stayPhotos } from "../lib/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
@@ -91,13 +93,22 @@ function useOpenStays(): { open: ReadonlySet<string>; fold: (ids: string[], open
  * sheet finds, opens its bucket and comes into view. A tap on a card's
  * photo or name opens the stay sheet (StaySheet, exception 62), which
  * opens its bucket too, as does a Feed line or the map's stay card; there
- * an organizer locks the stay in, or undoes it with "Change". A refused or
- * failed write shows "This was not saved." (WriteNotice).
+ * an organizer locks the stay in, or undoes it with "Change"; there its
+ * adder or an organizer removes a stay that is not locked in (design
+ * exception 69): the sheet closes and the card, and a bucket it held
+ * alone, leave every phone at once. A phone that had that sheet open
+ * closes it and reads "This place was removed.". A refused or failed
+ * write shows "This was not saved." (WriteNotice); a refused removal
+ * brings the stay back and opens its sheet again with that line. With no
+ * connection, Remove writes nothing and says "This was not saved.", so a
+ * removal never waits to land unseen.
  * Examples (checked on the emulator at 390 px and 1650 px, 3 Dec 2026):
  *   the mock's stays, trip 15 Feb – 3 Mar → Bali "Mon 15 – Mon 22 Feb · 7 nights" "2 stays"; Koh Phangan "Locked in";
  *     "No stay yet" "Sun 28 Feb – Mon 1 Mar · 1 night"; Bangkok; Phuket "No dates yet"; "Add a place"
  *   tap Bali → its two cards, Kuta (3 hearts) first, then "+ Add"
  *   no stays → "No places yet.", "Add a place"
+ *   RB removes the Seminyak stay, alone in its bucket → the sheet closes; the bucket goes; KA's sheet of it on another phone
+ *     closes with "This place was removed." (9 Dec 2026)
  */
 export function StayModule({ tripId, stay, destinations, areas, names, memberId, openStay, onOpenStay }: StayModuleProps) {
   const { organizer: isOrganizer, dates: tripDates } = useTripFacts();
@@ -106,7 +117,22 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   const report = (result: WriteResult) => setFailure(result.ok ? null : result);
   const { open, fold } = useOpenStays();
   const reveal = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(reveal.current), []);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      window.clearTimeout(reveal.current);
+    };
+  }, []);
+  const offline = useOffline();
+  // The stays whose removal is on its way, so a second tap never sends it twice.
+  const removing = useRef(new Set<string>());
+  // The sheet open now, read when a removal's answer comes back.
+  const openNow = useRef(openStay);
+  openNow.current = openStay;
+  // True once a stay whose sheet was open here was removed elsewhere.
+  const [gone, setGone] = useState(false);
 
   const options = stay?.options ?? {};
   const hearts = stay?.hearts ?? {};
@@ -126,8 +152,21 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
 
   // A stay opened from the Feed or the map opens its bucket, so its card is there when the sheet closes.
   useEffect(() => {
-    if (openStay && options[openStay]) fold([openStay], true);
+    if (openStay && options[openStay]) {
+      fold([openStay], true);
+      setGone(false);
+    }
   }, [openStay]);
+
+  // A stay removed on another phone while its sheet is open here: the sheet closes and says why, and the page forgets
+  // the stay, so the same listing added again later does not open by itself.
+  const missing = openStay !== null && !options[openStay];
+  useEffect(() => {
+    if (!missing) return;
+    onOpenStay(null);
+    setFailure(null);
+    setGone(true);
+  }, [missing]);
 
   // Opens the stay's bucket, then brings its card into view once the fold has eased open (case 17).
   const show = (id: string) => {
@@ -160,6 +199,25 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
       .filter(([, confirm]) => confirm.stayId === id)
       .map(([destination]) => destination);
     void undoStay(tripId, id, unconfirm, stay?.lockRev).then(report);
+  };
+
+  const remove = (id: string) => {
+    if (removing.current.has(id)) return;
+    setGone(false);
+    if (offline) {
+      setFailure({ ok: false, reason: "failed" });
+      return;
+    }
+    setFailure(null);
+    removing.current.add(id);
+    onOpenStay(null);
+    void removeStay(tripId, id).then((result) => {
+      removing.current.delete(id);
+      if (!alive.current) return;
+      report(result);
+      // Refused or failed: the stay is back on this phone, and its sheet opens again with the line, unless another is open.
+      if (!result.ok && openNow.current === null) onOpenStay(id);
+    });
   };
 
   const notice = <WriteNotice failure={failure} />;
@@ -199,6 +257,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   return (
     <>
       {notice}
+      {gone && <Notice>This place was removed.</Notice>}
       <p className="sub" style={{ marginBottom: 4 }}>
         Heart the places you like.
       </p>
@@ -255,6 +314,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
         onClose={() => onOpenStay(null)}
         locked={openStay !== null && locks[openStay] !== undefined}
         lock={isOrganizer && openStay ? { on: () => lock(openStay), off: () => unlock(openStay) } : undefined}
+        onRemove={openStay && opened && (opened.addedBy === memberId || isOrganizer) ? () => remove(openStay) : undefined}
         notice={notice}
       />
       <AddPlaceSheet

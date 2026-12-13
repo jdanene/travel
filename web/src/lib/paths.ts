@@ -52,6 +52,9 @@ export const itinerary = (tripId: string) => `trips/${tripId}/dates/itinerary`;
 /** One stay option. */
 export const stayOption = (tripId: string, stayId: string) => `trips/${tripId}/stay/options/${stayId}`;
 
+/** Every heart on one stay option; removing the stay removes them all (design exception 69). */
+export const stayHearts = (tripId: string, stayId: string) => `trips/${tripId}/stay/hearts/${stayId}`;
+
 /** A member's heart on one stay option. */
 export const heart = (tripId: string, stayId: string, memberId: string) =>
   `trips/${tripId}/stay/hearts/${stayId}/${memberId}`;

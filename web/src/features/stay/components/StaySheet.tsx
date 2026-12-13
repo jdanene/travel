@@ -1,5 +1,6 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Avatars, type Person } from "../../../components/Avatars";
+import { ConfirmAsk } from "../../../components/ConfirmAsk";
 import { Icon } from "../../../components/Icon";
 import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
@@ -25,7 +26,9 @@ interface StaySheetProps {
   locked: boolean;
   /** For an organizer only: locks the stay in for its bucket ("Lock in"), or undoes it ("Change"). */
   lock?: { on: () => void; off: () => void };
-  /** A refused or failed write, shown at the foot of the sheet, where the organizer looks after "Lock in". */
+  /** For the stay's adder or an organizer only: removes the stay for everyone, once they say so (design exception 69). */
+  onRemove?: () => void;
+  /** A refused or failed write, shown at the foot of the sheet, where the organizer looks after "Lock in" or "Remove". */
   notice?: ReactNode;
 }
 
@@ -53,11 +56,18 @@ interface StaySheetProps {
  * everyone reads "Locked in" with the padlock; an organizer reads "Change"
  * beside it, which undoes the lock, and on a stay that is not locked has
  * "Lock in", which locks it in for its bucket of city and nights (design
- * exception 65). A second tap within 600 ms of the first is ignored, so a
- * double tap on "Lock in" never lands on the "Change" that replaces it.
+ * exception 65). Last, for the friend who added it and for an organizer,
+ * the quiet "Remove": a tap asks "Remove for everyone?" with "Remove" and
+ * "Keep" in its place (ConfirmAsk, as the Feed's delete asks). On a stay
+ * locked in, "Remove" is off with one line that says why: an organizer
+ * reads "Change the lock first.", the adder "An organizer can change the
+ * lock." (design exception 69). A second tap within 600 ms of the first is
+ * ignored, so a double tap on "Lock in" never lands on the "Change" that
+ * replaces it, nor a double tap on "Remove" on the "Remove" that asks.
  *
  * Inputs: the stay (or none), its city, who added it, who hearted it, this
- * member, and what a heart tap and closing do.
+ * member, what a heart tap and closing do, the lock and its control, and
+ * what removing does (absent for a friend who may not remove it).
  * Output: the sheet. A part with no data is left out, and a group left
  * empty goes; one photo shows no arrows or dots, and no photo shows the
  * area's scenery, as on the card.
@@ -70,19 +80,22 @@ interface StaySheetProps {
  *   a stay with no price, no rating and one photo → the photo alone, the name, the nights and room, "Added by …", the actions
  *   the organizer, Haad Rin not locked → "Lock in" under the actions; a tap → "Locked in" and "Change" (3 Dec 2026)
  *   a friend, Haad Rin locked          → "Locked in", no control
+ *   KA, on the stay KA added → "Remove"; a tap → "Remove for everyone?" "Remove" "Keep"; "Keep" → "Remove" again (9 Dec 2026)
+ *   the organizer, Haad Rin locked → "Change"; "Remove" off, "Locked in stays can't be removed. Change the lock first."
+ *   a friend on a stay another friend added → no "Remove"
  */
-export function StaySheet({ option, city, addedBy, hearted, you, onHeart, onClose, locked, lock, notice }: StaySheetProps) {
+export function StaySheet({ option, city, addedBy, hearted, you, onHeart, onClose, locked, lock, onRemove, notice }: StaySheetProps) {
   return (
     <Sheet open={option !== undefined} title={option?.name ?? ""} titleHidden onClose={onClose}>
       {option && (
-        <StayDetail option={option} city={city} addedBy={addedBy} hearted={hearted} you={you} onHeart={onHeart} locked={locked} lock={lock} notice={notice} />
+        <StayDetail option={option} city={city} addedBy={addedBy} hearted={hearted} you={you} onHeart={onHeart} locked={locked} lock={lock} onRemove={onRemove} notice={notice} />
       )}
     </Sheet>
   );
 }
 
-function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
-  // The last tap on "Lock in" or "Change": a second tap within 600 ms is the same tap, so it never undoes the first.
+function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, onRemove, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
+  // The last tap on "Lock in", "Change" or "Remove": a second tap within 600 ms is the same tap, so it never undoes the first.
   const lastTap = useRef(0);
   const once = (act: () => void) => () => {
     const now = Date.now();
@@ -165,7 +178,77 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
           </button>
         )
       )}
+      {onRemove && <RemoveStay locked={locked} organizer={lock !== undefined} onRemove={once(onRemove)} />}
       {notice}
+    </div>
+  );
+}
+
+/**
+ * The quiet "Remove" at the foot of the stay sheet, and the question it
+ * asks (design exception 69). A stay locked in cannot be removed: the
+ * control is off and one line says why and what to do, and a question
+ * already open folds when a lock arrives. "Keep" folds the question and
+ * gives the focus back to "Remove". A tap on the question's "Remove"
+ * within 600 ms of the tap that opened it is the same double tap, and is
+ * ignored.
+ *
+ * Inputs: whether the stay is locked in, whether this member is an
+ * organizer (who has "Change" just above), and what removing does.
+ * Output: "Remove", or the question, or "Remove" off with its reason.
+ * Examples (checked on the emulator at 390 px and 1650 px, 9 Dec 2026):
+ *   not locked → "Remove"; a tap → "Remove for everyone?" "Remove" "Keep"
+ *   locked, the organizer → "Remove" off, "Locked in stays can't be removed. Change the lock first."
+ *   locked, the adder     → "Remove" off, "Locked in stays can't be removed. An organizer can change the lock."
+ */
+function RemoveStay({ locked, organizer, onRemove }: { locked: boolean; organizer: boolean; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const askedAt = useRef(0);
+  const control = useRef<HTMLButtonElement>(null);
+  const backToControl = useRef(false);
+  const why = useId();
+  useEffect(() => {
+    if (locked) setAsking(false);
+  }, [locked]);
+  useEffect(() => {
+    if (asking || !backToControl.current) return;
+    backToControl.current = false;
+    control.current?.focus({ preventScroll: true });
+  }, [asking]);
+  if (asking && !locked)
+    return (
+      <ConfirmAsk
+        className="stay-ask"
+        question="Remove for everyone?"
+        yes="Remove"
+        onYes={() => {
+          if (Date.now() - askedAt.current >= 600) onRemove();
+        }}
+        onKeep={() => {
+          backToControl.current = true;
+          setAsking(false);
+        }}
+      />
+    );
+  return (
+    <div className="stay-remove">
+      <button
+        type="button"
+        ref={control}
+        disabled={locked}
+        aria-describedby={locked ? why : undefined}
+        onClick={() => {
+          askedAt.current = Date.now();
+          setAsking(true);
+        }}
+      >
+        Remove
+      </button>
+      {locked && (
+        <p id={why} className="stay-remove-why">
+          Locked in stays can't be removed. {organizer ? "Change the lock first." : "An organizer can change the lock."}
+        </p>
+      )}
     </div>
   );
 }

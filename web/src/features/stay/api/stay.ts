@@ -80,3 +80,20 @@ export function undoStay(tripId: string, id: string, unconfirm: string[], rev: n
     [paths.stayLockRev(tripId)]: (rev ?? 0) + 1,
   });
 }
+
+/**
+ * Removes a stay and its hearts in one write (design exception 69; owner,
+ * 9 Dec 2026: "i should be able to remove a airbnb listing"). Its Feed line
+ * stays as history and no new line is written. The rules let its adder or
+ * an organizer remove a stay that is not locked in; the page offers it to
+ * them alone. The same listing may be added again later.
+ *
+ * Inputs: the trip and the stay.
+ * Output: the write result; "refused" when this member may not remove it,
+ *   or an organizer locked it in first.
+ * Examples (checked on the emulator): RB removes the Seminyak stay → its card, its hearts and, with no other stay, its
+ *   bucket leave every phone; the Feed still reads "RB added a stay in Seminyak: …"
+ */
+export function removeStay(tripId: string, id: string): Promise<WriteResult> {
+  return write({ [paths.stayOption(tripId, id)]: null, [paths.stayHearts(tripId, id)]: null });
+}

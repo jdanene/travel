@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -458,5 +458,32 @@ describe("database rules", () => {
     await assertSucceeds(update(ref(a), { ...line("m3", [{ id: "pic5", w: 10, h: 10 }]), [paths.mediaItem(T, "pic5")]: { by: "alice", at: 1, data: jpeg(100) } }));
     await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), paths.mediaItem(T, "pic5")), null));
     await assertSucceeds(update(ref(a), { [paths.activityEntry(T, "m3")]: null, [paths.mediaItem(T, "pic5")]: null }));
+  });
+  it("45. lets a stay's adder or an organizer remove it with its hearts in one write, never another friend, hearts alone, or a stay locked in by a lock or an older confirm (exception 69)", async () => {
+    const villa = (name: string, more: object = {}) => ({ url: `https://www.airbnb.com/rooms/${name}`, name, area: "Uluwatu", addedBy: "bob", at: 5, ...more });
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), {
+        "stay/options/r10": villa("r10", { destination: "bali" }),
+        "stay/hearts/r10": { alice: true, bob: true },
+        "stay/options/r11": villa("r11"),
+        "stay/options/r12": villa("r12"),
+        "stay/locks/r12": { by: "olga", at: 5 },
+        "stay/options/r13": villa("r13", { destination: "bali" }),
+        "stay/confirmed/bali": { stayId: "r13", by: "olga", at: 5 },
+      }),
+    );
+    const removal = (id: string) => ({ [paths.stayOption(T, id)]: null, [paths.stayHearts(T, id)]: null });
+    const b = db("uid-b");
+    await assertFails(update(ref(db("uid-c")), removal("r10")));
+    await assertFails(update(ref(b), { [paths.stayHearts(T, "r10")]: null }));
+    await assertSucceeds(update(ref(b), removal("r10")));
+    const left = await get(ref(db("uid-a"), `${paths.trip(T)}/stay`));
+    if (left.child("options/r10").exists() || left.child("hearts/r10").exists()) throw new Error("r10 or its hearts are still there");
+    // The same listing can be added again once it is gone.
+    await assertSucceeds(set(ref(b, paths.stayOption(T, "r10")), villa("r10", { destination: "bali" })));
+    await assertSucceeds(update(ref(db("uid-o")), removal("r11")));
+    await assertFails(update(ref(db("uid-o")), removal("r12")));
+    await assertFails(update(ref(b), removal("r12")));
+    await assertFails(update(ref(db("uid-o")), removal("r13")));
   });
 });

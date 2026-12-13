@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Face, type Person } from "../../../components/Avatars";
+import { ConfirmAsk } from "../../../components/ConfirmAsk";
 import { Icon } from "../../../components/Icon";
 import type { ActivityEntry, ActivityReply, MemberId } from "../../../types/trip";
 import { lineWords, whenLabels } from "../lib/lines";
@@ -56,21 +57,9 @@ function MoreButton({ onClick, className = "" }: { onClick: () => void; classNam
   );
 }
 
-/** The one question before a line goes for everyone; note says what stays (an automatic line's thing is not undone). */
+/** The one question before a line or a reply goes for everyone; note says what stays (an automatic line's thing is not undone). */
 function DeleteAsk({ onDelete, onKeep, note }: { onDelete: () => void; onKeep: () => void; note?: string }) {
-  return (
-    <div className="fp-ask" role="group" aria-label="Delete for everyone?">
-      <span>
-        Delete for everyone?{note && <small> {note}</small>}
-      </span>
-      <button type="button" className="fp-yes" onClick={onDelete}>
-        Delete
-      </button>
-      <button type="button" onClick={onKeep}>
-        Keep
-      </button>
-    </div>
-  );
+  return <ConfirmAsk className="fp-ask" question="Delete for everyone?" yes="Delete" note={note} onYes={onDelete} onKeep={onKeep} />;
 }
 
 /**
