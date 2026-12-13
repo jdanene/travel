@@ -2,11 +2,15 @@ import { useState, type FormEvent } from "react";
 import { DateField } from "../../../components/Calendar";
 import { Sheet } from "../../../components/Sheet";
 import { isDay } from "../../../lib/calendar";
+import { idFromName } from "../../../lib/ids";
 import { initials } from "../../../lib/initials";
+import { placeName } from "../../../lib/place";
 import { nearestDestination, type Spot } from "../../../lib/placeSearch";
-import type { Show } from "../../../types/trip";
+import type { MemberId, Show, Trip } from "../../../types/trip";
 import type { PartyDraft } from "../api/parties";
+import { byCountryThenCity } from "../lib/countries";
 import { showTimes } from "../lib/detail";
+import { byPlaceVenueDate } from "../lib/shows";
 import type { VenueSpot, VenueSuggestion } from "../lib/venues";
 import { VenueField } from "./VenueField";
 
@@ -70,6 +74,64 @@ export function AddPartySheet(props: AddPartySheetProps) {
       {props.open && <PartyForm key={props.editing ? `${props.editing.date}${props.editing.artist}` : "new"} {...props} />}
     </Sheet>
   );
+}
+
+/**
+ * What the sheet offers, read from the trip, the same whether it adds an
+ * event from Events or edits one from a show sheet opened anywhere: the
+ * destinations, each named with its country and in the Events order
+ * (byCountryThenCity); the known venues (knownVenues); the season's first
+ * month; and this member's name.
+ *
+ * Inputs: the trip; this device's member, or null on the shared page.
+ * Output: the four props, ready to spread onto AddPartySheet.
+ * Examples (checked on the emulator at 390 px): the seeded trip → Bali, Indonesia first; Savaya first in the search
+ */
+export function addSheetChoices(trip: Trip, memberId: MemberId | null): Pick<AddPartySheetProps, "destinations" | "venues" | "startMonth" | "yourName"> {
+  const places = trip.info?.destinations ?? {};
+  const inOrder = byCountryThenCity(places);
+  return {
+    destinations: Object.entries(places)
+      .map(([id, { name, country, lat, lng }]) => ({ id, name: placeName(name, country), lat, lng }))
+      .sort((a, b) => inOrder(a.id, b.id)),
+    venues: knownVenues(trip),
+    startMonth: trip.info?.season?.from?.slice(0, 7),
+    yourName: memberId ? (trip.crew?.members?.[memberId]?.name ?? memberId) : "",
+  };
+}
+
+/**
+ * The venues Add an event's search offers before anything is typed, in
+ * every destination: the trip's clubs (places/venues) first, by country,
+ * city (byCountryThenCity) and name, then the venues friends' events already name and
+ * the places friends put on the map (places/custom, which may be missing),
+ * by name. Each venue once per destination.
+ *
+ * Inputs: the trip.
+ * Output: the venues, in that order.
+ * Examples (checked on screen): Atlas Beach Club … Ulu Cliffhouse (Bali), Singapore's clubs, Thailand's, Australia's, then friends' places
+ */
+function knownVenues(trip: Trip): VenueSpot[] {
+  const inOrder = byCountryThenCity(trip.info?.destinations);
+  const byName = (a: VenueSpot, b: VenueSpot) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+  const clubs = Object.values(trip.places?.venues ?? {})
+    .map((venue): VenueSpot => ({ name: venue.name.trim(), destination: venue.destination, club: true, ...(venue.photoUrl ? { photoUrl: venue.photoUrl } : {}) }))
+    .sort((a, b) => inOrder(a.destination, b.destination) || byName(a, b));
+  const custom = Object.values((trip.places as { custom?: Record<string, { name?: unknown; destination?: unknown }> } | undefined)?.custom ?? {});
+  // The clubs are already first; the list's own groups add the venues only friends' events name.
+  const others = [
+    ...byPlaceVenueDate(trip.parties?.shows ?? {}).flatMap((group) => group.venues.map((venue) => ({ destination: group.destination, name: venue.name }))),
+    ...custom.flatMap((place) => (typeof place?.name === "string" && typeof place.destination === "string" ? [{ destination: place.destination, name: place.name }] : [])),
+  ]
+    .map(({ destination, name }): VenueSpot => ({ name: name.trim(), destination, club: false }))
+    .sort(byName);
+  const seen = new Set<string>();
+  return [...clubs, ...others].filter((venue) => {
+    const key = `${venue.destination}|${idFromName(venue.name)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function PartyForm({ editing, destinations, venues, startMonth, yourName, onSave, onRemove }: AddPartySheetProps) {

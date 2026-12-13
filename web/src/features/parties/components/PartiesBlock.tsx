@@ -4,31 +4,28 @@ import { Icon } from "../../../components/Icon";
 import { Notice } from "../../../components/Notice";
 import { failureWords } from "../../../components/noticeWords";
 import type { WriteResult } from "../../../lib/db";
-import { idFromName } from "../../../lib/ids";
 import { placeName } from "../../../lib/place";
 import { eventsLink } from "../../../lib/share";
 import type { DestinationId, MemberId, Trip } from "../../../types/trip";
-import { addShow, editShow, removeShow, makeTag, setIn, setShowTag, type PartyDraft } from "../api/parties";
+import { addShow, makeTag, setIn, type PartyDraft } from "../api/parties";
 import { byTagName, eventShown, eventsList, tagChips, tripTags, type EventsFilter } from "../lib/tags";
-import { byCountryThenCity, countryChips, groupByCountry, inCountry } from "../lib/countries";
+import { countryChips, groupByCountry, inCountry } from "../lib/countries";
 import { clubOf } from "../lib/club";
-import { areaShown, placeOf, showPlace, type MapPlace } from "../lib/detail";
+import { areaShown, placeOf, type MapPlace } from "../lib/detail";
+import { adderName, whoIsIn } from "../lib/going";
 import { lastSeason, lastSeasonRest, lastYearLines } from "../lib/lastYear";
 import { EVENTS_WINDOW } from "../lib/window";
-import { byPlaceVenueDate, venueKey, type KnownVenue, type ListedShow } from "../lib/shows";
-import { AddPartySheet } from "./AddPartySheet";
+import { venueKey, type KnownVenue, type ListedShow } from "../lib/shows";
+import { AddPartySheet, addSheetChoices } from "./AddPartySheet";
 import { CityFold, FOLD_MS } from "../../../components/CityFold";
 import { ClubSheet } from "./ClubSheet";
+import { EventSheet } from "./EventSheet";
 import { CountryChips, EventsFilterChips, useEventsCountry, type OpenCities } from "./EventsFilter";
 import { LastSeason, LastYearLine } from "./LastYearLine";
 import { ShareButton } from "../../../components/ShareButton";
 import { ShowRow } from "./ShowRow";
-import { ShowSheet } from "./ShowSheet";
 import { VenueIcon } from "./VenueIcon";
-import type { VenueSpot } from "../lib/venues";
 import "./Parties.css";
-
-type SheetState = { mode: "add" } | { mode: "edit"; id: string } | null;
 
 interface PartiesBlockProps {
   tripId: string;
@@ -45,8 +42,6 @@ interface PartiesBlockProps {
   cities: OpenCities;
   /** On the shared events page: each event's own page, which its row links to instead of opening the sheet. */
   eventHref?: (showId: string) => string;
-  /** The show whose sheet is open, when the page holds it, so a Feed line about an event opens its sheet (exception 70); else the block keeps its own. */
-  openShow?: { id: string | null; set: (id: string | null) => void };
 }
 
 /**
@@ -88,7 +83,8 @@ interface PartiesBlockProps {
  * shows and no venues, "Nothing announced yet." and the Add button. A
  * refused or failed write shows one notice above the list; the listener
  * already put the data back. A show removed while its sheet is open closes
- * the sheet with "This event was removed."
+ * the sheet with "This event was removed." The show sheet is EventSheet,
+ * the one a Feed line about an event also opens (exception 70).
  * Examples (checked on the emulator at 375 px and 1650 px):
  *   the seeded trip  → "Big nights" picked; Indonesia: Bali, closed; Thailand: Koh Phangan, closed
  *   tap "Bali"       → Savaya with its picture, then Atlas Beach Club … Potato Head with nothing announced; a second tap closes it
@@ -104,13 +100,9 @@ interface PartiesBlockProps {
  *   memberId null    → the same groups and chips; no Add, Share, "+", "I'm in", faces or counts; a row opens /trip/<id>/events/<showId>
  *   tap "Thailand", then "Big nights" → only Thailand, with the cities that have Big nights; "All · N" counts Thailand's events
  */
-export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, filter, onFilter: setFilter, cities, eventHref, openShow }: PartiesBlockProps) {
-  const [sheet, setSheet] = useState<SheetState>(null);
-  const [ownDetail, setOwnDetail] = useState<string | null>(null);
-  const detail = openShow ? openShow.id : ownDetail;
-  const setDetail = openShow ? openShow.set : setOwnDetail;
-  // The show whose sheet opened the edit sheet: closing or saving the edit brings that sheet back.
-  const [editFrom, setEditFrom] = useState<string | null>(null);
+export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, filter, onFilter: setFilter, cities, eventHref }: PartiesBlockProps) {
+  const [adding, setAdding] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   // The venue heading whose club sheet is open.
   const [clubAt, setClubAt] = useState<{ destination: DestinationId; name: string; area?: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -118,8 +110,6 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
   const [rowToShow, setRowToShow] = useState<string | null>(null);
   const viewer = { memberId, isOrganizer };
   const shows = trip.parties?.shows ?? {};
-  const marks = trip.parties?.in ?? {};
-  const members = trip.crew?.members ?? {};
   const destinationNames = trip.info?.destinations ?? {};
   // Every place is named with its country: "Bali, Indonesia" (owner, 24 Nov 2026).
   const nameOf = (id: string) => (destinationNames[id] ? placeName(destinationNames[id].name, destinationNames[id].country) : id);
@@ -153,16 +143,6 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
       .filter((tag) => tag !== filter)
       .sort(byTagName(tags.names))
       .map((tag) => tags.names[tag] ?? tag);
-  const editing = sheet?.mode === "edit" ? shows[sheet.id] : undefined;
-  const opened: ListedShow | undefined = detail && shows[detail] ? { ...shows[detail], id: detail } : undefined;
-
-  // A show removed by its adder while its sheet is open: close the sheet and say why.
-  useEffect(() => {
-    if (detail && !shows[detail]) {
-      setDetail(null);
-      setProblem("This event was removed.");
-    }
-  }, [detail, shows]);
 
   const report = (result: WriteResult) => {
     if (result.ok) return;
@@ -174,11 +154,8 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
   };
 
   // The shared page shows no crew: nobody's marks or name ever reach its rows.
-  const going = (id: string): Person[] =>
-    Object.keys(viewer.memberId === null ? {} : (marks[id] ?? {}))
-      .sort((a, b) => (members[a]?.at ?? 0) - (members[b]?.at ?? 0))
-      .map((member) => ({ id: member, name: members[member]?.name ?? member }));
-  const adderOf = (show: ListedShow) => (show.addedBy && viewer.memberId !== null ? (members[show.addedBy]?.name ?? show.addedBy) : undefined);
+  const going = (id: string): Person[] => whoIsIn(trip, id, viewer.memberId);
+  const adderOf = (show: ListedShow) => adderName(trip, show, viewer.memberId);
   const setInFor = (id: string) => (isIn: boolean) => viewer.memberId && run(setIn(tripId, id, trip.parties?.shows?.[id], viewer.memberId, isIn));
 
   // After the render that draws the row: under "Big nights" a listed show at another venue first needs "All".
@@ -194,43 +171,26 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
   }, [rowToShow]);
 
   const showRow = (id: string) => {
-    setSheet(null);
+    setAdding(false);
     if (shows[id] && !eventShown(filter, id, shows[id], tags)) setFilter("all");
     if (shows[id]) keepInSight(shows[id].destination);
     setRowToShow(id);
   };
 
+  // Adding only: an edit runs in the show sheet's own edit sheet (EventSheet).
   const save = (draft: PartyDraft) => {
     if (!viewer.memberId) return;
     keepInSight(draft.destination);
-    if (sheet?.mode === "edit" && editing) {
-      setSheet(null);
-      backToSheet();
-      return run(editShow(tripId, trip, sheet.id, editing, draft, viewer.memberId));
-    }
     setProblem(null);
     void addShow(tripId, trip, draft, viewer.memberId).then((result) => {
       if (!result.ok && result.reason === "listed") return showRow(result.id);
       report(result);
     });
-    setSheet(null);
+    setAdding(false);
   };
 
-  // Back to the event's sheet after its edit sheet closes; nothing when the edit began elsewhere.
-  const backToSheet = () => {
-    if (editFrom) setDetail(editFrom);
-    setEditFrom(null);
-  };
-  const mayEdit = (show: ListedShow) => viewer.isOrganizer || (viewer.memberId !== null && show.addedBy === viewer.memberId);
-
-  const inOrder = byCountryThenCity(destinationNames);
-  const destinations = Object.entries(destinationNames)
-    .map(([id, { lat, lng }]) => ({ id, name: nameOf(id), lat, lng }))
-    .sort((a, b) => inOrder(a.id, b.id));
-  const canAdd = viewer.memberId !== null && destinations.length > 0;
-  // The map pins every venue with an event this season, whatever the filter (app/lib/pins.ts), so an event's venue is on it.
-  const openedPlace = opened ? placeOf(opened, trip.places) : null;
-  const openedWhere = opened ? showPlace(opened, trip) : null;
+  const choices = addSheetChoices(trip, memberId);
+  const canAdd = viewer.memberId !== null && choices.destinations.length > 0;
   const tripName = trip.info?.name ?? "";
 
   return (
@@ -242,7 +202,7 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
           <div className="parties-acts">
             <ShareButton url={eventsLink(window.location.origin, tripId)} text={tripName} className="parties-share" />
             {canAdd && (
-              <button type="button" className="parties-add" onClick={() => setSheet({ mode: "add" })}>
+              <button type="button" className="parties-add" onClick={() => setAdding(true)}>
                 <Icon name="plus" />
                 Add
               </button>
@@ -361,94 +321,21 @@ export function PartiesBlock({ tripId, trip, memberId, isOrganizer, onSeeMap, fi
           <Icon name="chev" size={18} />
         </button>
       )}
-      <ShowSheet
-        show={opened}
-        where={openedWhere?.where ?? ""}
-        venueLine={openedWhere?.line}
-        venuePhoto={openedWhere?.photoUrl}
-        going={opened ? going(opened.id) : []}
-        you={viewer.memberId}
-        addedByName={opened ? adderOf(opened) : undefined}
-        onIn={(isIn) => (opened && viewer.memberId ? setIn(tripId, opened.id, trip.parties?.shows?.[opened.id], viewer.memberId, isIn) : Promise.resolve({ ok: true as const }))}
-        onSeeMap={
-          onSeeMap && openedPlace
-            ? () => {
-                setDetail(null);
-                onSeeMap(openedPlace);
-              }
-            : undefined
-        }
-        tags={opened ? tagsOf(opened.id) : []}
-        tagNames={tags.names}
-        onTag={viewer.memberId && opened ? (tag, on) => setShowTag(tripId, opened.id, tag, on) : undefined}
-        share={viewer.memberId && opened ? { url: eventsLink(window.location.origin, tripId, opened.id), text: `${opened.artist} · ${tripName}` } : undefined}
-        onEdit={
-          opened && mayEdit(opened)
-            ? () => {
-                // One sheet at a time: this one closes and the edit sheet opens in its place.
-                setDetail(null);
-                setEditFrom(opened.id);
-                setSheet({ mode: "edit", id: opened.id });
-              }
-            : undefined
-        }
-        onClose={() => setDetail(null)}
+      <EventSheet
+        tripId={tripId}
+        trip={trip}
+        memberId={memberId}
+        isOrganizer={isOrganizer}
+        showId={detail}
+        onShow={setDetail}
+        onSeeMap={onSeeMap}
+        onProblem={setProblem}
+        onSaved={keepInSight}
       />
       <ClubSheet club={clubAt ? clubOf(clubAt, trip) : undefined} onClose={() => setClubAt(null)} />
-      <AddPartySheet
-        open={sheet !== null && (sheet.mode === "add" || editing !== undefined)}
-        editing={editing}
-        destinations={destinations}
-        venues={knownVenues(trip, byPlaceVenueDate(shows, known))}
-        startMonth={trip.info?.season?.from?.slice(0, 7)}
-        yourName={viewer.memberId ? (members[viewer.memberId]?.name ?? viewer.memberId) : ""}
-        onClose={() => {
-          setSheet(null);
-          backToSheet();
-        }}
-        onSave={save}
-        onRemove={() => {
-          if (sheet?.mode !== "edit" || !editing) return;
-          setSheet(null);
-          setEditFrom(null);
-          run(removeShow(tripId, sheet.id, editing));
-        }}
-      />
+      <AddPartySheet open={adding} {...choices} onClose={() => setAdding(false)} onSave={save} onRemove={() => {}} />
     </div>
   );
-}
-
-/**
- * The venues Add an event's search offers before anything is typed, in
- * every destination: the trip's clubs (places/venues) first, by country,
- * city (byCountryThenCity) and name, then the venues friends' events already name and
- * the places friends put on the map (places/custom, which may be missing),
- * by name. Each venue once per destination.
- *
- * Inputs: the trip and the list's groups.
- * Output: the venues, in that order.
- * Examples (checked on screen): Atlas Beach Club … Ulu Cliffhouse (Bali), Singapore's clubs, Thailand's, Australia's, then friends' places
- */
-function knownVenues(trip: Trip, groups: ReturnType<typeof byPlaceVenueDate>): VenueSpot[] {
-  const inOrder = byCountryThenCity(trip.info?.destinations);
-  const byName = (a: VenueSpot, b: VenueSpot) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
-  const clubs = Object.values(trip.places?.venues ?? {})
-    .map((venue): VenueSpot => ({ name: venue.name.trim(), destination: venue.destination, club: true, ...(venue.photoUrl ? { photoUrl: venue.photoUrl } : {}) }))
-    .sort((a, b) => inOrder(a.destination, b.destination) || byName(a, b));
-  const custom = Object.values((trip.places as { custom?: Record<string, { name?: unknown; destination?: unknown }> } | undefined)?.custom ?? {});
-  const others = [
-    ...groups.flatMap((group) => group.venues.map((venue) => ({ destination: group.destination, name: venue.name }))),
-    ...custom.flatMap((place) => (typeof place?.name === "string" && typeof place.destination === "string" ? [{ destination: place.destination, name: place.name }] : [])),
-  ]
-    .map(({ destination, name }): VenueSpot => ({ name: name.trim(), destination, club: false }))
-    .sort(byName);
-  const seen = new Set<string>();
-  return [...clubs, ...others].filter((venue) => {
-    const key = `${venue.destination}|${idFromName(venue.name)}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 /**

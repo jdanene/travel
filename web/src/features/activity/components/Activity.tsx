@@ -190,13 +190,18 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
     keepFrom.current = null;
   }, [shown]);
 
-  // A new line: follow it at the foot (always for your own), else say there is something below.
+  // A new line: follow it at the foot (always for your own message or poll), else say there is something below. Your
+  // own automatic line, such as "is in for" from an event's sheet over the Feed, leaves the list where you were (exception 70).
   const lastNewest = useRef(newest);
   useLayoutEffect(() => {
     if (newest === lastNewest.current) return;
+    // The latest line was taken off (an "I'm in" taken back): nothing new came, so nothing moves and no pill shows.
+    const removed = lastNewest.current !== undefined && !lines[lastNewest.current];
     lastNewest.current = newest;
-    if (!newest) return;
-    if (atFoot.current || entries?.[newest]?.by === memberId) toFoot(true);
+    if (!newest || removed) return;
+    const line = entries?.[newest];
+    const yourMessage = line?.by === memberId && (line.kind === "post" || line.kind === "poll");
+    if (atFoot.current || yourMessage) toFoot(true);
     else setUnseen(true);
   }, [newest, entries, memberId, toFoot]);
 

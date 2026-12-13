@@ -21,6 +21,7 @@ import { StayModule } from "../features/stay/components/StayModule";
 import { LinksModule } from "../features/links/components/LinksModule";
 import type { MapDestination } from "../features/map/components/TripMap";
 import { useEventsFilter, useOpenCities, type OpenCities } from "../features/parties/components/EventsFilter";
+import { EventSheet } from "../features/parties/components/EventSheet";
 import { PartiesBlock } from "../features/parties/components/PartiesBlock";
 import {
   tagChips,
@@ -115,8 +116,9 @@ function ReadyPage({
   const [mapFocus, setMapFocus] = useState<string | null>(null);
   // The stay whose sheet is open (exception 62): a card, a Feed line about a stay, or the map's stay card opens it.
   const [openStay, setOpenStay] = useState<string | null>(null);
-  // The event whose sheet is open: a row in Events, or a Feed line about that event (exception 70).
-  const [openShow, setOpenShow] = useState<string | null>(null);
+  // The event whose sheet a Feed line put up over the Feed, and what went wrong with it (exception 70).
+  const [feedShow, setFeedShow] = useState<string | null>(null);
+  const [feedProblem, setFeedProblem] = useState<string | null>(null);
   // The events check runs once a friend has joined; a friend who can't make it still sees the list.
   useEventCheck(tripId, trip, crew.member ? crew.memberId : null);
   useWarmMap(trip);
@@ -186,42 +188,57 @@ function ReadyPage({
             }
             lead={(openModule) =>
               crew.memberId && (
-                <Activity
-                  tripId={tripId}
-                  entries={trip.activity}
-                  votes={trip.activityVotes}
-                  replies={trip.activityReplies}
-                  reactions={trip.activityReactions}
-                  memberId={crew.memberId}
-                  isOrganizer={crew.isOrganizer}
-                  names={Object.fromEntries(
-                    crew.members.map((member) => [member.id, member.name]),
-                  )}
-                  crewSize={crew.members.length}
-                  thumbOf={(entry) => thumbOf(trip, entry)}
-                  openerOf={(entry) => {
-                    const target = moduleOf(entry);
-                    if (target === "crew") return () => setCrewOpen(true);
-                    if (!target) return undefined;
-                    // A line about a stay that is still listed opens that stay's sheet over Stay.
-                    if (target === "stay" && entry.ref && trip.stay?.options?.[entry.ref]) {
-                      const stayId = entry.ref;
-                      return () => {
-                        setOpenStay(stayId);
-                        openModule("stay");
-                      };
-                    }
-                    // A line about an event still listed opens Events with its city open and its sheet up.
-                    const showId = target === "parties" && entry.ref && trip.parties?.shows?.[entry.ref] ? entry.ref : undefined;
-                    return () => {
-                      if (showId) {
-                        cities.fold([trip.parties!.shows![showId]!.destination], true);
-                        setOpenShow(showId);
+                <>
+                  {/* A Feed line about an event puts up its sheet over the Feed; closing it leaves the page as it was. */}
+                  {feedProblem && <Notice>{feedProblem}</Notice>}
+                  <EventSheet
+                    tripId={tripId}
+                    trip={trip}
+                    memberId={crew.memberId}
+                    isOrganizer={crew.isOrganizer}
+                    showId={feedShow}
+                    onShow={setFeedShow}
+                    onSeeMap={(place) => {
+                      setMapFocus(`${place.kind}:${place.id}`);
+                      openModule("map");
+                    }}
+                    onProblem={setFeedProblem}
+                  />
+                  <Activity
+                    tripId={tripId}
+                    entries={trip.activity}
+                    votes={trip.activityVotes}
+                    replies={trip.activityReplies}
+                    reactions={trip.activityReactions}
+                    memberId={crew.memberId}
+                    isOrganizer={crew.isOrganizer}
+                    names={Object.fromEntries(
+                      crew.members.map((member) => [member.id, member.name]),
+                    )}
+                    crewSize={crew.members.length}
+                    thumbOf={(entry) => thumbOf(trip, entry)}
+                    openerOf={(entry) => {
+                      const target = moduleOf(entry);
+                      if (target === "crew") return () => setCrewOpen(true);
+                      if (!target) return undefined;
+                      // A line about a stay that is still listed opens that stay's sheet over Stay.
+                      if (target === "stay" && entry.ref && trip.stay?.options?.[entry.ref]) {
+                        const stayId = entry.ref;
+                        return () => {
+                          setOpenStay(stayId);
+                          openModule("stay");
+                        };
                       }
-                      openModule(target);
-                    };
-                  }}
-                />
+                      // A line about an event still listed puts up only its sheet, over the Feed: the page does not move
+                      // (owner, 13 Dec 2026). A line about an event removed since opens Events, as before.
+                      if (target === "parties" && entry.ref && trip.parties?.shows?.[entry.ref]) {
+                        const showId = entry.ref;
+                        return () => setFeedShow(showId);
+                      }
+                      return () => openModule(target);
+                    }}
+                  />
+                </>
               )
             }
             content={(openModule) =>
@@ -238,7 +255,6 @@ function ReadyPage({
                   openModule("map");
                 },
                 { open: openStay, set: setOpenStay },
-                { id: openShow, set: setOpenShow },
               )
             }
           />
@@ -341,7 +357,6 @@ function moduleSlots(
   mapFocus: { pin: string | null; clear: () => void },
   seeMap: (place?: MapPlace) => void,
   stays: { open: string | null; set: (id: string | null) => void },
-  openShow: { id: string | null; set: (id: string | null) => void },
 ): Record<ModuleId, ReactNode> {
   return {
     dates: crew.memberId && (
@@ -381,7 +396,6 @@ function moduleSlots(
           filter={filter}
           onFilter={setFilter}
           cities={cities}
-          openShow={openShow}
         />
         {/* The daily events check runs on its own; the owner asked for no button (24 Nov 2026). */}
       </>
@@ -475,8 +489,9 @@ function destinationList(trip: Trip): Array<{ id: string; name: string }> {
  * Where a tap on an automatic Activity line goes: the module its thing
  * lives in, or the crew sheet for a join or a reply. Posts and polls open
  * nothing; they act in place. A line about a stay still listed also opens
- * that stay's sheet (the Feed's opener, exception 62), and a line about an
- * event still listed opens that event's sheet (exception 70).
+ * that stay's sheet (the Feed's opener, exception 62); a line about an
+ * event still listed puts up that event's sheet over the Feed instead of
+ * opening Events (exception 70).
  * Inputs: the line. Output: a module id, "crew", or null.
  * Examples (checked on the emulator): "KA added a place: Cliffside villa" → "stay"; "RJ joined" → "crew";
  *   "DO added a stay in Kuta: …" → "stay", and the page opens the Kuta stay's sheet (1 Dec 2026)
