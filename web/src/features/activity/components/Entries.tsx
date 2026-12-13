@@ -67,10 +67,11 @@ function DeleteAsk({ onDelete, onKeep, note }: { onDelete: () => void; onKeep: (
  * with the time beside it, and what happened under it ("added a place:
  * Cliffside villa"), with the thing's small picture on the right when it
  * has one. A line about a module is a button that opens it. The reactions
- * row comes under, in the same text column. Its author (only the author)
- * gets the quiet "…" that asks "Delete for everyone?"; deleting takes the
- * line and its emoji off the Feed and leaves the thing itself (owner,
- * 24 Nov 2026: "only their updates").
+ * row comes under, in the same text column. Its author gets the quiet "…"
+ * that asks "Delete for everyone?", and so does an organizer on a line the
+ * events check wrote (exception 70); deleting takes the line and its emoji
+ * off the Feed and leaves the thing itself (owner, 24 Nov 2026: "only their
+ * updates").
  *
  * Inputs: the line's id and entry, the viewer, its thumbnail (or undefined), what a tap
  * does (or undefined), its thread (ThreadProps), the reactions row (it takes the "Reply"

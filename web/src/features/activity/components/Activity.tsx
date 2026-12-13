@@ -407,7 +407,8 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
                           onOpen={openerOf(entry)}
                           thread={threadOf(id)}
                           reactions={reactionsOf(id)}
-                          onDelete={entry.by === memberId ? () => void remove(tripId, id).then(report) : undefined}
+                          // Your own line, or, for an organizer, a line the events check wrote (exception 70).
+                          onDelete={entry.by === memberId || (isOrganizer && entry.kind === "event-found") ? () => void remove(tripId, id).then(report) : undefined}
                         />
                       )}
                     </div>
