@@ -13,7 +13,7 @@ test("readRequest trims the message and refuses one over 300 characters", () => 
 
 test("smsText signs the message, with the trip's intro line only when asked", () => {
   assert.equal(smsText("Bali", "Flights are booked!", "t1", "Olga"), "Olga: Flights are booked!");
-  assert.equal(smsText("Bali", "Flights are booked!", "t1", "Olga", true), "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nOlga: Flights are booked!");
+  assert.equal(smsText("Bali", "Flights are booked!", "t1", "Olga", true), "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1 Reply STOP to opt out.\nOlga: Flights are booked!");
   assert.equal(smsText("Bali", "Flights are booked!", "t1"), "Flights are booked!");
 });
 
@@ -69,11 +69,11 @@ test("textCrew sends to each number, reports each result and counts the send", a
   ]);
   assert.equal(answer.body.textsToday, 1);
   assert.equal(data.tripSecrets.t1.textLog["2027-02-01"].texts, 1);
-  assert.equal(sent[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nFlights are booked!");
+  assert.equal(sent[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1 Reply STOP to opt out.\nFlights are booked!");
   // A member who is not an organizer may send; the text carries their name.
   const fromMember = [];
   await run(trip({}), "uid-m", async (e164, text) => (fromMember.push(text), { status: "sent" }));
-  assert.equal(fromMember[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nRB: Flights are booked!");
+  assert.equal(fromMember[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1 Reply STOP to opt out.\nRB: Flights are booked!");
 });
 
 test("textCrew sends nothing for a device that has not joined, or after five sends today", async () => {

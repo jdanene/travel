@@ -3,11 +3,12 @@
 // MapPack already uses, through AWS End User Messaging SMS. The rules live
 // in blast.mjs; this file is the HTTP edge and the SMS client.
 
-import { PinpointSMSVoiceV2Client, SendTextMessageCommand } from "@aws-sdk/client-pinpoint-sms-voice-v2";
+import { DeleteOptedOutNumberCommand, DescribeOptedOutNumbersCommand, PinpointSMSVoiceV2Client, SendTextMessageCommand } from "@aws-sdk/client-pinpoint-sms-voice-v2";
 import { textCrew } from "./blast.mjs";
 import { verifyIdToken } from "./token.mjs";
 import { handleReply, readInbound } from "./replies.mjs";
 import { adminDatabase } from "./server.mjs";
+import { optCall } from "./optout.mjs";
 
 const ORIGINS = /^(https:\/\/travel-ca8f9\.web\.app|http:\/\/localhost(:\d{1,5})?)$/;
 /** AWS refuses any text priced above this, in US dollars (MapPack's MaxPrice). */
@@ -92,6 +93,11 @@ export async function handler(event) {
     body = null;
   }
   const token = /^Bearer (\S+)$/.exec(event?.headers?.authorization ?? "")?.[1] ?? "";
+  // A member's own texts on or off (optout.mjs).
+  if (body?.action === "optStatus" || body?.action === "optIn") {
+    const opt = await optCall({ token, body }, { verify: verifyIdToken, fetchFn: fetch, optOut });
+    return reply(opt.status, opt.body);
+  }
   const result = await textCrew({ token, body }, { verify: verifyIdToken, fetchFn: fetch, send: sendOne, onlyTo: ONLY_TO, admin, log: (line) => console.log(JSON.stringify(line)) });
   return reply(result.status, result.body);
 }
@@ -114,3 +120,29 @@ async function replies(records) {
     else await handleReply(inbound, { db: admin, send: sendOne, onlyTo: ONLY_TO, log });
   }
 }
+
+/** The number's opt-out list (its ARN; deploy.sh reads it from the number), where a reply of STOP lands. */
+const OPT_OUT_LIST = process.env.SMS_OPT_OUT_LIST ?? "";
+
+/**
+ * The opt-out list for one number at a time, as optout.mjs needs it. Each
+ * call throws on any AWS failure, or when the list is not set.
+ * Inputs: e164. Output: isOut → true when the number is on the list; remove → nothing.
+ * Examples (checked by hand against AWS's documented answers): a number that replied STOP → isOut true
+ */
+const optOut = {
+  async isOut(e164) {
+    if (!OPT_OUT_LIST) throw new Error("no list");
+    const answer = await sms.send(new DescribeOptedOutNumbersCommand({ OptOutListName: OPT_OUT_LIST, OptedOutNumbers: [e164] }));
+    return (answer.OptedOutNumbers ?? []).some((entry) => entry.OptedOutNumber === e164);
+  },
+  async remove(e164) {
+    if (!OPT_OUT_LIST) throw new Error("no list");
+    try {
+      await sms.send(new DeleteOptedOutNumberCommand({ OptOutListName: OPT_OUT_LIST, OptedOutNumber: e164 }));
+    } catch (error) {
+      // Not on the list: already on, which is what was asked.
+      if (error?.name !== "ResourceNotFoundException") throw error;
+    }
+  },
+};

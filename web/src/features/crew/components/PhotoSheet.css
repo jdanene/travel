@@ -29,3 +29,6 @@
 .you-phone-saved svg.i { stroke-width: 2.4; }
 .you-phone-saved b { flex: 1; min-width: 0; font-size: 1.0625rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .you-phone-saved span { font-size: 0.8125rem; font-weight: 600; color: var(--mut); }
+/* Texts back on after STOP (design exception 73). */
+.you-texts { margin-top: 0.75rem; display: grid; gap: 0.5rem; justify-items: start; }
+.you-texts-failed { color: #b42318; }

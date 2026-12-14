@@ -26,8 +26,7 @@ export const SITE = "travel-ca8f9.web.app";
  * Makes the text a friend receives, as the sender writes it: the sender's
  * member name and the message, as a person would text it. The first text a
  * number gets from a trip also starts with one intro line (the trip, how to
- * answer, its link); only the sender knows who has had it, so the preview
- * shows INTRO_NOTE under the text instead.
+ * answer, its link, how to opt out), which the preview leaves out.
  *
  * Inputs: message — as typed (trimmed here); from — the sender's member name, when they have one.
  * Output: the text.
@@ -41,8 +40,6 @@ export function smsText(message: string, from?: string): string {
   return from ? `${from}: ${words}` : words;
 }
 
-/** Said under every preview: the sender adds the trip's intro line to a number's first text. */
-export const INTRO_NOTE = "First-time recipients also get a one-line intro.";
 
 /**
  * Says in plain words why AWS refused one text, from its reason code. An
@@ -176,4 +173,30 @@ export interface SavedPhone {
  */
 export function readPhones(tripId: string): Promise<ReadResult<Record<MemberId, SavedPhone>>> {
   return read<Record<MemberId, SavedPhone>>(paths.phones(tripId));
+}
+
+/**
+ * Whether texts reach this member's own saved number, or turns them back
+ * on: AWS keeps a number that replied STOP on its opt-out list, and the
+ * sender looks at or clears the caller's own number only (owner, 14 Dec
+ * 2026: "if someone wants opt back in do something in app").
+ * Inputs: the trip; action — "optStatus" to look, "optIn" to turn texts on.
+ * Output: { ok: true, optedOut } or { ok: false } for any failure.
+ * Examples (optout.test.mjs covers the sender): RB replied STOP → optStatus { ok: true, optedOut: true }; optIn → { ok: true, optedOut: false }
+ */
+export async function textsOpt(tripId: string, action: "optStatus" | "optIn"): Promise<{ ok: true; optedOut: boolean } | { ok: false }> {
+  const token = TEXTS_URL ? await idToken().catch(() => null) : null;
+  if (!TEXTS_URL || !token) return { ok: false };
+  try {
+    const response = await fetch(TEXTS_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ tripId, action }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const answer = (await response.json().catch(() => null)) as { ok?: boolean; optedOut?: boolean } | null;
+    return answer?.ok === true && typeof answer.optedOut === "boolean" ? { ok: true, optedOut: answer.optedOut } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
 }

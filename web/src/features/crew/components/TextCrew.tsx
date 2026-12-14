@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Notice } from "../../../components/Notice";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults } from "../../../components/TextSend";
-import { INTRO_NOTE, MAX_MESSAGE, MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
+import { MAX_MESSAGE, MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
 import type { Member, MemberId } from "../../../types/trip";
 import { AUDIENCES, recipients } from "../lib/texts";
 import "./TextCrew.css";
@@ -114,7 +114,6 @@ export function TextCrew({ tripId, from, members }: TextCrewProps) {
             </div>
             <p className="sect">Preview</p>
             <p className="text-bubble">{smsText(message, from)}</p>
-            <p className="cap text-intro">{INTRO_NOTE}</p>
             <p className="text-reach" aria-live="polite">
               {reachLine(phones, ids.length)}
             </p>

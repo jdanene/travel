@@ -32,7 +32,7 @@ type Count = { state: "counting" } | { state: "ready"; count: number } | { state
  *
  * Inputs: words — the plain words the text carries, null while closed; texting; onConfirm (with the count); onClose.
  * Output: the sheet.
- * Examples (checked on the emulator): 2 numbers saved, "Hi" → "Text 2 people?", "A sent text can't be taken back.", "Dom: Hi", "Post and text 2 people"
+ * Examples (checked on the emulator): 2 numbers saved, "Hi" → "Text 2 people?", "Dom: Hi", "Post and text 2 people"
  */
 export function ConfirmText({ words, texting, onConfirm, onClose }: { words: string | null; texting: Texting; onConfirm: (count: number) => void; onClose: () => void }) {
   const [count, setCount] = useState<Count>({ state: "counting" });
@@ -110,7 +110,7 @@ export function sendText(texting: Texting, words: string, count: number, report:
 export function TextLine({ text, nameOf }: { text: TextState; nameOf: (id: string) => string }) {
   const [open, setOpen] = useState(false);
   if (text.state === "sending") return <p className="msg-note" role="status">Texting {text.count} {text.count === 1 ? "person" : "people"}…</p>;
-  if (text.state === "problem") return <p className="msg-note" role="status">{text.text}{text.detail && ` (${text.detail})`}</p>;
+  if (text.state === "problem") return <p className="msg-note" role="status">{text.text}</p>;
   const { sent, failed, unknown } = tally(text.results);
   const line = failed === 0 && unknown === 0 ? `Texted ${sent} ${sent === 1 ? "person" : "people"}` : `Texted ${sent}${failed > 0 ? ` · ${failed} not sent` : ""}${unknown > 0 ? ` · ${unknown} not confirmed` : ""}`;
   return (

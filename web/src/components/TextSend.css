@@ -13,4 +13,3 @@
 .text-status.unconfirmed { color: #8a5a00; }
 .text-crew > .btn + .btn { margin-top: 0.625rem; }
 .text-crew > .cap + .btn { margin-top: 0.875rem; }
-.text-intro { margin-top: -0.25rem; }

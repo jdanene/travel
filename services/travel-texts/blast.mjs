@@ -43,18 +43,18 @@ export function readRequest(body) {
  * 2026: "if its the first text we should have a header otherwise no", "it
  * should try to look natural"): the sender's name and the message. The
  * first text a number gets from a trip starts with one plain line that
- * says what it is, how to answer, and the trip's link.
+ * says what it is, how to answer, the trip's link, and how to opt out.
  * Inputs: tripName, message (trimmed), tripId, from (the sender's member
  *   name, optional), intro (true for a number this trip has not texted yet).
  * Output: the text.
  * Examples (blast.test.mjs):
  *   smsText("Bali", "Flights are booked!", "t1", "Olga")       → "Olga: Flights are booked!"
- *   smsText("Bali", "Flights are booked!", "t1", "Olga", true) → "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nOlga: Flights are booked!"
+ *   smsText("Bali", "Flights are booked!", "t1", "Olga", true) → "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1 Reply STOP to opt out.\nOlga: Flights are booked!"
  *   smsText("Bali", "Flights are booked!", "t1")               → "Flights are booked!"
  */
 export function smsText(tripName, message, tripId, from, intro = false) {
   const line = from ? `${from}: ${message}` : message;
-  return intro ? `${tripName} trip group text. Reply here to message everyone. ${SITE}/trip/${tripId}\n${line}` : line;
+  return intro ? `${tripName} trip group text. Reply here to message everyone. ${SITE}/trip/${tripId} Reply STOP to opt out.\n${line}` : line;
 }
 
 /**
@@ -218,7 +218,7 @@ async function countUp(db, path, now) {
  * Inputs: fetchFn, token. Output: get, getWithTag and putIfTag.
  * Examples: see textCrew.
  */
-function database(fetchFn, token) {
+export function database(fetchFn, token) {
   const url = (path) => `${DATABASE_URL}/${path}.json?auth=${encodeURIComponent(token)}`;
   const call = async (path, init = {}) => {
     try {

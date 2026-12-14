@@ -34,7 +34,11 @@ Every answer before the first text carries `sent: false`: nothing went out.
 
 ## The text
 
-A text reads as a person would write it (owner, 14 Dec 2026: "if its the first text we should have a header otherwise no", "it should try to look natural"): `Dom: Flights are booked!`. The first text a number ever gets from a trip starts with one intro line: `Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/<id>`, then a new line and the message. After a text to a member is sent, the sender keeps `tripSecrets/{trip}/introduced/{member}: true` with the service account (`FIREBASE_SA_JSON`); no rule lets a page write it. Without the service account, or when that write fails, the number gets the intro again next time.
+A text reads as a person would write it (owner, 14 Dec 2026: "if its the first text we should have a header otherwise no", "it should try to look natural"): `Dom: Flights are booked!`. The first text a number ever gets from a trip starts with one intro line: `Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/<id> Reply STOP to opt out.`, then a new line and the message. After a text to a member is sent, the sender keeps `tripSecrets/{trip}/introduced/{member}: true` with the service account (`FIREBASE_SA_JSON`); no rule lets a page write it. Without the service account, or when that write fails, the number gets the intro again next time.
+
+## Texts off and on
+
+A reply of STOP (or UNSUBSCRIBE and the like) puts the number on the number's AWS opt-out list, and AWS sends it nothing more; replies.mjs ignores those words. To turn texts back on from the app (owner, 14 Dec 2026: "we can do the normal thing like reply STOP to opt out. (but if someone wants opt back in do something in app)"), the same URL takes `{ tripId, action: "optStatus" }` → `{ ok, optedOut }` and `{ tripId, action: "optIn" }`, which takes the number off the list. Both act on the caller's own saved number only, read with their own token, and need a member's device record (`not_member` otherwise). The list's ARN comes from env `SMS_OPT_OUT_LIST`, which `deploy.sh` reads from the number, read-only; the role may `DescribeOptedOutNumbers` and `DeleteOptedOutNumber` on that list and nothing else.
 
 ## Replies
 

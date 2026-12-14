@@ -8,6 +8,7 @@ import type { WriteFailure, WriteResult } from "../../../lib/db";
 import type { Member, MemberId } from "../../../types/trip";
 import { savePhoto } from "../api/photo";
 import { readPhone, savePhone } from "../api/phone";
+import { textsOpt } from "../../../lib/texts";
 import { PhotoField } from "../../../components/PhotoField";
 import { PhoneField } from "./PhoneField";
 import { NameEdit } from "./NameEdit";
@@ -232,6 +233,7 @@ function YourPhone({ tripId, memberId }: { tripId: string; memberId: MemberId })
               Remove number
             </button>
           </div>
+          <TextsBack key={saved} tripId={tripId} />
         </>
       ) : (
         <form onSubmit={submit} noValidate>
@@ -264,5 +266,47 @@ function YourPhone({ tripId, memberId }: { tripId: string; memberId: MemberId })
       )}
       <WriteNotice failure={failure} slow={slow} />
     </section>
+  );
+}
+
+/**
+ * Texts back on for a member who replied STOP (owner, 14 Dec 2026: "we can
+ * do the normal thing like reply STOP to opt out. (but if someone wants opt
+ * back in do something in app)"). Under a saved number it asks the sender
+ * once whether that number is on AWS's opt-out list; only then it shows
+ * one line and "Get texts again". A failed look shows nothing.
+ * Inputs: the trip. Output: the line and button, "Texts are on." after, or nothing.
+ * Examples (checked against the sender's tests; AWS not reached from the emulator):
+ *   replied STOP          → "You turned off texts by replying STOP." and "Get texts again"
+ *   "Get texts again"     → "Texts are on."; on a failure, "That didn't work. Try again." with the button
+ */
+function TextsBack({ tripId }: { tripId: string }) {
+  const [state, setState] = useState<"hidden" | "off" | "busy" | "failed" | "on">("hidden");
+  useEffect(() => {
+    let live = true;
+    void textsOpt(tripId, "optStatus").then((answer) => live && answer.ok && answer.optedOut && setState("off"));
+    return () => {
+      live = false;
+    };
+  }, [tripId]);
+  if (state === "hidden") return null;
+  if (state === "on") return <p className="cap you-texts" role="status">Texts are on.</p>;
+  return (
+    <div className="you-texts">
+      <p className="cap">You turned off texts by replying STOP.</p>
+      {state === "failed" && <p className="cap you-texts-failed" role="alert">That didn't work. Try again.</p>}
+      <button
+        type="button"
+        className="pill"
+        disabled={state === "busy"}
+        aria-busy={state === "busy"}
+        onClick={() => {
+          setState("busy");
+          void textsOpt(tripId, "optIn").then((answer) => setState(answer.ok && !answer.optedOut ? "on" : "failed"));
+        }}
+      >
+        Get texts again
+      </button>
+    </div>
   );
 }

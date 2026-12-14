@@ -55,17 +55,27 @@ case "$number" in
   *) echo "deploy.sh: found no single active toll-free number shared with this account. Set TEXTS_ORIGINATION_ARN to its full ARN." >&2; exit 1 ;;
 esac
 
-zip_file=$(mktemp -d)/travel-texts.zip
-step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs replies.mjs server.mjs
+# The number's opt-out list, where a reply of STOP lands: read-only, for "Get texts again" (optout.mjs).
+list=$(aws_ pinpoint-sms-voice-v2 describe-phone-numbers --owner SHARED --phone-number-ids "$number" --query "PhoneNumbers[0].OptOutListName" --output text 2>/dev/null) ||
+  list=$(aws_ pinpoint-sms-voice-v2 describe-phone-numbers --phone-number-ids "$number" --query "PhoneNumbers[0].OptOutListName" --output text) || exit 1
+case "$list" in
+  arn:*) opt_list=$list ;;
+  ""|None) echo "deploy.sh: the number has no opt-out list." >&2; exit 1 ;;
+  *) opt_list="arn:aws:sms-voice:$REGION:$(echo "$number" | cut -d: -f5):opt-out-list/$list" ;;
+esac
 
-# The role may write the function's own logs and send texts from that one number, nothing else.
+zip_file=$(mktemp -d)/travel-texts.zip
+step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs replies.mjs server.mjs optout.mjs
+
+# The role may write the function's own logs, send texts from that one number, and read or clear a number on its opt-out list.
 trust='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
 logs="arn:aws:logs:$REGION:$account:log-group:/aws/lambda/$NAME"
 policy=$(cat <<EOF
 {"Version":"2012-10-17","Statement":[
  {"Effect":"Allow","Action":"logs:CreateLogGroup","Resource":"$logs"},
  {"Effect":"Allow","Action":["logs:CreateLogStream","logs:PutLogEvents"],"Resource":"$logs:*"},
- {"Effect":"Allow","Action":"sms-voice:SendTextMessage","Resource":"$number"}
+ {"Effect":"Allow","Action":"sms-voice:SendTextMessage","Resource":"$number"},
+ {"Effect":"Allow","Action":["sms-voice:DescribeOptedOutNumbers","sms-voice:DeleteOptedOutNumber"],"Resource":"$opt_list"}
 ]}
 EOF
 )
@@ -92,11 +102,11 @@ env_file=$(mktemp)
 chmod 600 "$env_file"
 node -e '
   const fs = require("fs");
-  const [number, onlyTo, sa, out] = process.argv.slice(1);
-  const vars = { SMS_ORIGINATION_ARN: number, TEXTS_ONLY_TO: onlyTo };
+  const [number, onlyTo, sa, out, optList] = process.argv.slice(1);
+  const vars = { SMS_ORIGINATION_ARN: number, TEXTS_ONLY_TO: onlyTo, SMS_OPT_OUT_LIST: optList };
   if (fs.existsSync(sa)) vars.FIREBASE_SA_JSON = JSON.stringify(JSON.parse(fs.readFileSync(sa, "utf8")));
   fs.writeFileSync(out, JSON.stringify({ Variables: vars }));
-' "$number" "$TEXTS_ONLY_TO" "$root/local/firebase-sa.json" "$env_file"
+' "$number" "$TEXTS_ONLY_TO" "$root/local/firebase-sa.json" "$env_file" "$opt_list"
 envvars="file://$env_file"
 if aws_ lambda get-function --function-name "$NAME" >/dev/null 2>&1; then
   step "replace the code" aws_ lambda update-function-code --function-name "$NAME" --zip-file "fileb://$zip_file"
