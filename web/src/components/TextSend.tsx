@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { INTRO_NOTE, refusalWords, worstCost, type TextResult } from "../lib/texts";
+import { INTRO_NOTE, refusalWords, type TextResult } from "../lib/texts";
 import "./TextSend.css";
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 
 /**
  * The step before a paid text goes (design exception 73): how many people
- * get it, the most it can cost, and optionally who and the text as a
+ * get it, that a sent text can't be taken back, and optionally who and the text as a
  * friend will read it; then the send button and Back. The organizer's
  * "Text the crew" sheet and the Feed's "Feed + text" both draw it.
  *
@@ -16,8 +16,8 @@ const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}
  * sendLabel — the button's words while not sending; onSend; onBack.
  * Output: the confirm view.
  * Examples (checked on the emulator):
- *   count 2, names "LC, RB"            → "Text 2 people?", "At most $0.30: …", "LC, RB", "Send 2 texts", "Back"
- *   count 6, preview, "Post and text"  → the grey bubble under the cost line; the button reads "Post and text 6 people"
+ *   count 2, names "LC, RB"            → "Text 2 people?", "A sent text can't be taken back.", "LC, RB", "Send 2 texts", "Back"
+ *   count 6, preview, "Post and text"  → the grey bubble under that line; the button reads "Post and text 6 people"
  */
 export function TextConfirm({ count, names, preview, sending, sendLabel, onSend, onBack }: {
   count: number;
@@ -31,7 +31,7 @@ export function TextConfirm({ count, names, preview, sending, sendLabel, onSend,
   return (
     <div className="text-crew text-confirm">
       <p className="text-confirm-big">Text {people(count)}?</p>
-      <p className="sub">At most {worstCost(count)}: AWS refuses any text that costs more than $0.15. A sent text can't be taken back.</p>
+      <p className="sub">A sent text can't be taken back.</p>
       {names !== undefined && <p className="cap text-names">{names}</p>}
       {preview !== undefined && <p className="text-bubble">{preview}</p>}
       {preview !== undefined && <p className="cap text-intro">{INTRO_NOTE}</p>}

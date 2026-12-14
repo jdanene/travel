@@ -45,8 +45,14 @@
               "at": { ".validate": "newData.isNumber()" },
               /* Optional: the member's own photo, a small JPEG data URL (no Firebase Storage on the free plan). */
               "photo": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 30000" },
-              /* Optional: the member closed the megaphone tip over the Feed's message bar, so no phone of theirs shows it again (design exception 74). */
-              "seenMicTip": { ".validate": "newData.val() === true" },
+              /* Optional: the megaphone guide (design exception 74): how many opens showed it, one higher per write, and
+                 "Never show again", which stays. Written by the member's own device, as the rest of the record. */
+              "megaphoneTip": {
+                ".validate": "newData.child('opens').isNumber() && ((!data.child('opens').exists() && newData.child('opens').val() === 1) || newData.child('opens').val() === data.child('opens').val() + 1 || (newData.child('opens').val() === data.child('opens').val() && newData.child('never').val() === true)) && (!data.child('never').exists() || newData.child('never').val() === true)",
+                "opens": { ".validate": "newData.isNumber()" },
+                "never": { ".validate": "newData.val() === true" },
+                "$other": { ".validate": false }
+              },
               "$other": { ".validate": false }
             }
           },

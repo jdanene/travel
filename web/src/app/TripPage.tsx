@@ -5,8 +5,7 @@ import {
   crewOf,
   useOrganizerLink,
   type CrewView,
-  markMicTipSeen,
-  micTipSeen,
+  megaphoneTip,
 } from "../features/crew/api/crew";
 import { Invitation } from "../features/crew/components/Invitation";
 import { hasJoined } from "../features/crew/lib/crew";
@@ -220,11 +219,7 @@ function ReadyPage({
                     crewSize={crew.members.length}
                     thumbOf={(entry) => thumbOf(trip, entry)}
                     texting={crew.member && crew.member.reply !== "out" ? { tripName: trip.info?.name ?? "" } : undefined}
-                    micTip={
-                      crew.member && !micTipSeen(tripId, crew.memberId, crew.member)
-                        ? { onSeen: () => void markMicTipSeen(tripId, crew.memberId!) }
-                        : undefined
-                    }
+                    tip={(crew.member && megaphoneTip(tripId, crew.memberId, crew.member)) || undefined}
                     openerOf={(entry) => {
                       const target = moduleOf(entry);
                       if (target === "crew") return () => setCrewOpen(true);

@@ -134,43 +134,82 @@ export function rename(tripId: string, memberId: MemberId, name: string): Promis
   return write({ [paths.memberField(tripId, memberId, "name")]: name });
 }
 
+/** How many app opens show the megaphone guide (owner, 14 Dec 2026: "stop showing if person has accessed the app 8 times"). */
+export const TIP_OPENS = 8;
+
+/** What the trip page hands the Feed for the megaphone guide this visit. */
+export interface MegaphoneTipCalls {
+  /** Counts this open, once a visit, when the guide first shows. */
+  shown: () => void;
+  /** Hides it for the rest of this visit (a tap anywhere, the megaphone, Escape). */
+  hide: () => void;
+  /** "Never show again": it never shows for this member again. */
+  never: () => void;
+}
+
+/** This page load's answer per member: shown or not is decided once, so counting this open never hides it mid-view. */
+const thisVisit = new Map<string, { show: boolean; counted: boolean }>();
+
 /**
- * Remembers that a member closed the megaphone tip over the Feed's message bar
- * (design exception 74), on their record and on this phone, so no phone of
- * theirs shows it again. Only the member's own device may write the record;
- * this phone's copy covers a write that is refused or still waiting.
- * Inputs: the trip and the member.
- * Output: the write result. With no connection the write waits and lands
- * when it is back; the trip listener sees it at once.
+ * The megaphone guide's state for this member (design exception 74; owner,
+ * 14 Dec 2026: "the teach tip should always show as well … if i refresh it
+ * shows; stop showing if person has accessed the app 8 times or selects
+ * never show again"). It shows on each open of the trip while fewer than
+ * 8 opens have shown it and "Never show again" is not set. The record is
+ * crew/members/<id>/megaphoneTip: { opens, never? }, written only by the
+ * member's own device, opens one higher per write; this phone keeps a copy
+ * for a write that is refused or still waiting, and the higher count wins.
+ *
+ * Inputs: the trip, the member and their record.
+ * Output: the calls when the guide should show this visit, else null.
  * Examples (checked on the emulator):
- *   RB taps "Got it"            → members/rb/seenMicTip = true; RB's laptop opens the trip with no tip
- *   rules from before it        → { ok: false, reason: "refused" }; the tip stays closed on this phone only
+ *   a new member                          → calls; the first show writes megaphoneTip = { opens: 1 }
+ *   opens 8, or never: true               → null
+ *   "Never show again"                    → megaphoneTip/never = true; no guide on any phone again
  */
-export function markMicTipSeen(tripId: string, memberId: MemberId): Promise<WriteResult> {
+export function megaphoneTip(tripId: string, memberId: MemberId, member: Member): MegaphoneTipCalls | null {
+  const key = `travel.megaphoneTip.${tripId}.${memberId}`;
+  const kept = readKept(key);
+  const opens = Math.max(member.megaphoneTip?.opens ?? 0, kept.opens);
+  const never = member.megaphoneTip?.never === true || kept.never;
+  let visit = thisVisit.get(key);
+  if (!visit) thisVisit.set(key, (visit = { show: opens < TIP_OPENS, counted: false }));
+  if (never || !visit.show) return null;
+  const field = (name: "opens" | "never") => `${paths.memberField(tripId, memberId, "megaphoneTip")}/${name}`;
+  return {
+    shown: () => {
+      if (visit.counted) return;
+      visit.counted = true;
+      keep(key, { opens: opens + 1, never });
+      void write({ [field("opens")]: opens + 1 });
+    },
+    hide: () => {
+      visit.show = false;
+    },
+    never: () => {
+      visit.show = false;
+      keep(key, { opens, never: true });
+      void write({ [field("never")]: true });
+    },
+  };
+}
+
+function readKept(key: string): { opens: number; never: boolean } {
   try {
-    window.localStorage.setItem(micTipKey(tripId, memberId), "1");
+    const kept = JSON.parse(window.localStorage.getItem(key) ?? "{}") as { opens?: number; never?: boolean };
+    return { opens: typeof kept.opens === "number" ? kept.opens : 0, never: kept.never === true };
+  } catch {
+    return { opens: 0, never: false };
+  }
+}
+
+function keep(key: string, value: { opens: number; never: boolean }): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Blocked storage: the member's record still keeps it once the write lands.
   }
-  return write({ [paths.memberField(tripId, memberId, "seenMicTip")]: true });
 }
-
-/**
- * Whether this member has closed the mic tip, on any phone or on this one.
- * Inputs: the trip, the member and their record.
- * Output: true once seen.
- * Examples (checked on the emulator): RB after "Got it" → true; a new member → false
- */
-export function micTipSeen(tripId: string, memberId: MemberId, member: Member): boolean {
-  if (member.seenMicTip === true) return true;
-  try {
-    return window.localStorage.getItem(micTipKey(tripId, memberId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-const micTipKey = (tripId: string, memberId: MemberId) => `travel.micTip.${tripId}.${memberId}`;
 
 const KEY_STORE = "organizerKey";
 

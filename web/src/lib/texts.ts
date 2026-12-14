@@ -45,20 +45,6 @@ export function smsText(message: string, from?: string): string {
 export const INTRO_NOTE = "First-time recipients also get a one-line intro.";
 
 /**
- * The most a send can cost: AWS refuses any text priced over MaxPrice, so
- * the count times the cap is the worst case.
- *
- * Inputs: count — the number of texts.
- * Output: dollars, as "$1.05".
- * Examples (checked by hand):
- *   worstCost(7)  → "$1.05"
- *   worstCost(30) → "$4.50"
- */
-export function worstCost(count: number): string {
-  return `$${(count * MAX_PRICE_USD).toFixed(2)}`;
-}
-
-/**
  * Says in plain words why AWS refused one text, from its reason code. An
  * unknown code is shown as it is, so nothing is hidden.
  *

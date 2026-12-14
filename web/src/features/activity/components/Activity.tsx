@@ -9,7 +9,7 @@ import type { Draft } from "../lib/lines";
 import { lineWords, whenLabels } from "../lib/lines";
 import { reactionKey } from "../lib/reactions";
 import { Composer, type ReplyTarget } from "./Composer";
-import type { Texting } from "./FeedText";
+import type { GuideCalls, Texting } from "./FeedText";
 import { LineRow, Written, type ThreadProps, type Viewer } from "./Entries";
 import { PictureViewer } from "./Pictures";
 import { ReactionPicker } from "./Pickers";
@@ -44,8 +44,8 @@ interface ActivityProps {
   openerOf: (entry: ActivityEntry) => (() => void) | undefined;
   /** A member who has joined may text the crew from the bar: the trip's name; absent for anyone else (design exception 73). */
   texting?: { tripName: string };
-  /** The megaphone tip, while this member has not seen it (design exception 74). */
-  micTip?: { onSeen: () => void };
+  /** The megaphone guide, on the opens it still shows (design exception 74); absent otherwise. */
+  tip?: GuideCalls;
 }
 
 /**
@@ -91,7 +91,7 @@ interface ActivityProps {
  *   only you                              → "Just you so far" and the bar
  *   "Reply" on KA's "joined", send "Welcome!" → KA's thread opens with "Welcome!"; the bar is a plain message bar again
  */
-export function Activity({ tripId, entries, votes, replies, reactions, memberId, isOrganizer, names, crewSize, thumbOf, openerOf, texting, micTip }: ActivityProps) {
+export function Activity({ tripId, entries, votes, replies, reactions, memberId, isOrganizer, names, crewSize, thumbOf, openerOf, texting, tip }: ActivityProps) {
   const textingFull: Texting | undefined = texting && names[memberId] ? { tripId, tripName: texting.tripName, from: names[memberId], nameOf: (id) => names[id] ?? id } : undefined;
   const [shown, setShown] = useState(FIRST);
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
@@ -445,7 +445,7 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
         replyTo={replyTo && entries?.[replyTo] ? { id: replyTo, label: answerLabel(entries[replyTo], names) } : null}
         onCancelReply={() => setReplyTo(null)}
         texting={textingFull}
-        micTip={micTip}
+        tip={tip}
         onSend={(draft: Draft, pictures: Ready[]) => {
           if (replyTo) return sendReply(draft.text);
           if (pictures.length === 0) return send((id) => post(tripId, id, memberId, draft));

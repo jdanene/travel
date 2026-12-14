@@ -9,7 +9,7 @@ import { MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type TextRe
  * The megaphone in the Feed's message bar ("Send a text to the group"), and its tip
  * (design exceptions 73 and 74). Any member who has joined may text the
  * crew from the bar: Feed + text posts the message and, after a confirm
- * that states the people and the most it can cost, texts its words to
+ * that states how many people get it, texts its words to
  * everyone with a number. Texts are paid, so nothing here retries.
  */
 
@@ -26,13 +26,13 @@ type Count = { state: "counting" } | { state: "ready"; count: number } | { state
 /**
  * The confirm before a Feed + text send: it counts everyone with a number
  * (the members' phones, read once; no number is shown), then states how
- * many people, the most it can cost and the text as a friend will read it.
+ * many people and the text as a friend will read it.
  * Nothing is posted or sent until "Post and text"; Back or a close leaves
  * the bar as it was.
  *
  * Inputs: words — the plain words the text carries, null while closed; texting; onConfirm (with the count); onClose.
  * Output: the sheet.
- * Examples (checked on the emulator): 2 numbers saved, "Hi" → "Text 2 people?", "At most $0.30 …", "Bali trip: Dom: Hi …", "Post and text 2 people"
+ * Examples (checked on the emulator): 2 numbers saved, "Hi" → "Text 2 people?", "A sent text can't be taken back.", "Dom: Hi", "Post and text 2 people"
  */
 export function ConfirmText({ words, texting, onConfirm, onClose }: { words: string | null; texting: Texting; onConfirm: (count: number) => void; onClose: () => void }) {
   const [count, setCount] = useState<Count>({ state: "counting" });
@@ -139,35 +139,49 @@ const BEAT_MS = 1200;
 /** How long the tip takes to fade out; it unmounts after. */
 const LEAVE_MS = 140;
 
+/** What the trip page hands the guide for this visit (crew's megaphoneTip). */
+export interface GuideCalls {
+  shown: () => void;
+  hide: () => void;
+  never: () => void;
+}
+
 /**
- * The megaphone tip (design exception 74; owner, 14 Dec 2026: "its only
+ * The megaphone guide (design exception 74; owner, 14 Dec 2026: "its only
  * for the micropghone dude", "wow i said replace micro phone with a
  * megaphone", "dont coach markes general grey everyhtiong else behind?",
- * "we want it like this font + arrow"): the first time a member has the
- * bar on screen, the page dims all but a round hole over the megaphone,
- * and white handwritten words with a hand-drawn arrow point at it, as a
- * first-run guide does. A tap anywhere, Escape, or a tap on the megaphone
- * itself (which also turns it on) closes it, and each counts as seen. It
- * waits while the splash covers the page, another sheet is open, or the
- * bar is off screen; the words never cover the hole.
+ * "we want it like this font + arrow", "the teach tip should always show
+ * as well … if i refresh it shows; stop showing if person has accessed the
+ * app 8 times or selects never show again"): on each open of the trip,
+ * while the trip page still offers it, the page dims all but a round hole
+ * over the megaphone, and white handwritten words with a hand-drawn arrow
+ * point at it. A tap anywhere, Escape, or a tap on the megaphone itself
+ * (which also turns it on) hides it for this visit; "Never show again"
+ * hides it for good. It waits while the splash covers the page, another
+ * sheet is open, or the bar is off screen; the words never cover the hole.
  *
- * Inputs: megaphone — the button; onSeen.
+ * Inputs: megaphone — the button; calls — shown (counts this open), hide, never.
  * Output: the guide while it shows.
- * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → the page dims, "TAP THE MEGAPHONE …" with an arrow to it
+ * Examples (checked on the emulator at 390 px and 1650 px): a member opens the trip → the page dims, "TAP THE MEGAPHONE …" with an arrow to it
  */
-export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLButtonElement>; onSeen: () => void }) {
+export function MegaphoneTip({ megaphone, calls }: { megaphone: RefObject<HTMLButtonElement>; calls: GuideCalls }) {
   const [closed, setClosed] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const clear = useClearMoment(megaphone, !closed);
   const [place, setPlace] = useState<DOMRect | null>(null);
   const show = clear && !closed;
-  const seen = useRef(onSeen);
-  seen.current = onSeen;
-  const close = () => {
+  const call = useRef(calls);
+  call.current = calls;
+  const close = (forGood = false) => {
     if (leaving) return;
     setLeaving(true);
-    seen.current();
+    if (forGood) call.current.never();
+    else call.current.hide();
   };
+  // This open counts once the guide is up.
+  useEffect(() => {
+    if (show) call.current.shown();
+  }, [show]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -198,6 +212,8 @@ export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLB
   useEffect(() => {
     if (!show) return;
     const shut = (event: Event) => {
+      // "Never show again" acts on its own click.
+      if (event.type === "pointerdown" && (event.target as Element | null)?.closest?.(".tip-guide-never")) return;
       if (event.type === "pointerdown" || (event as KeyboardEvent).key === "Escape") close();
     };
     document.addEventListener("pointerdown", shut);
@@ -228,6 +244,9 @@ export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLB
         </svg>
         Tap anywhere to hide this guide
       </p>
+      <button type="button" className="tip-guide-never" style={at.never} onClick={() => close(true)}>
+        Never show again
+      </button>
     </div>,
     document.body,
   );
@@ -237,7 +256,7 @@ export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLB
  * Lays out the guide around the megaphone: the words above and to the
  * left of it with the arrow down to it, or below with the arrow up when
  * the button sits too near the top; the hint at the bottom centre, or at
- * the top when the button sits near the bottom. Everything stays inside
+ * the top when the button sits near the bottom, "Never show again" under it. Everything stays inside
  * the window and off the hole.
  * Inputs: b — the megaphone's rect; width, height — the window.
  * Output: the scrim's clip and each piece's fixed position.
@@ -248,6 +267,8 @@ function guideLayout(b: DOMRect, width: number, height: number) {
   const right = Math.min(width - 16, Math.max(cx - 28, 196));
   const wordsWidth = Math.min(300, right - 16);
   const arrowTop = below ? b.bottom + 6 : b.top - 66;
+  // The hint and "Never show again" sit at the bottom, or at the top when the bar is near the bottom.
+  const low = below || b.bottom < height - 170;
   return {
     hole: spotlight(b, width, height),
     below,
@@ -255,7 +276,8 @@ function guideLayout(b: DOMRect, width: number, height: number) {
     words: below
       ? { left: right - wordsWidth, width: wordsWidth, top: arrowTop + 56 }
       : { left: right - wordsWidth, width: wordsWidth, bottom: height - arrowTop - 8 },
-    hint: below || b.bottom < height - 140 ? { bottom: 28 } : { top: 28 },
+    hint: low ? { bottom: 64 } : { top: 28 },
+    never: low ? { bottom: 20 } : { top: 72 },
   };
 }
 

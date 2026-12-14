@@ -13,7 +13,7 @@ import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
 import { cannotText } from "../lib/textWords";
 import { MAX_MESSAGE } from "../../../lib/texts";
-import { ConfirmText, MegaphoneTip, sendText, TextLine, type Texting, type TextState } from "./FeedText";
+import { ConfirmText, MegaphoneTip, sendText, TextLine, type GuideCalls, type Texting, type TextState } from "./FeedText";
 
 /** The line the bar is answering: its id, and who or what it answers ("KA", or an automatic line's words). */
 export interface ReplyTarget {
@@ -42,8 +42,8 @@ interface ComposerProps {
   dropZone: React.RefObject<HTMLElement>;
   /** A joined member may also text the crew ("Feed + text", design exception 73); absent for anyone else. */
   texting?: Texting;
-  /** The megaphone tip, while this member has not seen it (design exception 74); absent once seen. */
-  micTip?: { onSeen: () => void };
+  /** The megaphone guide, on the opens it still shows (design exception 74); absent otherwise. */
+  tip?: GuideCalls;
 }
 
 /** The line under the bar when pictures are pasted or dropped in reply mode (design exception 68). */
@@ -91,12 +91,12 @@ const FIRST_OPTIONS = 3;
  * A member who has joined also gets the megaphone, just before Send (owner,
  * 14 Dec 2026: "put the megaphone next to the uparrow"; design exception 73): pressed, the message also goes as a
  * text to everyone on the trip with a number. Send then asks first
- * (people, the most it can cost, the text) and posts and texts at once; the
+ * (how many people, the text) and posts and texts at once; the
  * post never waits on the text, and the text's outcome shows in one line
  * under the bar. It is off each time the bar opens and after every send;
  * replies go to the Feed only, so in reply mode it goes.
  *
- * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply, fieldRef, dropZone, texting and micTip, as above.
+ * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply, fieldRef, dropZone, texting and tip, as above.
  * Output: the bar.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   type "Hi" → the send arrow scales in; Enter on a laptop → the bar clears, the line lands at the foot of the feed
@@ -105,7 +105,7 @@ const FIRST_OPTIONS = 3;
  *   😀, then 🔥 → "🔥" at the cursor; the panel stays for more
  *   paste a screenshot into "Message" → a tile over the bar; in reply mode → "Pictures can't go with a reply."
  */
-export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef, dropZone, texting, micTip }: ComposerProps) {
+export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef, dropZone, texting, tip }: ComposerProps) {
   const [text, setText] = useState("");
   const [picking, setPicking] = useState(false);
   const emojiButton = useRef<HTMLButtonElement>(null);
@@ -483,7 +483,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         />,
           document.body,
         )}
-      {micTip && texting && !replyTo && <MegaphoneTip megaphone={megaphone} onSeen={micTip.onSeen} />}
+      {tip && texting && !replyTo && <MegaphoneTip megaphone={megaphone} calls={tip} />}
       {(error ?? (replyTo ? null : tray.error)) && (
         <p className="msg-error" role="alert">
           {error ?? tray.error}

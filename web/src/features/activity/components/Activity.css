@@ -440,6 +440,8 @@ html.kb-open body { padding-bottom: calc(var(--kb-pad, 0px) + 2.5rem); }
 .tip-guide-arrow { position: fixed; overflow: visible; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .tip-guide-arrow.up { transform: scaleY(-1); }
 .tip-guide-hint { position: fixed; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.625rem; width: max-content; max-width: calc(100vw - 2rem); font-size: 1rem; letter-spacing: 0.03em; }
+.tip-guide-never { text-transform: inherit; position: fixed; left: 50%; transform: translateX(-50%); pointer-events: auto; min-height: 2.75rem; padding: 0 0.75rem; font: inherit; font-size: 1rem; letter-spacing: 0.03em; color: #fff; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
+.tip-guide-never:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 0.5rem; }
 .tip-guide-hint svg { flex: none; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) {
   .tip-guide { animation: none; }

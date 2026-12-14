@@ -25,8 +25,7 @@ type Step =
  * beside "Invite". Its sheet takes a message (300 characters at most,
  * with a counter), who gets it (Everyone with a number, I'm in, Maybe),
  * shows the text as a friend will read it and how many people it reaches,
- * and sends only after a confirm step that states the count and the most
- * it can cost. Then it lists each person: Sent, Not sent with AWS's reason,
+ * and sends only after a confirm step that states the count. Then it lists each person: Sent, Not sent with AWS's reason,
  * or Not confirmed. "Send again to failed" re-sends to the "Not sent" ones,
  * by hand only: a send is paid, so nothing retries by itself.
  *
@@ -38,7 +37,7 @@ type Step =
  * the sender, the sheet says texts may have gone and leaves sending again
  * to the organizer.
  * Examples (checked on the emulator at 375 px and 1650 px, sending against the deployed sender):
- *   3 numbers, 2 of them "I'm in", chip "I'm in"  → "Goes to 2 people."; Send → "Text 2 people? At most $0.30 …"
+ *   3 numbers, 2 of them "I'm in", chip "I'm in"  → "Goes to 2 people."; Send → "Text 2 people?"
  *   no numbers saved                              → "Nobody in this group has a number yet."; Send disabled
  *   a refused number                              → "Not sent · Replied STOP"; "Send again to failed (1)"
  */

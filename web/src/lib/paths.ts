@@ -21,7 +21,7 @@ export const device = (tripId: string, uid: string) => `trips/${tripId}/crew/dev
 export const member = (tripId: string, memberId: string) => `trips/${tripId}/crew/members/${memberId}`;
 
 /** One field of a member: written alone, so a new reply keeps the photo and a new photo keeps the reply. */
-export const memberField = (tripId: string, memberId: string, field: "name" | "reply" | "at" | "photo" | "seenMicTip") =>
+export const memberField = (tripId: string, memberId: string, field: "name" | "reply" | "at" | "photo" | "megaphoneTip") =>
   `trips/${tripId}/crew/members/${memberId}/${field}`;
 
 /** This device's organizer mark. */
