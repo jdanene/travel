@@ -56,7 +56,7 @@ export function ConfirmText({ words, texting, onConfirm, onClose }: { words: str
       {count.state === "ready" && words !== null ? (
         <TextConfirm
           count={count.count}
-          preview={smsText(texting.tripName, words, texting.tripId, texting.from)}
+          preview={smsText(words, texting.from)}
           sending={false}
           sendLabel={`Post and text ${count.count} ${count.count === 1 ? "person" : "people"}`}
           onSend={() => onConfirm(count.count)}

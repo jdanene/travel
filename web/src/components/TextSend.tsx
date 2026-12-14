@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { refusalWords, worstCost, type TextResult } from "../lib/texts";
+import { INTRO_NOTE, refusalWords, worstCost, type TextResult } from "../lib/texts";
 import "./TextSend.css";
 
 const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
@@ -34,6 +34,7 @@ export function TextConfirm({ count, names, preview, sending, sendLabel, onSend,
       <p className="sub">At most {worstCost(count)}: AWS refuses any text that costs more than $0.15. A sent text can't be taken back.</p>
       {names !== undefined && <p className="cap text-names">{names}</p>}
       {preview !== undefined && <p className="text-bubble">{preview}</p>}
+      {preview !== undefined && <p className="cap text-intro">{INTRO_NOTE}</p>}
       <button type="button" className="btn" disabled={sending} aria-busy={sending} onClick={() => !sending && onSend()}>
         {sending ? "Sending…" : sendLabel}
       </button>

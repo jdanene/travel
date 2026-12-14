@@ -23,21 +23,26 @@ export const MAX_PRICE_USD = 0.15;
 export const SITE = "travel-ca8f9.web.app";
 
 /**
- * Makes the text a friend receives: the trip's name, who sent it, the
- * message, and the trip's link without "https://", which phones still turn
- * into a link. The sender adds the caller's member name the same way.
+ * Makes the text a friend receives, as the sender writes it: the sender's
+ * member name and the message, as a person would text it. The first text a
+ * number gets from a trip also starts with one intro line (the trip, how to
+ * answer, its link); only the sender knows who has had it, so the preview
+ * shows INTRO_NOTE under the text instead.
  *
- * Inputs: tripName — info.name; message — as typed (trimmed here); tripId;
- * from — the sender's member name, when they have one.
- * Output: the full text.
- * Examples (checked by hand):
- *   smsText("Bali · Koh Phangan", " Flights are booked! ", "t1") → "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1"
- *   smsText("Bali · Koh Phangan", "", "t1")                      → "Bali · Koh Phangan trip: … travel-ca8f9.web.app/trip/t1"
- *   smsText("Bali · Koh Phangan", "Hi", "t1", "Dom")             → "Bali · Koh Phangan trip: Dom: Hi travel-ca8f9.web.app/trip/t1"
+ * Inputs: message — as typed (trimmed here); from — the sender's member name, when they have one.
+ * Output: the text.
+ * Examples (checked on the emulator):
+ *   smsText(" Flights are booked! ", "Dom") → "Dom: Flights are booked!"
+ *   smsText("", "Dom")                     → "Dom: …"
+ *   smsText("Hi")                          → "Hi"
  */
-export function smsText(tripName: string, message: string, tripId: string, from?: string): string {
-  return `${tripName} trip: ${from ? `${from}: ` : ""}${message.trim() || "…"} ${SITE}/trip/${tripId}`;
+export function smsText(message: string, from?: string): string {
+  const words = message.trim() || "…";
+  return from ? `${from}: ${words}` : words;
 }
+
+/** Said under every preview: the sender adds the trip's intro line to a number's first text. */
+export const INTRO_NOTE = "First-time recipients also get a one-line intro.";
 
 /**
  * The most a send can cost: AWS refuses any text priced over MaxPrice, so

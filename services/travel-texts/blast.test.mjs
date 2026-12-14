@@ -11,8 +11,10 @@ test("readRequest trims the message and refuses one over 300 characters", () => 
   assert.deepEqual(readRequest({ tripId: "t1", message: "x".repeat(301), audience: "all" }), { ok: false });
 });
 
-test("smsText puts the trip's name in front and the short link at the end", () => {
-  assert.equal(smsText("Bali · Koh Phangan", "Flights are booked!", "t1"), "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1");
+test("smsText signs the message, with the trip's intro line only when asked", () => {
+  assert.equal(smsText("Bali", "Flights are booked!", "t1", "Olga"), "Olga: Flights are booked!");
+  assert.equal(smsText("Bali", "Flights are booked!", "t1", "Olga", true), "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nOlga: Flights are booked!");
+  assert.equal(smsText("Bali", "Flights are booked!", "t1"), "Flights are booked!");
 });
 
 test("recipients picks by reply, and a re-send only the ids that have a number", () => {
@@ -42,10 +44,10 @@ function fakeDatabase(data) {
   };
 }
 
-const run = (data, uid, send, onlyTo) =>
+const run = (data, uid, send, onlyTo, admin) =>
   textCrew(
     { token: "tok", body: { tripId: "t1", message: "Flights are booked!", audience: "all" } },
-    { verify: async () => ({ ok: true, uid }), fetchFn: fakeDatabase(data), send, onlyTo, now: () => Date.UTC(2027, 1, 1, 12) },
+    { verify: async () => ({ ok: true, uid }), fetchFn: fakeDatabase(data), send, onlyTo, admin, now: () => Date.UTC(2027, 1, 1, 12) },
   );
 const trip = (textLog) => ({
   trips: { t1: { info: { name: "Bali · Koh Phangan" }, crew: { organizers: { "uid-o": true }, devices: { "uid-m": "rb" }, members: { rb: { name: "RB", reply: "in" }, lc: { reply: "maybe" } } } } },
@@ -67,11 +69,11 @@ test("textCrew sends to each number, reports each result and counts the send", a
   ]);
   assert.equal(answer.body.textsToday, 1);
   assert.equal(data.tripSecrets.t1.textLog["2027-02-01"].texts, 1);
-  assert.equal(sent[0], "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1");
+  assert.equal(sent[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nFlights are booked!");
   // A member who is not an organizer may send; the text carries their name.
   const fromMember = [];
   await run(trip({}), "uid-m", async (e164, text) => (fromMember.push(text), { status: "sent" }));
-  assert.equal(fromMember[0], "Bali · Koh Phangan trip: RB: Flights are booked! travel-ca8f9.web.app/trip/t1");
+  assert.equal(fromMember[0], "Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nRB: Flights are booked!");
 });
 
 test("textCrew sends nothing for a device that has not joined, or after five sends today", async () => {
@@ -86,4 +88,24 @@ test("textCrew in test mode texts only the listed numbers and still counts the s
   const answer = await run(data, "uid-o", async () => ({ status: "sent" }), ["+14155550102"]);
   assert.deepEqual(answer.body.results, [{ memberId: "lc", status: "sent" }, { memberId: "rb", status: "refused", reason: "TEST_ONLY" }]);
   assert.equal(data.tripSecrets.t1.textLog["2027-02-01"].texts, 1);
+});
+
+test("the intro goes once per number: kept after a sent text, sent again after a failed one", async () => {
+  const data = trip({});
+  const at = (path) => path.split("/").reduce((node, key) => node?.[key], data);
+  const admin = {
+    get: async (path) => ({ ok: true, value: at(path) ?? null }),
+    put: async (path, value) => {
+      const keys = path.split("/");
+      keys.slice(0, -1).reduce((node, key) => (node[key] ??= {}), data)[keys.at(-1)] = value;
+      return { ok: true };
+    },
+  };
+  const texts = [];
+  const send = async (e164, text) => (texts.push(text), e164.endsWith("0102") ? { status: "sent" } : { status: "refused", reason: "X" });
+  await run(data, "uid-m", send, undefined, admin);
+  await run(data, "uid-m", send, undefined, admin);
+  assert.deepEqual(data.tripSecrets.t1.introduced, { lc: true });
+  // lc, then rb, each time: lc's second text is plain; rb, refused, gets the intro again.
+  assert.deepEqual(texts.map((t) => t.includes("group text")), [true, true, false, true]);
 });

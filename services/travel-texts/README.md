@@ -25,16 +25,20 @@ Every answer before the first text carries `sent: false`: nothing went out.
 
 ## What it promises
 
-- **The caller is a member.** It verifies the RS256 signature, issuer, audience and expiry, then reads `/trips/{tripId}/crew/devices/{uid}` (and `/organizers/{uid}`) with the token: a device record or an organizer mark lets it send. The text starts with the trip's name and the caller's member name ("Bali trip: Dom: …").
+- **The caller is a member.** It verifies the RS256 signature, issuer, audience and expiry, then reads `/trips/{tripId}/crew/devices/{uid}` (and `/organizers/{uid}`) with the token: a device record or an organizer mark lets it send. 
 - **Caps, held in the database.** At most 30 people per text. At most 5 texts per trip per UTC day: before sending, it adds one to `tripSecrets/{tripId}/textLog/{yyyy-mm-dd}` with a compare-and-set (ETag); the rules let the count only go up by one, stop at 5, and never be removed. A send counts even if every text is refused.
 - **Paid, so no retries.** One attempt per text (`maxAttempts: 1`, 2 s to connect, 6 s to answer), `MessageType: TRANSACTIONAL`, `MaxPrice: 0.15`. It starts no new text after 90 s; the rest come back refused as `TIME_UP`. The caller re-sends by hand.
 - **Test mode.** With `TEXTS_ONLY_TO` set (comma-separated E.164; `deploy.sh` reads it from the git-ignored `local/texts.env`), only those numbers get a text; everyone else comes back refused `TEST_ONLY`, nothing sent, and the send still counts against the cap.
 - **Logs no message, number, name or trip id.** Only counts and reason codes.
 - **CORS** for `https://travel-ca8f9.web.app` and `http://localhost` only.
 
+## The text
+
+A text reads as a person would write it (owner, 14 Dec 2026: "if its the first text we should have a header otherwise no", "it should try to look natural"): `Dom: Flights are booked!`. The first text a number ever gets from a trip starts with one intro line: `Bali · Koh Phangan trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/<id>`, then a new line and the message. After a text to a member is sent, the sender keeps `tripSecrets/{trip}/introduced/{member}: true` with the service account (`FIREBASE_SA_JSON`); no rule lets a page write it. Without the service account, or when that write fails, the number gets the intro again next time.
+
 ## Replies
 
-A friend may answer a trip text from their phone. The reply lands in the trip's Feed as their own post, and goes by text to everyone else on the trip with a number, never back to them. The text reads like any other: "Bali trip: RB: On my way travel-ca8f9.web.app/trip/…".
+A friend may answer a trip text from their phone. The reply lands in the trip's Feed as their own post, and goes by text to everyone else on the trip with a number, never back to them. The echo follows the same text rule as any send (see "The text").
 
 - **How it arrives.** The number's two-way SMS sends each incoming text to an SNS topic, and the topic calls this same Lambda. `handler.mjs` sees an SNS event and hands it to `replies.mjs`.
 - **Who sent it.** The sender looks the number up in every trip's `tripSecrets/*/phones` and posts in each trip where it belongs. It ignores an unknown number, and a keyword AWS handles itself (STOP, HELP, START and the like). It logs counts and reason codes only.

@@ -45,7 +45,10 @@ test("a reply posts as its member and echoes to the others, not the sender", asy
   assert.deepEqual(out, [{ tripId: "t1", result: "posted" }]);
   assert.deepEqual(data.trips.t1.activity.p1, { kind: "post", by: "rb", at: 10_000, text: "On my way" });
   assert.deepEqual(sent.map(([e164]) => e164), [LC, KA]);
-  assert.equal(sent[0][1], "Bali trip: RB: On my way travel-ca8f9.web.app/trip/t1");
+  assert.equal(sent[0][1], "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nRB: On my way");
+  assert.deepEqual(data.tripSecrets.t1.introduced, { lc: true, ka: true });
+  // The next echo to them is just the line.
+  assert.equal((await reply(data, "Here", { at: 20_000 })).sent[0][1], "RB: Here");
 });
 
 test("an unknown number and STOP do nothing", async () => {

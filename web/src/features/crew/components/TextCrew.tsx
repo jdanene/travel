@@ -2,15 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Notice } from "../../../components/Notice";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults } from "../../../components/TextSend";
-import { MAX_MESSAGE, MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
+import { INTRO_NOTE, MAX_MESSAGE, MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
 import type { Member, MemberId } from "../../../types/trip";
 import { AUDIENCES, recipients } from "../lib/texts";
 import "./TextCrew.css";
 
 interface TextCrewProps {
   tripId: string;
-  /** info.name, the start of every text. */
-  tripName: string;
   /** The organizer's member name, which the sender puts before the message; absent when they have not joined. */
   from?: string;
   members: Record<MemberId, Member>;
@@ -44,7 +42,7 @@ type Step =
  *   no numbers saved                              → "Nobody in this group has a number yet."; Send disabled
  *   a refused number                              → "Not sent · Replied STOP"; "Send again to failed (1)"
  */
-export function TextCrew({ tripId, tripName, from, members }: TextCrewProps) {
+export function TextCrew({ tripId, from, members }: TextCrewProps) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState<Audience>("all");
@@ -116,7 +114,8 @@ export function TextCrew({ tripId, tripName, from, members }: TextCrewProps) {
               ))}
             </div>
             <p className="sect">Preview</p>
-            <p className="text-bubble">{smsText(tripName, message, tripId, from)}</p>
+            <p className="text-bubble">{smsText(message, from)}</p>
+            <p className="cap text-intro">{INTRO_NOTE}</p>
             <p className="text-reach" aria-live="polite">
               {reachLine(phones, ids.length)}
             </p>

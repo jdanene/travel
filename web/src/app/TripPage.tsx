@@ -276,7 +276,6 @@ function ReadyPage({
             <Invite tripId={tripId} info={trip.info} />
             <TextCrew
               tripId={tripId}
-              tripName={trip.info?.name ?? ""}
               from={crew.member?.name}
               members={crew.byId}
             />

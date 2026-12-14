@@ -6,7 +6,7 @@
 // the only guard is against loops: a reply the same as that phone's last,
 // or within 1 s of it, is dropped.
 
-import { smsText } from "./blast.mjs";
+import { markIntroduced, smsText } from "./blast.mjs";
 
 /** The longest Feed post (web/src/features/activity/lib/lines.ts, MAX_TEXT). */
 export const MAX_POST = 1000;
@@ -47,7 +47,7 @@ export function readInbound(record) {
  * Output: one { tripId, result } per matching trip; result is "posted",
  *   "duplicate", "too_soon", "keyword" or "db_failed"; [] for an unknown number.
  * Examples (replies.test.mjs):
- *   RB's number, "On my way"  → a post by rb in t1; texts to LC and KA, none to RB
+ *   RB's number, "On my way"  → a post by rb in t1; texts to LC and KA ("RB: On my way", the first with the intro), none to RB
  *   the same words again      → "duplicate"; nothing posted or sent
  *   "STOP"                    → []; nothing read, posted or sent
  */
@@ -83,12 +83,17 @@ async function replyInTrip(tripId, memberId, trip, from, body, { db, send, onlyT
   if (!posted.ok) return "db_failed";
 
   const [name, member] = await Promise.all([db.get(`trips/${tripId}/info/name`), db.get(`trips/${tripId}/crew/members/${memberId}/name`)]);
-  const message = smsText(typeof name.value === "string" ? name.value : "Our", text, tripId, typeof member.value === "string" ? member.value : undefined);
+  const tripName = typeof name.value === "string" ? name.value : "Our";
+  const signed = typeof member.value === "string" ? member.value : undefined;
+  const introduced = trip.introduced ?? {};
+  const fresh = [];
   for (const [id, phone] of Object.entries(trip.phones ?? {})) {
     const e164 = phone?.e164;
     if (id === memberId || e164 === from || typeof e164 !== "string") continue;
     if (onlyTo.length > 0 && !onlyTo.includes(e164)) continue;
-    await send(e164, message);
+    const sent = await send(e164, smsText(tripName, text, tripId, signed, introduced[id] !== true));
+    if (sent?.status === "sent" && introduced[id] !== true) fresh.push(id);
   }
+  await markIntroduced(db, tripId, fresh);
   return "posted";
 }

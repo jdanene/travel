@@ -39,16 +39,36 @@ export function readRequest(body) {
 }
 
 /**
- * The text a friend receives: the trip's name, who sent it, the message,
- * the short trip link. The sender's name is the caller's member name, so
- * friends know who texted; a caller with no member record sends unsigned.
- * Inputs: tripName, message (trimmed), tripId, from (optional). Output: the text.
+ * The text a friend receives, as a person would write it (owner, 14 Dec
+ * 2026: "if its the first text we should have a header otherwise no", "it
+ * should try to look natural"): the sender's name and the message. The
+ * first text a number gets from a trip starts with one plain line that
+ * says what it is, how to answer, and the trip's link.
+ * Inputs: tripName, message (trimmed), tripId, from (the sender's member
+ *   name, optional), intro (true for a number this trip has not texted yet).
+ * Output: the text.
  * Examples (blast.test.mjs):
- *   smsText("Bali · Koh Phangan", "Flights are booked!", "t1", "Olga") → "Bali · Koh Phangan trip: Olga: Flights are booked! travel-ca8f9.web.app/trip/t1"
- *   smsText("Bali · Koh Phangan", "Flights are booked!", "t1")         → "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1"
+ *   smsText("Bali", "Flights are booked!", "t1", "Olga")       → "Olga: Flights are booked!"
+ *   smsText("Bali", "Flights are booked!", "t1", "Olga", true) → "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1\nOlga: Flights are booked!"
+ *   smsText("Bali", "Flights are booked!", "t1")               → "Flights are booked!"
  */
-export function smsText(tripName, message, tripId, from) {
-  return `${tripName} trip: ${from ? `${from}: ` : ""}${message} ${SITE}/trip/${tripId}`;
+export function smsText(tripName, message, tripId, from, intro = false) {
+  const line = from ? `${from}: ${message}` : message;
+  return intro ? `${tripName} trip group text. Reply here to message everyone. ${SITE}/trip/${tripId}\n${line}` : line;
+}
+
+/**
+ * Remembers who has had a trip's intro, after a text to them was sent, so
+ * later texts go without it. Only the sender's service account writes
+ * tripSecrets/{trip}/introduced (no rule lets a page write it). A failed
+ * write is let go: that number gets the intro again next time.
+ * Inputs: admin — server.mjs's client, or null (then nothing is kept); tripId; ids — members just introduced.
+ * Output: nothing.
+ * Examples (blast.test.mjs): RB's first text sent → tripSecrets/t1/introduced/rb = true
+ */
+export async function markIntroduced(admin, tripId, ids) {
+  if (!admin) return;
+  await Promise.all(ids.map((id) => admin.put(`tripSecrets/${tripId}/introduced/${id}`, true)));
 }
 
 /**
@@ -99,7 +119,9 @@ export function nextCount(log) {
  * Inputs: request — { token, body }; deps — verify (verifyIdToken), fetchFn
 *   (fetch), onlyTo (test mode: when not empty, only these numbers get a
  *   text; the rest come back refused TEST_ONLY, nothing sent), send (e164, text → { status: "sent" } | { status: "refused",
- *   reason } | { status: "unconfirmed" }), now (a clock in ms), log.
+ *   reason } | { status: "unconfirmed" }), now (a clock in ms), log, admin
+ *   (server.mjs's client, or null: it reads and keeps who has had the
+ *   intro; without it every text carries the intro).
  * Output: { status, body }. Every refusal before the first text has
  *   sent: false: 400 bad_request / no_recipients / too_many, 401 bad_token,
  *   403 not_member, 429 daily_cap, 502 db_failed. Otherwise 200
@@ -110,7 +132,7 @@ export function nextCount(log) {
  *   the sixth send of the day                    → 429 daily_cap; nothing sent
  */
 export async function textCrew({ token, body }, deps) {
-  const { verify, fetchFn, send, now = Date.now, log = () => {}, onlyTo = [] } = deps;
+  const { verify, fetchFn, send, now = Date.now, log = () => {}, onlyTo = [], admin = null } = deps;
   const refuse = (status, reason) => ({ status, body: { ok: false, sent: false, reason } });
 
   const request = readRequest(body);
@@ -145,7 +167,10 @@ export async function textCrew({ token, body }, deps) {
   }
 
   const from = typeof device.value === "string" ? members.value?.[device.value]?.name : undefined;
-  const text = smsText(typeof name.value === "string" ? name.value : "Our", request.message, t, typeof from === "string" ? from : undefined);
+  const tripName = typeof name.value === "string" ? name.value : "Our";
+  const signed = typeof from === "string" ? from : undefined;
+  const known = admin ? await admin.get(`tripSecrets/${t}/introduced`) : { ok: false };
+  const introduced = known.ok ? (known.value ?? {}) : {};
   const started = now();
   const results = [];
   for (const id of ids) {
@@ -153,8 +178,9 @@ export async function textCrew({ token, body }, deps) {
     if (typeof e164 !== "string" || !E164.test(e164)) results.push({ memberId: id, status: "refused", reason: "NO_NUMBER" });
     else if (onlyTo.length > 0 && !onlyTo.includes(e164)) results.push({ memberId: id, status: "refused", reason: "TEST_ONLY" });
     else if (now() - started > SEND_BUDGET_MS) results.push({ memberId: id, status: "refused", reason: "TIME_UP" });
-    else results.push({ memberId: id, ...(await send(e164, text)) });
+    else results.push({ memberId: id, ...(await send(e164, smsText(tripName, request.message, t, signed, introduced[id] !== true))) });
   }
+  await markIntroduced(admin, t, results.filter((r) => r.status === "sent" && introduced[r.memberId] !== true).map((r) => r.memberId));
   log({
     texts: results.length,
     sent: results.filter((r) => r.status === "sent").length,

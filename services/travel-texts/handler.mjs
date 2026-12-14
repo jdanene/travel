@@ -92,7 +92,7 @@ export async function handler(event) {
     body = null;
   }
   const token = /^Bearer (\S+)$/.exec(event?.headers?.authorization ?? "")?.[1] ?? "";
-  const result = await textCrew({ token, body }, { verify: verifyIdToken, fetchFn: fetch, send: sendOne, onlyTo: ONLY_TO, log: (line) => console.log(JSON.stringify(line)) });
+  const result = await textCrew({ token, body }, { verify: verifyIdToken, fetchFn: fetch, send: sendOne, onlyTo: ONLY_TO, admin, log: (line) => console.log(JSON.stringify(line)) });
   return reply(result.status, result.body);
 }
 
