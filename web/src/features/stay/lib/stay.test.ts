@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityOfArea, datesAndGuests, priceLine, ratingLine, readPrice, reviewsPage, roomLine, stayId, stayLineText, stayPhotos, stayWhen } from "./stay";
+import { cityOfArea, datesAndGuests, priceLine, pricesBefore, priceWasHint, priceWasLine, ratingLine, readPrice, reviewsPage, roomLine, stayChanges, stayId, stayLineText, stayPhotos, stayWhen, unavailableLine } from "./stay";
 
 // The header examples of stayId: the typical case and the surprising one.
 describe("stayId", () => {
@@ -117,5 +117,45 @@ describe("cityOfArea", () => {
     expect(cityOfArea("Sukhumvit", { areas, destinations, known })).toBe("Bangkok");
     expect(cityOfArea("koh phangan", { areas, destinations, known })).toBe("Koh Phangan");
     expect(cityOfArea("Khlong Toei", { areas, destinations, known })).toBeNull();
+  });
+});
+
+// The header examples of the price history and of an edit's changes (design exception 72).
+describe("price history", () => {
+  const noon = new Date(2026, 11, 13, 12).getTime();
+  const option = { priceWas: { a: { price: 3000, at: 1, by: "ka" }, b: { price: 3429, at: 2, by: "dom" } } };
+
+  it("lists the old prices newest first, and hints the last one", () => {
+    expect(pricesBefore(option).map((entry) => entry.price)).toEqual([3429, 3000]);
+    expect(pricesBefore({})).toEqual([]);
+    expect(priceWasHint(option)).toBe("was $3,429");
+    expect(priceWasLine({ price: 3429, at: noon, by: "dom" }, "DO")).toBe("Was $3,429 · changed 13 Dec by DO");
+  });
+  it("gives no hint when the last change gave the stay its first price", () => {
+    expect(priceWasHint({ priceWas: { a: { at: 1, by: "ka" } } })).toBeNull();
+    expect(priceWasLine({ at: noon, by: "ka" }, "KA")).toBe("Was no price · changed 13 Dec by KA");
+  });
+});
+
+describe("unavailableLine", () => {
+  const noon = new Date(2026, 11, 13, 12).getTime();
+  it("says the nights, when and who", () => {
+    expect(unavailableLine({ from: "2027-02-17", to: "2027-02-22" }, noon, "DO")).toBe("Unavailable for 17–22 Feb · marked 13 Dec by DO");
+  });
+  it("leaves the nights out when the stay has none", () => {
+    expect(unavailableLine({}, noon, "DO")).toBe("Unavailable · marked 13 Dec by DO");
+  });
+});
+
+describe("stayChanges", () => {
+  const before = { name: "Villa", area: "Kuta", price: 3429, from: "2027-02-15", to: "2027-02-22" };
+
+  it("gives only the fields that changed, a cleared one as null", () => {
+    expect(stayChanges(before, { ...before, name: "Villa B", price: 3600 })).toEqual({ name: "Villa B", price: 3600 });
+    expect(stayChanges(before, { ...before, price: undefined })).toEqual({ price: null });
+    expect(stayChanges(before, before)).toEqual({});
+  });
+  it("sends the nights as a pair when one day moved", () => {
+    expect(stayChanges(before, { ...before, to: "2027-02-23" })).toEqual({ from: "2027-02-15", to: "2027-02-23" });
   });
 });

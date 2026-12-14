@@ -77,7 +77,8 @@ export function dateOptionId(from: string, to: string): string {
 /**
  * A new id for a friend's place (places/custom): the time and a random
  * tail, so ids sort by when they were added and two at once never collide.
- * Shared by Add to map and Add an event, which both put a place on the map.
+ * Shared by Add to map and Add an event, which both put a place on the map,
+ * and by a stay's price history (design exception 72).
  * Inputs: none.
  * Output: an id with letters, digits and "-" only.
  * Examples (checked on the emulator): "m3x8k2a1-7f3k9q"

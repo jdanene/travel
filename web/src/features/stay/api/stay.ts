@@ -1,5 +1,6 @@
 import { activityLine } from "../../../lib/activity";
 import { write, type WriteResult } from "../../../lib/db";
+import { newPlaceId } from "../../../lib/ids";
 import * as paths from "../../../lib/paths";
 import type { MemberId, StayOption } from "../../../types/trip";
 import { stayLineText } from "../lib/stay";
@@ -82,7 +83,7 @@ export function undoStay(tripId: string, id: string, unconfirm: string[], rev: n
 }
 
 /**
- * Removes a stay and its hearts in one write (design exception 69; owner,
+ * Removes a stay with its hearts and its "Unavailable" mark in one write (design exception 69; owner,
  * 9 Dec 2026: "i should be able to remove a airbnb listing"). Its Feed line
  * stays as history and no new line is written. The rules let its adder or
  * an organizer remove a stay that is not locked in; the page offers it to
@@ -95,5 +96,46 @@ export function undoStay(tripId: string, id: string, unconfirm: string[], rev: n
  *   bucket leave every phone; the Feed still reads "RB added a stay in Seminyak: …"
  */
 export function removeStay(tripId: string, id: string): Promise<WriteResult> {
-  return write({ [paths.stayOption(tripId, id)]: null, [paths.stayHearts(tripId, id)]: null });
+  return write({ [paths.stayOption(tripId, id)]: null, [paths.stayHearts(tripId, id)]: null, [paths.stayUnavailable(tripId, id)]: null });
+}
+
+/**
+ * Saves an edit of a stay, field by field, so a field this friend did not
+ * touch keeps a change another friend made meanwhile (design exception
+ * 72; owner, 13 Dec 2026: "should be able to edit a listering"). A new
+ * price keeps the one it replaces in the stay's own history, in the same
+ * write: when two friends change the price at once, the first saves and
+ * the rules refuse the second, whose history entry names a price that is
+ * no longer there. No Feed line is written.
+ *
+ * Inputs: the trip, the stay, the changes (stayChanges(); a cleared field
+ *   is null), the stay's price as this page holds it now (undefined for
+ *   none), and the editor's member.
+ * Output: the write result; ok at once with nothing written when nothing
+ *   changed; "refused" when the stay was removed or locked in meanwhile, or
+ *   its price changed first on another phone.
+ * Examples (checked on the emulator):
+ *   the Kuta stay, price $3,429 → $3,600 → the card reads "$3,600 total" and "was $3,429" on every phone;
+ *     the sheet "Was $3,429 · changed 13 Dec by DO"
+ *   the nights 15–22 Feb → 16–20 Feb → the card moves into the bucket of those nights
+ */
+export function editStay(tripId: string, id: string, changes: Record<string, string | number | null>, priceNow: number | undefined, by: MemberId): Promise<WriteResult> {
+  if (Object.keys(changes).length === 0) return Promise.resolve({ ok: true });
+  const option = paths.stayOption(tripId, id);
+  const history = "price" in changes ? { [`${option}/priceWas/${newPlaceId()}`]: { ...(priceNow ? { price: priceNow } : {}), by, at: Date.now() } } : {};
+  return write({ ...Object.fromEntries(Object.entries(changes).map(([field, value]) => [`${option}/${field}`, value])), ...history });
+}
+
+/**
+ * Marks a stay "Unavailable" for its nights, or takes the mark off ("Still
+ * available"). Any friend may: the app cannot read Airbnb's calendar, so
+ * the friend who checked it says so (design exception 72; owner, 13 Dec
+ * 2026: "we should also be able to say if its unvavialble"). No Feed line.
+ *
+ * Inputs: the trip, the stay, this member, and whether to mark it.
+ * Output: the write result; "refused" when the stay was removed meanwhile.
+ * Examples (checked on the emulator): "Mark unavailable" → the card reads "Unavailable" on every phone; "Still available" → it goes
+ */
+export function setUnavailable(tripId: string, id: string, by: MemberId, on: boolean): Promise<WriteResult> {
+  return write({ [paths.stayUnavailable(tripId, id)]: on ? { by, at: Date.now() } : null });
 }

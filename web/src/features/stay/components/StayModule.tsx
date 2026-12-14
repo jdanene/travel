@@ -9,9 +9,10 @@ import { nights, weekdayRange } from "../../../lib/format";
 import { idFromName } from "../../../lib/ids";
 import { useTripFacts } from "../../../lib/tripFacts";
 import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
-import { addStay, confirmStay, removeStay, setHeart, undoStay } from "../api/stay";
+import { initials } from "../../../lib/initials";
+import { addStay, confirmStay, editStay, removeStay, setHeart, setUnavailable, undoStay } from "../api/stay";
 import { lockClears, placedStays, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
-import { cityOfArea, stayPhotos } from "../lib/stay";
+import { cityOfArea, stayChanges, stayPhotos, type StayEdit } from "../lib/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
 import { LockedIn, StayCard } from "./StayCard";
 import { StaySheet } from "./StaySheet";
@@ -133,6 +134,8 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   openNow.current = openStay;
   // True once a stay whose sheet was open here was removed elsewhere.
   const [gone, setGone] = useState(false);
+  // The stay whose Edit sheet is open, as it was when "Edit" was tapped, with the city the sheet opened on.
+  const [editing, setEditing] = useState<{ id: string; before: StayOption; city: string } | null>(null);
 
   const options = stay?.options ?? {};
   const hearts = stay?.hearts ?? {};
@@ -168,6 +171,15 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
     setGone(true);
   }, [missing]);
 
+  // A stay removed on another phone while its Edit sheet is open here: the sheet closes and says why (design exception 72).
+  const editGone = editing !== null && !options[editing.id];
+  useEffect(() => {
+    if (!editGone) return;
+    setEditing(null);
+    setFailure(null);
+    setGone(true);
+  }, [editGone]);
+
   // Opens the stay's bucket, then brings its card into view once the fold has eased open (case 17).
   const show = (id: string) => {
     fold([id], true);
@@ -199,6 +211,37 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
       .filter(([, confirm]) => confirm.stayId === id)
       .map(([destination]) => destination);
     void undoStay(tripId, id, unconfirm, stay?.lockRev).then(report);
+  };
+
+  // Edit (design exception 72): the Edit sheet takes the stay sheet's place, as Events' does; Cancel or Save brings it back.
+  const startEdit = (id: string) => {
+    if (!options[id]) return;
+    setFailure(null);
+    setEditing({ id, before: options[id], city: cityOf.get(id) ?? "" });
+    onOpenStay(null);
+  };
+  const endEdit = () => {
+    if (editing && options[editing.id]) onOpenStay(editing.id);
+    setEditing(null);
+  };
+  const saveEdit = (edit: StayEdit) => {
+    if (!editing) return;
+    const { id, before, city } = editing;
+    endEdit();
+    const live = options[id];
+    if (!live) return;
+    if (offline) return setFailure({ ok: false, reason: "failed" });
+    // Measured against the stay as the sheet opened on it, so a field left alone keeps a friend's change made meanwhile.
+    const changes = stayChanges({ ...before, city }, edit);
+    // A friend who already set this same price leaves nothing to change, and no history line to write.
+    if ("price" in changes && (changes.price ?? null) === (live.price ?? null)) delete changes.price;
+    setFailure(null);
+    void editStay(tripId, id, changes, live.price, memberId).then((result) => alive.current && report(result));
+  };
+  const markUnavailable = (id: string, on: boolean) => {
+    if (offline) return setFailure({ ok: false, reason: "failed" });
+    setFailure(null);
+    void setUnavailable(tripId, id, memberId, on).then((result) => alive.current && report(result));
   };
 
   const remove = (id: string) => {
@@ -237,6 +280,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
             datesShown={options[id].from !== bucket.from || options[id].to !== bucket.to}
             locked={locks[id] !== undefined}
             quiet={bucket.locked && locks[id] === undefined}
+            unavailable={stay?.unavailable?.[id] !== undefined}
           />
         ))}
       </div>
@@ -315,7 +359,29 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
         locked={openStay !== null && locks[openStay] !== undefined}
         lock={isOrganizer && openStay ? { on: () => lock(openStay), off: () => unlock(openStay) } : undefined}
         onRemove={openStay && opened && (opened.addedBy === memberId || isOrganizer) ? () => remove(openStay) : undefined}
+        onEdit={openStay && opened && (opened.addedBy === memberId || isOrganizer) ? () => startEdit(openStay) : undefined}
+        initialsOf={(member) => initials(names[member] ?? member)}
+        unavailable={openStay ? stay?.unavailable?.[openStay] : undefined}
+        onUnavailable={openStay ? (on) => markUnavailable(openStay, on) : undefined}
         notice={notice}
+      />
+      <AddPlaceSheet
+        open={editing !== null}
+        editing={editing?.before}
+        locked={editing && locks[editing.id] !== undefined ? { organizer: isOrganizer } : undefined}
+        onSave={saveEdit}
+        destinations={destinations}
+        cities={cities}
+        city={editing?.city}
+        from={editing?.before.from}
+        to={editing?.before.to}
+        cityOfArea={() => null}
+        areas={areas}
+        known={[]}
+        memberId={memberId}
+        onClose={endEdit}
+        onAdd={() => Promise.resolve(true)}
+        onShow={() => {}}
       />
       <AddPlaceSheet
         open={adding !== null}

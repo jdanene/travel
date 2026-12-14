@@ -108,13 +108,24 @@ export interface StayOption {
   photoUrl?: string;
   /** Up to six of the listing's own pictures, in its order (https://a0.muscache.com/…); photoUrl stays the first picture. */
   photos?: string[];
+  /** The price before each change of it, one entry per change (design exception 72); absent when the price never changed. */
+  priceWas?: Record<string, PriceWas>;
   addedBy: MemberId;
   at: number;
+}
+
+/** One change of a stay's price: the price it replaced (absent when there was none), when, and who changed it. */
+export interface PriceWas {
+  price?: number;
+  at: number;
+  by: MemberId;
 }
 
 export interface Stay {
   options?: Record<string, StayOption>;
   hearts?: Record<string, Record<MemberId, true>>;
+  /** The stays a friend marked "Unavailable" after checking the listing, with who marked it and when (design exception 72). */
+  unavailable?: Record<string, { by: MemberId; at: number }>;
   /** The stays an organizer locked in, one per bucket of city and nights (design exception 65). */
   locks?: Record<string, Confirmation>;
   /** How many times the locks changed; each lock write sets it one higher, so of two organizers who lock at once the first wins. */

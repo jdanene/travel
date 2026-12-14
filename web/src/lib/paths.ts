@@ -55,6 +55,9 @@ export const stayOption = (tripId: string, stayId: string) => `trips/${tripId}/s
 /** Every heart on one stay option; removing the stay removes them all (design exception 69). */
 export const stayHearts = (tripId: string, stayId: string) => `trips/${tripId}/stay/hearts/${stayId}`;
 
+/** A friend's "Unavailable" mark on one stay option; removing the stay removes it (design exception 72). */
+export const stayUnavailable = (tripId: string, stayId: string) => `trips/${tripId}/stay/unavailable/${stayId}`;
+
 /** A member's heart on one stay option. */
 export const heart = (tripId: string, stayId: string, memberId: string) =>
   `trips/${tripId}/stay/hearts/${stayId}/${memberId}`;

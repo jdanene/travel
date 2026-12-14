@@ -6,7 +6,7 @@ import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
 import { initials } from "../../../lib/initials";
 import type { StayOption } from "../../../types/trip";
-import { priceParts, ratingParts, reviewsPage, roomLine, stayPhotos, stayWhen } from "../lib/stay";
+import { priceParts, pricesBefore, priceWasLine, ratingParts, reviewsPage, roomLine, stayPhotos, stayWhen, unavailableLine } from "../lib/stay";
 import { PhotoStrip } from "./PhotoStrip";
 import { LockedIn } from "./StayCard";
 import { scenery } from "./scenery";
@@ -28,6 +28,14 @@ interface StaySheetProps {
   lock?: { on: () => void; off: () => void };
   /** For the stay's adder or an organizer only: removes the stay for everyone, once they say so (design exception 69). */
   onRemove?: () => void;
+  /** For the stay's adder or an organizer only: puts the Edit sheet in this one's place (design exception 72). */
+  onEdit?: () => void;
+  /** A member's initials from their id, for who changed the price and who marked the stay unavailable. */
+  initialsOf: (member: string) => string;
+  /** A friend's "Unavailable" mark on the stay, or none (design exception 72). */
+  unavailable?: { by: string; at: number };
+  /** Marks the stay unavailable, or takes the mark off; absent on a device that has not joined. */
+  onUnavailable?: (on: boolean) => void;
   /** A refused or failed write, shown at the foot of the sheet, where the organizer looks after "Lock in" or "Remove". */
   notice?: ReactNode;
 }
@@ -65,6 +73,18 @@ interface StaySheetProps {
  * ignored, so a double tap on "Lock in" never lands on the "Change" that
  * replaces it, nor a double tap on "Remove" on the "Remove" that asks.
  *
+ * Design exception 72 adds three things. Under the price, each price the
+ * stay had before, newest first, as a muted line of words: "Was $3,429 ·
+ * changed 13 Dec by DO" (a stay with no price now keeps the group for
+ * these lines alone). Under the two actions, beside "Open listing" where a
+ * friend checks Airbnb, the quiet "Mark unavailable" for everyone; a tap
+ * turns that same spot into "Unavailable for 17–22 Feb · marked 13 Dec by
+ * DO" with the quiet "Still available", which takes the mark off. And
+ * "Edit", quiet like "Remove" and before it, for the adder and an
+ * organizer, locked stays too: it puts the Edit sheet in this one's place.
+ * Words that report a state (the history, the mark's line) are plain text
+ * and take no tap.
+ *
  * Inputs: the stay (or none), its city, who added it, who hearted it, this
  * member, what a heart tap and closing do, the lock and its control, and
  * what removing does (absent for a friend who may not remove it).
@@ -83,24 +103,26 @@ interface StaySheetProps {
  *   KA, on the stay KA added → "Remove"; a tap → "Remove for everyone?" "Remove" "Keep"; "Keep" → "Remove" again (9 Dec 2026)
  *   the organizer, Haad Rin locked → "Change"; "Remove" off, "Locked in stays can't be removed. Change the lock first."
  *   a friend on a stay another friend added → no "Remove"
+ *   (13 Dec 2026) the adder → "Edit" and "Remove" at the foot; after a price change, "$3,600 total" then "Was $3,429 · changed 13 Dec by DO"
+ *   any friend, "Mark unavailable" → "Unavailable for 17–22 Feb · marked 13 Dec by KA" "Still available"; a tap → "Mark unavailable"
  */
-export function StaySheet({ option, city, addedBy, hearted, you, onHeart, onClose, locked, lock, onRemove, notice }: StaySheetProps) {
+export function StaySheet({ option, onClose, ...rest }: StaySheetProps) {
   return (
     <Sheet open={option !== undefined} title={option?.name ?? ""} titleHidden onClose={onClose}>
-      {option && (
-        <StayDetail option={option} city={city} addedBy={addedBy} hearted={hearted} you={you} onHeart={onHeart} locked={locked} lock={lock} onRemove={onRemove} notice={notice} />
-      )}
+      {option && <StayDetail option={option} {...rest} />}
     </Sheet>
   );
 }
 
-function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, onRemove, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
+function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, onRemove, onEdit, initialsOf, unavailable, onUnavailable, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
   // The last tap on "Lock in", "Change" or "Remove": a second tap within 600 ms is the same tap, so it never undoes the first.
   const lastTap = useRef(0);
-  const once = (act: () => void) => () => {
+  // "Mark unavailable" and "Still available" swap in one spot, apart from the lock and "Remove", so they keep their own last tap.
+  const lastMark = useRef(0);
+  const once = (act: () => void, last = lastTap) => () => {
     const now = Date.now();
-    if (now - lastTap.current < 600) return;
-    lastTap.current = now;
+    if (now - last.current < 600) return;
+    last.current = now;
     act();
   };
   const on = hearted.some((person) => person.id === you);
@@ -111,6 +133,7 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
   const room = roomLine(option);
   const { stars, reviews } = ratingParts(option);
   const reviewsAt = reviewsPage(option.url);
+  const before = pricesBefore(option);
   return (
     <div className="stay-detail">
       <PhotoStrip photos={stayPhotos(option)} fallback={scenery(idFromName(option.area), option.destination ?? "")} name={option.name} />
@@ -118,10 +141,15 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
         <p className="stay-name">{option.name}</p>
         {where && <p className="sub">{where}</p>}
       </div>
-      {price && (
+      {(price || before.length > 0) && (
         <div className="stay-group">
-          <p className="stay-figure">{price.each ?? price.total}</p>
+          {price && <p className="stay-figure">{price.each ?? price.total}</p>}
           {priceMore && <p className="sub">{priceMore}</p>}
+          {before.map((entry, index) => (
+            <p key={`${entry.at}-${index}`} className="sub stay-was">
+              {priceWasLine(entry, initialsOf(entry.by))}
+            </p>
+          ))}
         </div>
       )}
       {(when || room) && (
@@ -161,6 +189,14 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
           <Icon name="out" size={18} />
         </a>
       </div>
+      {onUnavailable && (
+        <div className="stay-avail">
+          {unavailable && <p className="stay-avail-line">{unavailableLine(option, unavailable.at, initialsOf(unavailable.by))}</p>}
+          <button type="button" className="stay-quiet" onClick={once(() => onUnavailable(!unavailable), lastMark)}>
+            {unavailable ? "Still available" : "Mark unavailable"}
+          </button>
+        </div>
+      )}
       {locked ? (
         <div className="stay-lock">
           <LockedIn className="stay-locked" />
@@ -178,7 +214,7 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
           </button>
         )
       )}
-      {onRemove && <RemoveStay locked={locked} organizer={lock !== undefined} onRemove={once(onRemove)} />}
+      {onRemove && <RemoveStay locked={locked} organizer={lock !== undefined} onRemove={once(onRemove)} onEdit={onEdit} />}
       {notice}
     </div>
   );
@@ -193,15 +229,19 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
  * within 600 ms of the tap that opened it is the same double tap, and is
  * ignored.
  *
+ * "Edit" (design exception 72), when given, sits before "Remove" in the same
+ * quiet style and is never off: a locked stay's name and price still change.
+ *
  * Inputs: whether the stay is locked in, whether this member is an
- * organizer (who has "Change" just above), and what removing does.
- * Output: "Remove", or the question, or "Remove" off with its reason.
+ * organizer (who has "Change" just above), what removing does, and what
+ * "Edit" does.
+ * Output: "Edit" and "Remove", or the question, or "Remove" off with its reason.
  * Examples (checked on the emulator at 390 px and 1650 px, 9 Dec 2026):
  *   not locked → "Remove"; a tap → "Remove for everyone?" "Remove" "Keep"
  *   locked, the organizer → "Remove" off, "Locked in stays can't be removed. Change the lock first."
  *   locked, the adder     → "Remove" off, "Locked in stays can't be removed. An organizer can change the lock."
  */
-function RemoveStay({ locked, organizer, onRemove }: { locked: boolean; organizer: boolean; onRemove: () => void }) {
+function RemoveStay({ locked, organizer, onRemove, onEdit }: { locked: boolean; organizer: boolean; onRemove: () => void; onEdit?: () => void }) {
   const [asking, setAsking] = useState(false);
   const askedAt = useRef(0);
   const control = useRef<HTMLButtonElement>(null);
@@ -232,6 +272,11 @@ function RemoveStay({ locked, organizer, onRemove }: { locked: boolean; organize
     );
   return (
     <div className="stay-remove">
+      {onEdit && (
+        <button type="button" className="stay-edit" aria-haspopup="dialog" onClick={onEdit}>
+          Edit
+        </button>
+      )}
       <button
         type="button"
         ref={control}

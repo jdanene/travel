@@ -168,6 +168,8 @@ interface DateFieldProps extends Omit<CalendarProps, "label"> {
   name?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  /** True keeps the field shut and its day as it is; the form says why beside it (a locked-in stay's nights, design exception 72). */
+  disabled?: boolean;
   /** The refusal under the field, if any. */
   error?: ReactNode;
 }
@@ -198,7 +200,7 @@ export function DateField({ label, placeholder, from, to, onPick, startMonth, er
       </button>
       {error}
       <div id={panel} hidden={!open}>
-        {open && (
+        {open && !field.disabled && (
           <Calendar
             from={from}
             to={to}

@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -485,5 +485,49 @@ describe("database rules", () => {
     await assertFails(update(ref(db("uid-o")), removal("r12")));
     await assertFails(update(ref(b), removal("r12")));
     await assertFails(update(ref(db("uid-o")), removal("r13")));
+  });
+
+  it("46. lets a stay's adder or an organizer edit it field by field, the price with the price it replaces, never another friend, the link, a locked stay's nights, or a history entry without its price change (exception 72)", async () => {
+    const at = (id: string, field: string) => `${paths.stayOption(T, id)}/${field}`;
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), {
+        "stay/options/e1": { url: "https://www.airbnb.com/rooms/e1", name: "E1", area: "Uluwatu", addedBy: "bob", at: 5, price: 3429 },
+        "stay/options/e2": { url: "https://www.airbnb.com/rooms/e2", name: "E2", area: "Uluwatu", addedBy: "bob", at: 5, from: "2027-02-15", to: "2027-02-22" },
+        "stay/locks/e2": { by: "olga", at: 5 },
+      }),
+    );
+    const b = db("uid-b");
+    const priceTo = (price: number, was: object, by = "bob") => ({ [at("e1", "price")]: price, [at("e1", "priceWas/k1")]: { ...was, by, at: 6 } });
+    await assertSucceeds(update(ref(b), { [at("e1", "name")]: "E1 new", [at("e1", "from")]: "2027-02-16", [at("e1", "to")]: "2027-02-20", [at("e1", "guests")]: 4 }));
+    await assertSucceeds(update(ref(db("uid-o")), { [at("e1", "area")]: "Kuta", [at("e1", "city")]: "Bali", [at("e1", "destination")]: "bali" }));
+    await assertFails(update(ref(db("uid-a")), { [at("e1", "name")]: "Mine" }));
+    await assertFails(update(ref(b), { [at("e1", "url")]: "https://www.airbnb.com/rooms/e9" }));
+    await assertFails(update(ref(b), { [at("e1", "to")]: "2027-02-10" }));
+    // A history entry names the price it replaces, comes with a new price, and is the writer's own.
+    await assertFails(update(ref(b), { [at("e1", "priceWas/k0")]: { price: 3429, by: "bob", at: 6 } }));
+    await assertFails(update(ref(b), priceTo(3600, { price: 3000 })));
+    await assertFails(update(ref(db("uid-a")), priceTo(3600, { price: 3429 }, "alice")));
+    await assertSucceeds(update(ref(b), priceTo(3600, { price: 3429 })));
+    await assertFails(update(ref(db("uid-o")), { [at("e1", "priceWas/k1")]: null }));
+    // A stay locked in keeps its nights; its name still changes.
+    await assertFails(update(ref(db("uid-o")), { [at("e2", "to")]: "2027-02-23" }));
+    await assertSucceeds(update(ref(b), { [at("e2", "name")]: "E2 new" }));
+    // An edit never makes a removed stay again.
+    await assertFails(update(ref(b), { [at("gone", "name")]: "Ghost" }));
+  });
+
+  it("47. lets any friend mark a stay unavailable under their own member and any friend take it off, never on a missing stay, and removing the stay takes the mark (exception 72)", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      set(ref(ctx.database(), paths.stayOption(T, "u1")), { url: "https://www.airbnb.com/rooms/u1", name: "U1", area: "Uluwatu", addedBy: "bob", at: 5 }),
+    );
+    const a = db("uid-a");
+    await assertFails(set(ref(a, paths.stayUnavailable(T, "u1")), { by: "bob", at: 6 }));
+    await assertFails(set(ref(a, paths.stayUnavailable(T, "nope")), { by: "alice", at: 6 }));
+    await assertSucceeds(set(ref(a, paths.stayUnavailable(T, "u1")), { by: "alice", at: 6 }));
+    await assertSucceeds(set(ref(db("uid-c"), paths.stayUnavailable(T, "u1")), null));
+    await assertSucceeds(set(ref(a, paths.stayUnavailable(T, "u1")), { by: "alice", at: 7 }));
+    const b = db("uid-b");
+    await assertFails(update(ref(b), { [paths.stayOption(T, "u1")]: null, [paths.stayHearts(T, "u1")]: null }));
+    await assertSucceeds(update(ref(b), { [paths.stayOption(T, "u1")]: null, [paths.stayHearts(T, "u1")]: null, [paths.stayUnavailable(T, "u1")]: null }));
   });
 });

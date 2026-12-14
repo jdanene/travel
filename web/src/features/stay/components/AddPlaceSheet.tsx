@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DateField } from "../../../components/Calendar";
 import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
 import { readLink, roomFacts, type ReadLink } from "../../../lib/reader";
 import type { Area, StayOption } from "../../../types/trip";
-import { datesAndGuests, isAirbnb, listingLink, ratingLine, readPrice, roomLine, stayId } from "../lib/stay";
+import { datesAndGuests, isAirbnb, listingLink, ratingLine, readPrice, roomLine, stayId, type StayEdit } from "../lib/stay";
 import { scenery } from "./scenery";
 
 interface AddPlaceSheetProps {
@@ -30,6 +30,15 @@ interface AddPlaceSheetProps {
   onAdd: (id: string, option: StayOption) => Promise<boolean>;
   /** Brings an existing card into view (case 17). */
   onShow: (id: string) => void;
+  /**
+   * Opens the sheet as "Edit" on this stay, as it was when "Edit" was tapped (design exception 72); absent when adding.
+   * city, from and to then hold the stay's own.
+   */
+  editing?: StayOption;
+  /** For an edit of a stay locked in: its city and nights are off, and whether this member is an organizer, for the line that says why. */
+  locked?: { organizer: boolean };
+  /** Saves the edit: the sheet's fields as the stay should now be (stayChanges() finds what changed). */
+  onSave?: (edit: StayEdit) => void;
 }
 
 type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: "read"; url: string; found: ReadLink | null };
@@ -66,8 +75,16 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  * phone), for any link: the total in US dollars, typed, because no site's
  * page gives it (readPrice). A price it cannot read gets "Type the total in
  * dollars, like 2140" when the friend leaves the field or adds, and the
- * place is not added until it is fixed or cleared. A stay has no edit path
- * yet, so the price is set here only.
+ * place is not added until it is fixed or cleared.
+ *
+ * The same sheet edits a stay (design exception 72; owner, 13 Dec 2026:
+ * "should be able to edit a listering"), as Events' sheet edits an event:
+ * "Edit" heads it, the Name and Area fields come first in place of the
+ * link, which never changes, then the city, the nights, "Guests" and the
+ * price as above, filled with the stay's own, and "Save". There is no
+ * reader and no preview. On a stay locked in, the city pills and the two
+ * days are off, with one line that says why; a lock that arrives while the
+ * sheet is open puts them back as they were and turns them off.
  * Examples (checked on the emulator against the deployed reader):
  *   an Airbnb room       → its photo, name, "area · sleeps N · added by you", "Add to Bali"
  *   an Airbnb room with check_in, check_out and guests=5 (not yet checked on screen) → the two days and "Guests" 5 filled in; with a reader of exception 62, "4 bedrooms · 4 beds · 3 baths · ★ 4.88 · 26 reviews"
@@ -77,6 +94,8 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  *   "Add" in the Bali bucket of 15–22 Feb → Bali picked, check-in Mon 15 Feb, check-out Mon 22 Feb (3 Dec 2026)
  *   "Add" on "No stay yet", then a room the reader places in a Phuket area → Sun 28 Feb – Mon 1 Mar and no city, then "Phuket"
  *     and "Add to Phuket" once the reader answers (3 Dec 2026, the reader's answer stubbed on the emulator)
+ *   "Edit" on a stay → "Edit", its name, area, city, nights and price filled in, "Save" (13 Dec 2026)
+ *   "Edit" on a stay locked in → the city pills and the days off; "Locked in stays keep their city and nights. Change the lock first."
  */
 export function AddPlaceSheet({
   open,
@@ -93,6 +112,9 @@ export function AddPlaceSheet({
   onClose,
   onAdd,
   onShow,
+  editing,
+  locked,
+  onSave,
 }: AddPlaceSheetProps) {
   const [text, setText] = useState("");
   const [city, setCity] = useState(startCity ?? cities[0] ?? "");
@@ -105,6 +127,8 @@ export function AddPlaceSheet({
   const [to, setTo] = useState("");
   const [reading, setReading] = useState<Reading>({ state: "idle" });
   const [name, setName] = useState("");
+  /** The area, typed: an edit only; adding takes the reader's area, else the city. */
+  const [area, setArea] = useState("");
   const [sleeps, setSleeps] = useState("");
   const [guests, setGuests] = useState("");
   const [price, setPrice] = useState("");
@@ -120,10 +144,26 @@ export function AddPlaceSheet({
     cityChosen.current = false;
     setFrom(startFrom ?? "");
     setTo(startFrom && startTo ? startTo : "");
+    // An edit starts on what the stay holds (design exception 72).
+    if (editing) {
+      setName(editing.name);
+      setArea(editing.area);
+      setGuests(editing.guests ? String(editing.guests) : "");
+      setPrice(editing.price ? String(editing.price) : "");
+    }
     // Only a new opening resets the city and the nights; a new list of cities while open does not.
   }, [open, startCity, startFrom, startTo]);
 
-  const url = listingLink(text);
+  // A lock that arrives while an edit is open puts the city and the nights back as they were: they are the lock's now.
+  useEffect(() => {
+    if (!open || !locked) return;
+    setCity(startCity ?? "");
+    setTyping(false);
+    setFrom(startFrom ?? "");
+    setTo(startFrom && startTo ? startTo : "");
+  }, [open, locked !== undefined]);
+
+  const url = listingLink(editing ? editing.url : text);
   const place = city.trim().slice(0, 60);
   const destination = destinations.find((candidate) => idFromName(candidate.name) === idFromName(place))?.id;
   const here = areas.filter((candidate) => candidate.destination === destination);
@@ -131,7 +171,7 @@ export function AddPlaceSheet({
   const found = reading.state === "read" ? reading.found : null;
   const readArea = found?.area && here.find((candidate) => idFromName(candidate.name) === idFromName(found.area!))?.name;
   const finalName = (found?.name ?? name).trim().slice(0, 120);
-  const finalArea = readArea || place;
+  const finalArea = (editing ? area.trim() : readArea) || place;
   const typedSleeps = Number.parseInt(sleeps, 10);
   const finalSleeps = found?.sleeps ?? (typedSleeps >= 1 && typedSleeps <= 50 ? typedSleeps : undefined);
   const airbnb = url !== null && isAirbnb(url);
@@ -146,6 +186,7 @@ export function AddPlaceSheet({
     setReading({ state: "idle" });
     readingUrl.current = null;
     setName("");
+    setArea("");
     setTyping(false);
     setFrom("");
     setTo("");
@@ -220,26 +261,68 @@ export function AddPlaceSheet({
     if (!added) onShow(id);
   };
 
+  // An edit sends the fields as they now stand; a locked stay's city and nights stay as the sheet opened on them.
+  const save = () => {
+    if (!editing || !onSave || !finalName || !place || !datesOk) return;
+    if (finalPrice === null) return setPriceChecked(true);
+    const nightsFrom = locked ? startFrom : from || undefined;
+    const nightsTo = locked ? startTo : (from && to) || undefined;
+    onSave({
+      name: finalName,
+      area: finalArea.slice(0, 60),
+      city: locked ? startCity : place,
+      destination: locked ? editing.destination : destination,
+      from: nightsFrom,
+      to: nightsFrom ? nightsTo : undefined,
+      guests: airbnb ? finalGuests : editing.guests,
+      price: finalPrice,
+    });
+    reset();
+  };
+
+  const lockedWhy = useId();
+
   return (
-    <Sheet open={open} title="Add a place" onClose={close}>
-      <p className="sub" style={{ margin: "4px 0 12px" }}>
-        Paste an Airbnb or Booking.com link.
-      </p>
-      <label className="field">
-        <small>Link</small>
-        <input value={text} onChange={(event) => paste(event.target.value)} inputMode="url" placeholder="airbnb.com/rooms/…" autoComplete="off" />
-      </label>
-      {text.trim() !== "" && !url && (
-        <p className="field-error" role="alert">
-          Paste an Airbnb or Booking.com link.
-        </p>
+    <Sheet open={open} title={editing ? "Edit" : "Add a place"} onClose={close}>
+      {editing ? (
+        <>
+          <label className="field">
+            <small>Name</small>
+            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} autoComplete="off" />
+          </label>
+          <label className="field">
+            <small>Area</small>
+            <input value={area} onChange={(event) => setArea(event.target.value)} maxLength={60} autoComplete="off" />
+          </label>
+          {locked && (
+            <p id={lockedWhy} className="sub stay-edit-why">
+              Locked in stays keep their city and nights. {locked.organizer ? "Change the lock first." : "An organizer can change the lock."}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="sub" style={{ margin: "4px 0 12px" }}>
+            Paste an Airbnb or Booking.com link.
+          </p>
+          <label className="field">
+            <small>Link</small>
+            <input value={text} onChange={(event) => paste(event.target.value)} inputMode="url" placeholder="airbnb.com/rooms/…" autoComplete="off" />
+          </label>
+          {text.trim() !== "" && !url && (
+            <p className="field-error" role="alert">
+              Paste an Airbnb or Booking.com link.
+            </p>
+          )}
+        </>
       )}
-      <div className="pills" role="group" aria-label="City" style={{ margin: "4px 0 10px" }}>
+      <div className="pills" role="group" aria-label="City" aria-describedby={locked ? lockedWhy : undefined} style={{ margin: "4px 0 10px" }}>
         {cities.map((candidate) => (
           <button
             key={candidate}
             type="button"
             className="pill"
+            disabled={locked !== undefined}
             aria-pressed={!typing && idFromName(candidate) === idFromName(place)}
             onClick={() => {
               setTyping(false);
@@ -253,6 +336,7 @@ export function AddPlaceSheet({
         <button
           type="button"
           className="pill"
+          disabled={locked !== undefined}
           aria-pressed={typing}
           onClick={() => {
             setTyping(true);
@@ -269,8 +353,8 @@ export function AddPlaceSheet({
           <input value={city} onChange={(event) => setCity(event.target.value)} maxLength={60} autoFocus autoComplete="off" />
         </label>
       )}
-      <DateField label="Check-in (optional)" placeholder="Pick a day" from={from} startMonth={startMonth} onPick={(day) => setFrom(day)} />
-      <DateField label="Check-out (optional)" placeholder="Pick a day" from={to} startMonth={from ? from.slice(0, 7) : startMonth} onPick={(day) => setTo(day)} />
+      <DateField label="Check-in (optional)" placeholder="Pick a day" from={from} startMonth={startMonth} onPick={(day) => setFrom(day)} disabled={locked !== undefined} aria-describedby={locked ? lockedWhy : undefined} />
+      <DateField label="Check-out (optional)" placeholder="Pick a day" from={to} startMonth={from ? from.slice(0, 7) : startMonth} onPick={(day) => setTo(day)} disabled={locked !== undefined} aria-describedby={locked ? lockedWhy : undefined} />
       {!datesOk && (
         <p className="field-error" role="alert">
           Check-out is after check-in.
@@ -332,9 +416,15 @@ export function AddPlaceSheet({
           </p>
         </>
       )}
-      <button type="button" className="btn" style={{ marginTop: 14 }} disabled={!url || !finalName || !place || !datesOk || saving || reading.state === "reading"} onClick={() => void add()}>
-        {place ? `Add to ${place}` : "Add"}
-      </button>
+      {editing ? (
+        <button type="button" className="btn" style={{ marginTop: 14 }} disabled={!finalName || !place || !datesOk} onClick={save}>
+          Save
+        </button>
+      ) : (
+        <button type="button" className="btn" style={{ marginTop: 14 }} disabled={!url || !finalName || !place || !datesOk || saving || reading.state === "reading"} onClick={() => void add()}>
+          {place ? `Add to ${place}` : "Add"}
+        </button>
+      )}
     </Sheet>
   );
 }

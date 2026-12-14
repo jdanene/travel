@@ -1,6 +1,6 @@
 import { dayMonth, dayRange, nights } from "../../../lib/format";
 import { idFromName } from "../../../lib/ids";
-import type { Area, StayOption } from "../../../types/trip";
+import type { Area, PriceWas, StayOption } from "../../../types/trip";
 
 /**
  * Reads a pasted text as an Airbnb or Booking.com link.
@@ -179,6 +179,107 @@ export function priceParts(option: Pick<StayOption, "price" | "from" | "to" | "g
 export function priceLine(option: Pick<StayOption, "price" | "from" | "to" | "guests">): string | null {
   const parts = priceParts(option);
   return parts && [parts.total, parts.night, parts.each].filter(Boolean).join(" · ");
+}
+
+/**
+ * The prices a stay had before, newest first, so the sheet can say each
+ * one and the card the last (design exception 72; owner, 13 Dec 2026: "we
+ * def shoudl know if a listing is changing the price").
+ *
+ * Inputs: option — the stay; priceWas holds one entry per change of price.
+ * Output: the entries, newest first; [] when the price never changed.
+ * Examples (tests in stay.test.ts):
+ *   { priceWas: { a: { price: 3000, at: 1, by: "ka" }, b: { price: 3429, at: 2, by: "dom" } } } → [3429's entry, 3000's entry]
+ *   {} → []
+ */
+export function pricesBefore(option: Pick<StayOption, "priceWas">): PriceWas[] {
+  return Object.values(option.priceWas ?? {}).sort((a, b) => b.at - a.at);
+}
+
+/**
+ * One line of a stay's price history on the stay sheet: what it cost, when
+ * that changed, and who changed it (design exception 72).
+ *
+ * Inputs: entry — one of pricesBefore(); who — the changer's initials, as
+ *   "Added by DO" names the adder.
+ * Output: "Was $3,429 · changed 13 Dec by DO"; "Was no price · …" when the
+ *   change added the first price. The day is this device's.
+ * Examples (tests in stay.test.ts):
+ *   { price: 3429, at: noon on 13 Dec 2026 }, "DO" → "Was $3,429 · changed 13 Dec by DO"
+ *   { at: noon on 13 Dec 2026 }, "KA"              → "Was no price · changed 13 Dec by KA"
+ */
+export function priceWasLine(entry: PriceWas, who: string): string {
+  return `Was ${entry.price ? dollars(entry.price) : "no price"} · changed ${dayOf(entry.at)} by ${who}`;
+}
+
+/** "13 Dec": the day of a moment, on this device's clock. */
+function dayOf(at: number): string {
+  const day = new Date(at);
+  return dayMonth(`${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`);
+}
+
+/**
+ * The stay sheet's line for a stay a friend marked "Unavailable": a
+ * friend's report about the listing's nights, not a check by the app, so it
+ * says whose and when (design exception 72; owner, 13 Dec 2026: "we should
+ * also be able to say if its unvavialble").
+ *
+ * Inputs: option — the stay, for its nights; at — when it was marked;
+ *   who — the marker's initials.
+ * Output: "Unavailable for 17–22 Feb · marked 13 Dec by DO"; without both
+ *   days, "Unavailable · marked 13 Dec by DO".
+ * Examples (tests in stay.test.ts):
+ *   17–22 Feb, marked at noon on 13 Dec 2026 by DO → "Unavailable for 17–22 Feb · marked 13 Dec by DO"
+ *   no nights                                      → "Unavailable · marked 13 Dec by DO"
+ */
+export function unavailableLine(option: Pick<StayOption, "from" | "to">, at: number, who: string): string {
+  const nightsOf = option.from && option.to ? ` for ${dayRange(option.from, option.to)}` : "";
+  return `Unavailable${nightsOf} · marked ${dayOf(at)} by ${who}`;
+}
+
+/**
+ * The quiet hint beside a card's price: the price before the last change,
+ * so the crew sees a change without opening the stay (design exception 72).
+ *
+ * Inputs: option — the stay.
+ * Output: "was $3,429"; null when the price never changed, or the last
+ *   change gave the stay its first price.
+ * Examples (tests in stay.test.ts):
+ *   price 3600, last entry 3429 → "was $3,429"
+ *   price 3600, last entry with no price → null
+ */
+export function priceWasHint(option: Pick<StayOption, "priceWas">): string | null {
+  const last = pricesBefore(option)[0];
+  return last?.price ? whole(`was ${dollars(last.price)}`) : null;
+}
+
+/** What an edit may change on a stay (design exception 72): the link, the adder and the time stay as they were. */
+export type StayEdit = Pick<StayOption, "name" | "area" | "city" | "destination" | "from" | "to" | "guests" | "price">;
+
+/**
+ * The fields an edit changes, as the write sends them, one path each, so
+ * a field nobody touched never overwrites a friend's change made meanwhile
+ * (design exception 72). The nights go as a pair: the rules hold a
+ * check-out only with its check-in.
+ *
+ * Inputs: before — the stay as the edit sheet opened on it; after — the
+ *   sheet's fields as saved, an optional one absent when empty.
+ * Output: field → new value, null for a field cleared; {} when nothing changed.
+ * Examples (tests in stay.test.ts):
+ *   { name: "Villa", price: 3429 } → { name: "Villa B", price: 3600 }  gives { name: "Villa B", price: 3600 }
+ *   only the check-out moved, 22 → 23 Feb  gives { from: "2027-02-15", to: "2027-02-23" }
+ *   the price cleared                       gives { price: null }
+ */
+export function stayChanges(before: StayEdit, after: StayEdit): Partial<Record<keyof StayEdit, string | number | null>> {
+  const changes: Partial<Record<keyof StayEdit, string | number | null>> = {};
+  for (const field of ["name", "area", "city", "destination", "guests", "price"] as const) {
+    if ((before[field] ?? null) !== (after[field] ?? null)) changes[field] = after[field] ?? null;
+  }
+  if ((before.from ?? null) !== (after.from ?? null) || (before.to ?? null) !== (after.to ?? null)) {
+    changes.from = after.from ?? null;
+    changes.to = after.to ?? null;
+  }
+  return changes;
 }
 
 /**

@@ -2,7 +2,7 @@ import { Avatars, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { idFromName } from "../../../lib/ids";
 import type { StayOption } from "../../../types/trip";
-import { priceParts, ratingLine, stayPhotos, stayWhen } from "../lib/stay";
+import { priceParts, priceWasHint, ratingLine, stayPhotos, stayWhen } from "../lib/stay";
 import { PhotoStrip } from "./PhotoStrip";
 import { scenery } from "./scenery";
 
@@ -20,6 +20,8 @@ interface StayCardProps {
   locked: boolean;
   /** True for the other stays of a bucket with a lock: their photo, name and price go quieter; the heart still works. */
   quiet: boolean;
+  /** True when a friend marked the stay "Unavailable" (design exception 72). */
+  unavailable: boolean;
 }
 
 /**
@@ -46,7 +48,11 @@ interface StayCardProps {
  * per row in the desktop column. Inside a bucket (design exception 65) the
  * where line drops the nights its row already says; a locked stay has
  * "Locked in" on its photo's top left, a status that takes no taps, and
- * the other stays of its bucket go quieter.
+ * the other stays of its bucket go quieter. Design exception 72: a stay a
+ * friend marked unavailable reads "Unavailable" over its name, plain words,
+ * with its photo and price at lower contrast; it keeps its place, its
+ * heart and its lock, and still opens. A price that changed reads
+ * "· was $3,429" after it, muted, with the price before the last change.
  * Examples (checked on the emulator at 390 px and 1650 px, 1 Dec 2026):
  *   the owner's Kuta room → six pictures with dots and the heart, "Luxury 4BR Tropical Oasis Huge Pool walk to Beach",
  *     "Kuta · 15–22 Feb · 7 nights", "$428 each" in bold then "· $2,140 total", "★ 4.88 · 26 reviews", "Open listing" and the hearts
@@ -54,15 +60,17 @@ interface StayCardProps {
  *   a stay added before exception 62 → its photo, its name, "Uluwatu", "Open listing"
  *   in the Bali bucket of 15–22 Feb: Kuta 15–22 Feb → "Kuta"; Seminyak 16–22 Feb → "Seminyak · 16–22 Feb · 6 nights" (3 Dec 2026)
  *   the locked Haad Rin stay → "Locked in" on its photo; a second stay in its bucket → its photo, name and price at half strength
+ *   (13 Dec 2026) price changed $3,429 → $3,600 → "$3,600 total · was $3,429"; marked unavailable → "Unavailable" over the name
  */
-export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown, locked, quiet }: StayCardProps) {
+export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown, locked, quiet, unavailable }: StayCardProps) {
   const on = hearted.some((person) => person.id === you);
   const fallback = scenery(idFromName(option.area), option.destination ?? "");
   const where = [option.area, datesShown ? stayWhen(option) : null].filter(Boolean).join(" · ");
   const price = priceParts(option);
   const rating = ratingLine(option);
+  const was = priceWasHint(option);
   return (
-    <article className={quiet ? "srw quiet" : "srw"} id={`stay-${id}`}>
+    <article className={["srw", quiet && "quiet", unavailable && "gone"].filter(Boolean).join(" ")} id={`stay-${id}`}>
       <div className="srw-photo">
         <PhotoStrip photos={stayPhotos(option)} fallback={fallback} name={option.name} onOpen={onOpen} />
         {locked && <LockedIn className="locked-tag" />}
@@ -71,14 +79,16 @@ export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown
           {hearted.length}
         </button>
       </div>
+      {unavailable && <p className="srw-gone">Unavailable</p>}
       <button type="button" className="srw-name" aria-haspopup="dialog" onClick={onOpen}>
         {option.name}
       </button>
       <p className="cap srw-line">{where}</p>
-      {price && (
+      {(price || was) && (
         <p className="srw-price">
-          <b>{price.each ?? price.total}</b>
-          {price.each && <span className="srw-after"> · {price.total}</span>}
+          {price && <b>{price.each ?? price.total}</b>}
+          {price?.each && <span className="srw-after"> · {price.total}</span>}
+          {was && <span className="srw-after">{price ? " · " : ""}{was}</span>}
         </p>
       )}
       {rating && <p className="cap srw-line">{rating}</p>}

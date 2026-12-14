@@ -118,23 +118,26 @@
           "options": {
             "$stayId": {
               /* A friend adds a stay under its member, never over one that exists. Its adder or an organizer removes one that is not
-                 locked in, by a lock or by an older confirm of its destination (design exception 69); a removed listing may be added again. */
-              ".write": "auth != null && ((!data.exists() && newData.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()) || (data.exists() && !newData.exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && !root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.child('destination').val()).child('stayId').val() !== $stayId)))",
+                 locked in, by a lock or by an older confirm of its destination (design exception 69); a removed listing may be added again.
+                 Its "Unavailable" mark goes in the same write (design exception 72). An edit is no write here: its adder or an organizer changes the name, area, guests and price field by field below, and the
+                 city and nights only while no lock holds the stay (design exception 72). The link, the adder and the time never change. */
+              ".write": "auth != null && ((!data.exists() && newData.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()) || (data.exists() && !newData.exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && !root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.child('destination').val()).child('stayId').val() !== $stayId) && !newData.parent().parent().child('unavailable').child($stayId).exists()))",
               /* A place sits in any city (owner, 24 Nov 2026); a destination is set only when the city is one of the trip's. Its dates are optional. */
               ".validate": "$stayId.length <= 200 && newData.hasChildren(['url', 'name', 'area', 'addedBy', 'at']) && (!newData.child('destination').exists() || root.child('trips').child($tripId).child('info').child('destinations').child(newData.child('destination').val()).exists()) && (!newData.child('to').exists() || (newData.child('from').exists() && newData.child('from').val() <= newData.child('to').val()))",
-              "destination": { ".validate": "newData.isString()" },
-              "city": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
-              "from": { ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
-              "to": { ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+              /* The city and the nights of a stay locked in belong to its bucket's lock (design exception 65): an edit leaves them as they are. */
+              "destination": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && ((!root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.parent().child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.parent().child('destination').val()).child('stayId').val() !== $stayId)) || newData.val() === data.val())", ".validate": "newData.isString()" },
+              "city": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && ((!root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.parent().child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.parent().child('destination').val()).child('stayId').val() !== $stayId)) || newData.val() === data.val())", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+              "from": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && ((!root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.parent().child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.parent().child('destination').val()).child('stayId').val() !== $stayId)) || newData.val() === data.val())", ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+              "to": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && ((!root.child('trips').child($tripId).child('stay').child('locks').child($stayId).exists() && (!data.parent().child('destination').exists() || root.child('trips').child($tripId).child('stay').child('confirmed').child(data.parent().child('destination').val()).child('stayId').val() !== $stayId)) || newData.val() === data.val())", ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
               "url": { ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().beginsWith('https://')" },
-              "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120" },
-              "area": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+              "name": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120" },
+              "area": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)", ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
               "sleeps": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
               "photoUrl": { ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().beginsWith('https://')" },
               /* What the friend means to book for, and what an Airbnb room's page states (design exception 62); each is optional. */
-              "guests": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
+              "guests": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)", ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
               /* The total for the whole stay in whole US dollars, as the friend typed it (exception 62). */
-              "price": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+              "price": { ".write": "auth != null && data.parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true)", ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
               "bedrooms": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50 && newData.val() % 1 === 0" },
               "beds": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100 && newData.val() % 1 === 0" },
               "baths": { ".validate": "newData.isNumber() && newData.val() >= 0.5 && newData.val() <= 50 && (newData.val() * 2) % 1 === 0" },
@@ -144,6 +147,20 @@
               /* Up to six of the room's own pictures, stored as a list (keys 0 to 5). */
               "photos": {
                 "$photo": { ".validate": "$photo.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 500 && newData.val().beginsWith('https://a0.muscache.com/')" }
+              },
+              /* What the stay cost before each change of its price, written in the same write as the new price by whoever changed it
+                 (design exception 72; owner, 13 Dec 2026: "the feed is in the listing"). An entry holds the price it replaced, none when
+                 there was none, so of two friends who change the price at once the first saves and the second is refused. An entry is
+                 never changed or taken out; it goes only with its stay. */
+              "priceWas": {
+                "$entry": {
+                  ".write": "auth != null && data.parent().parent().exists() && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null && (data.parent().parent().child('addedBy').val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() || root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true) && !data.exists() && newData.exists()",
+                  ".validate": "$entry.length <= 40 && newData.hasChildren(['at', 'by']) && data.parent().parent().exists() && newData.child('price').val() === data.parent().parent().child('price').val() && newData.parent().parent().child('price').val() !== data.parent().parent().child('price').val()",
+                  "price": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+                  "by": { ".validate": "newData.isString() && newData.val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()" },
+                  "at": { ".validate": "newData.isNumber()" },
+                  "$other": { ".validate": false }
+                }
               },
               "addedBy": { ".validate": "newData.isString()" },
               "at": { ".validate": "newData.isNumber()" },
@@ -158,6 +175,18 @@
                 ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() === $memberId",
                 ".validate": "newData.val() === true && root.child('trips').child($tripId).child('stay').child('options').child($stayId).exists()"
               }
+            }
+          },
+          "unavailable": {
+            "$stayId": {
+              /* "Unavailable": any member who checked the listing marks it under their own member, and any member takes the mark off
+                 (design exception 72; owner, 13 Dec 2026: "we should also be able to say if its unvavialble"). A mark lives only
+                 while its stay does: removing the stay takes it in the same write. */
+              ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val() !== null",
+              ".validate": "newData.hasChildren(['by', 'at']) && newData.parent().parent().child('options').child($stayId).exists()",
+              "by": { ".validate": "newData.isString() && newData.val() === root.child('trips').child($tripId).child('crew').child('devices').child(auth.uid).val()" },
+              "at": { ".validate": "newData.isNumber()" },
+              "$other": { ".validate": false }
             }
           },
           "locks": {
