@@ -32,6 +32,15 @@ Every answer before the first text carries `sent: false`: nothing went out.
 - **Logs no message, number, name or trip id.** Only counts and reason codes.
 - **CORS** for `https://travel-ca8f9.web.app` and `http://localhost` only.
 
+## Replies
+
+A friend may answer a trip text from their phone. The reply lands in the trip's Feed as their own post, and goes by text to everyone else on the trip with a number, never back to them. The text reads like any other: "Bali trip: RB: On my way travel-ca8f9.web.app/trip/…".
+
+- **How it arrives.** The number's two-way SMS sends each incoming text to an SNS topic, and the topic calls this same Lambda. `handler.mjs` sees an SNS event and hands it to `replies.mjs`.
+- **Who sent it.** The sender looks the number up in every trip's `tripSecrets/*/phones` and posts in each trip where it belongs. It ignores an unknown number, and a keyword AWS handles itself (STOP, HELP, START and the like). It logs counts and reason codes only.
+- **Limits.** Replies have no daily cap. The one guard is against loops: it drops a reply the same as that phone's last, or one within 1 s of it (`tripSecrets/{trip}/replyGuard/{member}`). One attempt per text, `TRANSACTIONAL`, `MaxPrice` 0.15, as for any send. `TEXTS_ONLY_TO` limits the echo too.
+- **Database access.** An incoming text carries no user token, so this path writes with a Firebase service account, as an admin: env `FIREBASE_SA_JSON`, which `deploy.sh` takes from the git-ignored `local/firebase-sa.json`. Without it, replies are logged as `no_credential` and nothing else happens.
+
 ## Permissions
 
 The role `travel-texts` has one inline policy, `logs-and-one-number`: write its own log group, and `sms-voice:SendTextMessage` on the one shared number's ARN. Nothing else. `deploy.sh` finds that ARN read-only (`describe-phone-numbers --owner SHARED`, the one active toll-free number) or takes `TEXTS_ORIGINATION_ARN`. It never creates, changes or releases a number or registration, and touches nothing of MapPack's.

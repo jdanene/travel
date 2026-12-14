@@ -56,7 +56,7 @@ case "$number" in
 esac
 
 zip_file=$(mktemp -d)/travel-texts.zip
-step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs
+step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs replies.mjs server.mjs
 
 # The role may write the function's own logs and send texts from that one number, nothing else.
 trust='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
@@ -86,7 +86,18 @@ TEXTS_ONLY_TO=""
 root=$(cd "$(dirname "$0")/../.." && pwd)
 if [ -f "$root/local/texts.env" ]; then . "$root/local/texts.env"; fi
 case "$TEXTS_ONLY_TO" in *[!+0-9,]*) echo "TEXTS_ONLY_TO takes E.164 numbers and commas only" >&2; exit 1;; esac
-envvars="{\"Variables\":{\"SMS_ORIGINATION_ARN\":\"$number\",\"TEXTS_ONLY_TO\":\"$TEXTS_ONLY_TO\"}}"
+# Replies by text (replies.mjs) need a Firebase service account: local/firebase-sa.json (git-ignored), if present.
+# The settings go through a private file, so the key never shows in a process list.
+env_file=$(mktemp)
+chmod 600 "$env_file"
+node -e '
+  const fs = require("fs");
+  const [number, onlyTo, sa, out] = process.argv.slice(1);
+  const vars = { SMS_ORIGINATION_ARN: number, TEXTS_ONLY_TO: onlyTo };
+  if (fs.existsSync(sa)) vars.FIREBASE_SA_JSON = JSON.stringify(JSON.parse(fs.readFileSync(sa, "utf8")));
+  fs.writeFileSync(out, JSON.stringify({ Variables: vars }));
+' "$number" "$TEXTS_ONLY_TO" "$root/local/firebase-sa.json" "$env_file"
+envvars="file://$env_file"
 if aws_ lambda get-function --function-name "$NAME" >/dev/null 2>&1; then
   step "replace the code" aws_ lambda update-function-code --function-name "$NAME" --zip-file "fileb://$zip_file"
   step "wait for the code" aws_ lambda wait function-updated-v2 --function-name "$NAME"
@@ -122,5 +133,5 @@ step "allow public calls to the URL" allow --statement-id public-url --action la
 step "allow the URL to invoke" allow --statement-id public-url-invoke --action lambda:InvokeFunction --invoked-via-function-url
 
 url=$(aws_ lambda get-function-url-config --function-name "$NAME" --query FunctionUrl --output text) || exit 1
-rm -f "$zip_file"
+rm -f "$zip_file" "$env_file"
 echo "  trip texts: $url"
