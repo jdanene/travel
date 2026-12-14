@@ -8,13 +8,21 @@ import type { Member, MemberId } from "../../../types/trip";
  * the examples here were checked by hand in the sheet.
  */
 
-/** Who a text goes to: everyone with a number, or those who replied "I'm in" or "Maybe". */
+/** Who a text goes to, as the sender reads it: everyone with a number, or those who replied "I'm in" or "Maybe". */
 export type Audience = "all" | "in" | "maybe";
 
-export const AUDIENCES: Array<{ audience: Audience; label: string }> = [
-  { audience: "all", label: "Everyone with a number" },
-  { audience: "in", label: "I'm in" },
-  { audience: "maybe", label: "Maybe" },
+/**
+ * Who the sheet's chips pick: one of the sender's audiences, or "chosen",
+ * the people the organizer ticks by name, which goes to the sender as
+ * "all" with their member ids (design exception 73).
+ */
+export type Who = Audience | "chosen";
+
+export const WHO: Array<{ who: Who; label: string }> = [
+  { who: "all", label: "Everyone with a number" },
+  { who: "in", label: "I'm in" },
+  { who: "maybe", label: "Maybe" },
+  { who: "chosen", label: "Choose people" },
 ];
 
 /** The longest message, the most people one text may reach, and AWS's price cap per text (MapPack's MaxPrice). */
@@ -40,20 +48,23 @@ export function smsText(tripName: string, message: string, tripId: string): stri
 }
 
 /**
- * Picks who gets a text: the members with a number, by reply. A number
- * whose member record is gone still counts for "Everyone".
+ * Picks who gets a text: the members with a number, by reply, or the ones
+ * ticked by name. A number whose member record is gone still counts for
+ * "Everyone"; a ticked person whose number has gone drops out.
  *
- * Inputs: audience; phones — member id to { e164 } (the organizer's read);
- * members — the crew's member records.
+ * Inputs: who; phones — member id to { e164 } (the organizer's read);
+ * members — the crew's member records; chosen — the ticked ids, read only
+ * for "chosen".
  * Output: the member ids, in name order.
- * Examples (checked by hand):
- *   recipients("all", { rb: …, lc: … }, { rb: in, lc: maybe })    → ["lc", "rb"]
- *   recipients("maybe", { rb: …, lc: … }, { rb: in, lc: maybe })  → ["lc"]
- *   recipients("in", { rb: … }, {})                              → []   (no reply on record, so not "I'm in")
+ * Examples (texts.test.ts):
+ *   recipients("all", { rb: …, lc: … }, { rb: in, lc: maybe })            → ["lc", "rb"]
+ *   recipients("maybe", { rb: …, lc: … }, { rb: in, lc: maybe })          → ["lc"]
+ *   recipients("in", { rb: … }, {})                                      → []   (no reply on record, so not "I'm in")
+ *   recipients("chosen", { rb: …, lc: … }, { rb, lc }, ["rb", "zz"])      → ["rb"]   (zz has no number)
  */
-export function recipients(audience: Audience, phones: Record<MemberId, unknown>, members: Record<MemberId, Member>): MemberId[] {
+export function recipients(who: Who, phones: Record<MemberId, unknown>, members: Record<MemberId, Member>, chosen: MemberId[] = []): MemberId[] {
   return Object.keys(phones)
-    .filter((id) => audience === "all" || members[id]?.reply === audience)
+    .filter((id) => (who === "chosen" ? chosen.includes(id) : who === "all" || members[id]?.reply === who))
     .sort((a, b) => (members[a]?.name ?? a).localeCompare(members[b]?.name ?? b));
 }
 
