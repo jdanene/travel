@@ -436,7 +436,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             onClick={dictation.toggle}
             {...keepFocus}
           >
-            <Icon name={dictation.listening ? "stop" : "mic"} size={22} />
+            <Icon name={dictation.listening ? "stop" : "megaphone"} size={22} />
           </button>
         )}
         <button
