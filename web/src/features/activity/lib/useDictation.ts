@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * Speech to text for one text field, through the browser's own Web Speech
- * API (Chrome, Edge and Safari; Firefox has none). "Text the crew" uses it
- * so an organizer can speak the message (design exception 73).
+ * Speech to text for the Feed's message bar, through the browser's own Web
+ * Speech API (Chrome, Edge and Safari; Firefox has none): any friend taps
+ * the mic and speaks the message (design exception 73).
  *
- * What it decides, so the sheet does not have to:
- * - The words land in the field as they are heard, at the cursor (or in
- *   place of a selection) once the person has put it there with a tap or
- *   a key, else at the end, with a space on either side where needed. The
- *   field shows the guesses as they firm up; what the field shows is the
- *   message, so stopping keeps it exactly as seen and drops anything heard
- *   after.
- * - The field's own maxLength is the limit: the words that fit go in, and
- *   listening stops there.
+ * What it decides, so the bar does not have to:
+ * - The words land in the field as they are heard, through the writer the
+ *   bar gives on each tap (intoTextarea for the message, MarksField's
+ *   live() for a poll's question): at the cursor, else at the end, with a
+ *   space on either side where needed. The field shows the guesses as they
+ *   firm up; what the field shows is the message, so stopping keeps it
+ *   exactly as seen and drops anything heard after.
+ * - The field's limit holds: the words that fit go in, and listening stops
+ *   there.
  * - The microphone is asked for only on the first tap, by the browser.
  * - "No speech heard" and an aborted session stop quietly; a refused
  *   microphone is "blocked"; anything else (no network, no microphone, a
@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
  *   never starts and stops at once. Leaving the screen (unmount) stops it.
  */
 
-/** What the sheet needs to draw the button and its one line. */
+/** What the bar needs to draw the button and its one line. */
 export interface Dictation {
   /** False where the browser has no speech API: draw no button at all. */
   supported: boolean;
@@ -47,6 +47,9 @@ interface Recognizer {
   abort: () => void;
 }
 type RecognizerClass = new () => Recognizer;
+
+/** Puts everything heard so far into the field, in place of what it put before; true when the field is full. */
+export type Writer = (heard: string) => boolean;
 
 const Recognition: RecognizerClass | undefined =
   typeof window === "undefined"
@@ -83,35 +86,41 @@ export function withHeard(before: string, heard: string, after: string, max: num
 }
 
 /**
- * Inputs: field — the textarea the words go into (its value, cursor and
- * maxLength are read when listening starts); onText — called with the
- * field's whole new text as words arrive (the sheet's setMessage).
+ * The writer for a plain text field: heard words go at the cursor when
+ * the field has focus, else at the end, within the field's maxLength.
+ * Inputs: box — the field; onText — called with the field's whole new text.
+ * Output: the writer, or null without a field.
+ * Examples (checked in Chrome, SpeechRecognition stubbed): "Flights " in the field, "are booked" heard → "Flights are booked"
+ */
+export function intoTextarea(box: HTMLTextAreaElement | null, onText: (text: string) => void): Writer | null {
+  if (!box) return null;
+  const focused = document.activeElement === box;
+  const before = box.value.slice(0, focused ? box.selectionStart : box.value.length);
+  const after = box.value.slice(focused ? box.selectionEnd : box.value.length);
+  const max = box.maxLength > 0 ? box.maxLength : Infinity;
+  return (heard) => {
+    const { text, full } = withHeard(before, heard, after, max);
+    onText(text);
+    return full;
+  };
+}
+
+/**
+ * Inputs: target — called on each tap that starts listening; it returns
+ * the writer for the field the words go into, or null when there is none.
  * Output: see Dictation.
  * Examples (checked in Chrome on the emulator, with SpeechRecognition stubbed):
  *   "Flights " in the field, tap, "are booked" heard → "Flights are booked"; listening until a second tap
  *   permission refused                              → listening false, problem "blocked"
  *   Firefox                                         → supported false
  */
-export function useDictation(field: RefObject<HTMLTextAreaElement>, onText: (text: string) => void): Dictation {
+export function useDictation(target: () => Writer | null): Dictation {
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<Dictation["problem"]>(null);
   const session = useRef<Recognizer | null>(null);
   const lastTap = useRef(0);
-  const placed = useRef(false);
-  const send = useRef(onText);
-  send.current = onText;
-
-  useEffect(() => {
-    const box = field.current;
-    if (!box) return;
-    const place = () => (placed.current = true);
-    box.addEventListener("pointerup", place);
-    box.addEventListener("keyup", place);
-    return () => {
-      box.removeEventListener("pointerup", place);
-      box.removeEventListener("keyup", place);
-    };
-  }, [field]);
+  const aim = useRef(target);
+  aim.current = target;
 
   const stop = useCallback(() => {
     const recognizer = session.current;
@@ -123,13 +132,8 @@ export function useDictation(field: RefObject<HTMLTextAreaElement>, onText: (tex
   }, []);
 
   const begin = () => {
-    const box = field.current;
-    if (!Recognition || !box) return;
-    // A field the person has not touched keeps its cursor at 0 after a remount (Back from the confirm step): use the end.
-    const end = box.value.length;
-    const before = box.value.slice(0, placed.current ? box.selectionStart : end);
-    const after = box.value.slice(placed.current ? box.selectionEnd : end);
-    const max = box.maxLength > 0 ? box.maxLength : Infinity;
+    const write = aim.current();
+    if (!Recognition || !write) return;
     const recognizer = new Recognition();
     recognizer.lang = navigator.language;
     recognizer.continuous = true;
@@ -138,9 +142,7 @@ export function useDictation(field: RefObject<HTMLTextAreaElement>, onText: (tex
     recognizer.onresult = (event) => {
       if (session.current !== recognizer) return;
       const heard = Array.from(event.results, (result) => result[0]?.transcript ?? "").join(" ");
-      const { text, full } = withHeard(before, heard, after, max);
-      send.current(text);
-      if (full) stop();
+      if (write(heard)) stop();
     };
     recognizer.onerror = (event) => {
       if (session.current !== recognizer) return;

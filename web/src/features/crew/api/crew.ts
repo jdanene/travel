@@ -135,19 +135,42 @@ export function rename(tripId: string, memberId: MemberId, name: string): Promis
 }
 
 /**
- * Remembers that a member closed the first-visit guide (design exception
- * 74), on their record, so no phone of theirs shows it again. Only the
- * member's own device may write it.
+ * Remembers that a member closed the mic tip over the Feed's message bar
+ * (design exception 74), on their record and on this phone, so no phone of
+ * theirs shows it again. Only the member's own device may write the record;
+ * this phone's copy covers a write that is refused or still waiting.
  * Inputs: the trip and the member.
  * Output: the write result. With no connection the write waits and lands
  * when it is back; the trip listener sees it at once.
  * Examples (checked on the emulator):
- *   RB taps "Got it"            → members/rb/seenGuide = true; RB's laptop opens the trip with no guide
- *   rules from before it        → { ok: false, reason: "refused" }; the page keeps the guide closed on this phone only
+ *   RB taps "Got it"            → members/rb/seenMicTip = true; RB's laptop opens the trip with no tip
+ *   rules from before it        → { ok: false, reason: "refused" }; the tip stays closed on this phone only
  */
-export function markGuideSeen(tripId: string, memberId: MemberId): Promise<WriteResult> {
-  return write({ [paths.memberField(tripId, memberId, "seenGuide")]: true });
+export function markMicTipSeen(tripId: string, memberId: MemberId): Promise<WriteResult> {
+  try {
+    window.localStorage.setItem(micTipKey(tripId, memberId), "1");
+  } catch {
+    // Blocked storage: the member's record still keeps it once the write lands.
+  }
+  return write({ [paths.memberField(tripId, memberId, "seenMicTip")]: true });
 }
+
+/**
+ * Whether this member has closed the mic tip, on any phone or on this one.
+ * Inputs: the trip, the member and their record.
+ * Output: true once seen.
+ * Examples (checked on the emulator): RB after "Got it" → true; a new member → false
+ */
+export function micTipSeen(tripId: string, memberId: MemberId, member: Member): boolean {
+  if (member.seenMicTip === true) return true;
+  try {
+    return window.localStorage.getItem(micTipKey(tripId, memberId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const micTipKey = (tripId: string, memberId: MemberId) => `travel.micTip.${tripId}.${memberId}`;
 
 const KEY_STORE = "organizerKey";
 

@@ -5,6 +5,8 @@ import {
   crewOf,
   useOrganizerLink,
   type CrewView,
+  markMicTipSeen,
+  micTipSeen,
 } from "../features/crew/api/crew";
 import { Invitation } from "../features/crew/components/Invitation";
 import { hasJoined } from "../features/crew/lib/crew";
@@ -37,7 +39,6 @@ import type { ActivityEntry, Trip } from "../types/trip";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventCheck } from "./CheckEvents";
 import { CrewSheet, CrewTitle } from "./CrewBlock";
-import { GuideSheet } from "./GuideSheet";
 import { Home } from "./Home";
 import { takePoll } from "./lib/afterJoin";
 import { crewList } from "./lib/crewList";
@@ -218,6 +219,12 @@ function ReadyPage({
                     )}
                     crewSize={crew.members.length}
                     thumbOf={(entry) => thumbOf(trip, entry)}
+                    texting={crew.member && crew.member.reply !== "out" ? { tripName: trip.info?.name ?? "" } : undefined}
+                    micTip={
+                      crew.member && !micTipSeen(tripId, crew.memberId, crew.member)
+                        ? { onSeen: () => void markMicTipSeen(tripId, crew.memberId!) }
+                        : undefined
+                    }
                     openerOf={(entry) => {
                       const target = moduleOf(entry);
                       if (target === "crew") return () => setCrewOpen(true);
@@ -259,9 +266,6 @@ function ReadyPage({
               )
             }
           />
-          {crew.memberId && (
-            <GuideSheet tripId={tripId} trip={trip} memberId={crew.memberId} member={crew.member} organizer={crew.isOrganizer} />
-          )}
         </>
       )}
       {/* The organizer signs in with Google from any phone (D15); an organizer no longer needs it,
@@ -273,6 +277,7 @@ function ReadyPage({
             <TextCrew
               tripId={tripId}
               tripName={trip.info?.name ?? ""}
+              from={crew.member?.name}
               members={crew.byId}
             />
           </div>

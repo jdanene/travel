@@ -1,6 +1,6 @@
 # Trip texts sender
 
-A small AWS Lambda that sends the organizer's "Text the crew" from the registered toll-free number MapPack already uses, through AWS End User Messaging SMS. It lives in the MapPack AWS account (profile `mappack`, `us-west-2`) as `travel-texts`, behind a public function URL. It holds no Firebase key: it checks the caller's Firebase ID token with Google's public keys, then reads the database with that same token, so the database rules decide what it may read and write.
+A small AWS Lambda that sends "Text the crew" (an organizer's sheet, or any member's "Feed + text" in the Feed) from the registered toll-free number MapPack already uses, through AWS End User Messaging SMS. It lives in the MapPack AWS account (profile `mappack`, `us-west-2`) as `travel-texts`, behind a public function URL. It holds no Firebase key: it checks the caller's Firebase ID token with Google's public keys, then reads the database with that same token, so the database rules decide what it may read and write.
 
 ## The call
 
@@ -17,7 +17,7 @@ A small AWS Lambda that sends the organizer's "Text the crew" from the registere
 | 200 `{ ok: true, results: [{ memberId, status, reason? }], textsToday }` | It sent. `status` is `sent`, `refused` (AWS said no, nothing spent; `reason` is AWS's code) or `unconfirmed` (no usable answer: it may have gone). |
 | 400 `bad_request`, `no_recipients`, `too_many` | The body is wrong, nobody in the group has a number, or more than 30 would get it. |
 | 401 `bad_token` | No token, or not a current token for `travel-ca8f9`. |
-| 403 `not_organizer`, `not_allowed` | The caller is not an organizer of the trip, or the call comes from another site. |
+| 403 `not_member`, `not_allowed` | The caller is neither a member nor an organizer of the trip, or the call comes from another site. |
 | 429 `daily_cap` | The trip has sent 5 texts today (UTC). |
 | 502 `db_failed` | The database could not be read or the count could not be written. |
 
@@ -25,9 +25,10 @@ Every answer before the first text carries `sent: false`: nothing went out.
 
 ## What it promises
 
-- **The caller is an organizer.** It verifies the RS256 signature, issuer, audience and expiry, then reads `/trips/{tripId}/crew/organizers/{uid}` with the token.
+- **The caller is a member.** It verifies the RS256 signature, issuer, audience and expiry, then reads `/trips/{tripId}/crew/devices/{uid}` (and `/organizers/{uid}`) with the token: a device record or an organizer mark lets it send. The text starts with the trip's name and the caller's member name ("Bali trip: Dom: …").
 - **Caps, held in the database.** At most 30 people per text. At most 5 texts per trip per UTC day: before sending, it adds one to `tripSecrets/{tripId}/textLog/{yyyy-mm-dd}` with a compare-and-set (ETag); the rules let the count only go up by one, stop at 5, and never be removed. A send counts even if every text is refused.
-- **Paid, so no retries.** One attempt per text (`maxAttempts: 1`, 2 s to connect, 6 s to answer), `MessageType: TRANSACTIONAL`, `MaxPrice: 0.15`. It starts no new text after 90 s; the rest come back refused as `TIME_UP`. The organizer re-sends by hand.
+- **Paid, so no retries.** One attempt per text (`maxAttempts: 1`, 2 s to connect, 6 s to answer), `MessageType: TRANSACTIONAL`, `MaxPrice: 0.15`. It starts no new text after 90 s; the rest come back refused as `TIME_UP`. The caller re-sends by hand.
+- **Test mode.** With `TEXTS_ONLY_TO` set (comma-separated E.164; `deploy.sh` reads it from the git-ignored `local/texts.env`), only those numbers get a text; everyone else comes back refused `TEST_ONLY`, nothing sent, and the send still counts against the cap.
 - **Logs no message, number, name or trip id.** Only counts and reason codes.
 - **CORS** for `https://travel-ca8f9.web.app` and `http://localhost` only.
 

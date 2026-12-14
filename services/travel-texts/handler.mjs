@@ -11,6 +11,8 @@ const ORIGINS = /^(https:\/\/travel-ca8f9\.web\.app|http:\/\/localhost(:\d{1,5})
 /** AWS refuses any text priced above this, in US dollars (MapPack's MaxPrice). */
 const MAX_PRICE_USD = "0.15";
 const ORIGINATION_ARN = process.env.SMS_ORIGINATION_ARN ?? "";
+/** Test mode: when set, only these numbers (comma-separated E.164) get texts; see blast.mjs. */
+const ONLY_TO = (process.env.TEXTS_ONLY_TO ?? "").split(",").filter(Boolean);
 
 // One attempt, 2 s to connect and 6 s to answer, as MapPack's sender: a send can never outlive the call.
 const sms = new PinpointSMSVoiceV2Client({
@@ -54,7 +56,7 @@ async function sendOne(e164, text) {
 }
 
 /**
- * Answers POST with "Text the crew" for an organizer of the trip.
+ * Answers POST with "Text the crew" for a member or an organizer of the trip.
  *
  * Inputs: event — a Lambda function URL event. Its Authorization header is
  *   "Bearer <Firebase ID token>"; its JSON body is { tripId, message,
@@ -86,6 +88,6 @@ export async function handler(event) {
     body = null;
   }
   const token = /^Bearer (\S+)$/.exec(event?.headers?.authorization ?? "")?.[1] ?? "";
-  const result = await textCrew({ token, body }, { verify: verifyIdToken, fetchFn: fetch, send: sendOne, log: (line) => console.log(JSON.stringify(line)) });
+  const result = await textCrew({ token, body }, { verify: verifyIdToken, fetchFn: fetch, send: sendOne, onlyTo: ONLY_TO, log: (line) => console.log(JSON.stringify(line)) });
   return reply(result.status, result.body);
 }

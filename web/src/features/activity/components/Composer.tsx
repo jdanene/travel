@@ -11,6 +11,10 @@ import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
 import { AttachButton, DropTarget, Tray, TRAY_FULL, useFileDrop, useTray, type Ready } from "./Attach";
 import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
+import { intoTextarea, useDictation } from "../lib/useDictation";
+import { cannotText } from "../lib/textWords";
+import { MAX_MESSAGE } from "../../../lib/texts";
+import { ConfirmText, MIC_WORDS, MicTip, sendText, TextLine, WhereChoice, type Texting, type TextState, type Where } from "./FeedText";
 
 /** The line the bar is answering: its id, and who or what it answers ("KA", or an automatic line's words). */
 export interface ReplyTarget {
@@ -37,6 +41,10 @@ interface ComposerProps {
   fieldRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
   /** The whole chat (the Feed's card), where photos may be dropped; the drop target is drawn over it. */
   dropZone: React.RefObject<HTMLElement>;
+  /** A joined member may also text the crew ("Feed + text", design exception 73); absent for anyone else. */
+  texting?: Texting;
+  /** The mic tip, while this member has not seen it (design exception 74); absent once seen. */
+  micTip?: { onSeen: () => void };
 }
 
 /** The line under the bar when pictures are pasted or dropped in reply mode (design exception 68). */
@@ -81,7 +89,16 @@ const FIRST_OPTIONS = 3;
  * sends and Shift+Enter adds a line. The field keeps 16 px text, so iOS
  * does not zoom, and it scrolls itself above the keyboard as it opens.
  *
- * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply, fieldRef and dropZone, as above.
+ * The mic beside the photo button speaks the message (design exception
+ * 73): tap, talk, and the words land in the field at the cursor, where they
+ * stay editable; tap again ("Stop") to end. Typing, Send, reply mode, a
+ * poll starting or ending and the length limit all stop it. A member who
+ * has joined also gets "Feed only" or "Feed + text" under Send: Feed + text
+ * asks first (people, most it can cost, the text), then posts and texts at
+ * once; the post never waits on the text, and the text's outcome shows in
+ * one line under the bar. Replies go to the Feed only.
+ *
+ * Inputs: placeholder, onSend, onGif, replyTo, onCancelReply, fieldRef, dropZone, texting and micTip, as above.
  * Output: the bar.
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   type "Hi" → the send arrow scales in; Enter on a laptop → the bar clears, the line lands at the foot of the feed
@@ -90,7 +107,7 @@ const FIRST_OPTIONS = 3;
  *   😀, then 🔥 → "🔥" at the cursor; the panel stays for more
  *   paste a screenshot into "Message" → a tile over the bar; in reply mode → "Pictures can't go with a reply."
  */
-export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef, dropZone }: ComposerProps) {
+export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelReply, fieldRef, dropZone, texting, micTip }: ComposerProps) {
   const [text, setText] = useState("");
   const [picking, setPicking] = useState(false);
   const emojiButton = useRef<HTMLButtonElement>(null);
@@ -118,6 +135,33 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const typed = useRef("");
   typed.current = polling ? question : text;
   useAboveKeyboard(form, field);
+
+  // The mic: its words go into the field in use, the question while a poll is written.
+  const micButton = useRef<HTMLButtonElement>(null);
+  const dictation = useDictation(() => {
+    if (polling) {
+      const put = questionField.current?.live();
+      return put ? (heard) => put(heard.trim().replace(/\s+/g, " ")) : null;
+    }
+    return intoTextarea(field.current, (words) => {
+      setText(words);
+      setError(null);
+    });
+  });
+  const stopListening = dictation.stop;
+  useEffect(() => stopListening(), [replyTo?.id, polling, stopListening]);
+
+  // Feed only or Feed + text: only a member who has joined may text, and a reply goes to the Feed only.
+  const [chosen, setWhere] = useState<Where>("feed");
+  const where: Where = texting && !replyTo ? chosen : "feed";
+  const textWords = polling ? plainMarks(question) : text;
+  const noText = where === "text" ? cannotText(textWords, MAX_MESSAGE) : null;
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [texted, setTexted] = useState<TextState | null>(null);
+  // Membership lost while the confirm is open: it closes and nothing goes.
+  useEffect(() => {
+    if (where === "feed") setConfirming(null);
+  }, [where]);
 
   // Picked, pasted or dropped: the one way into the tray. A reply carries no pictures, so it says so instead.
   const takePictures = (files: File[]) => {
@@ -160,7 +204,21 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
 
   const send = (event?: FormEvent) => {
     event?.preventDefault();
+    stopListening();
+    if (!draft || confirming !== null) return;
+    if (where === "text") {
+      if (!noText) setConfirming(textWords.trim());
+      return;
+    }
+    post();
+  };
+
+  // Posts what the bar holds, and with a confirmed Feed + text sends the text alongside, never waiting on it.
+  const post = (text_?: { words: string; count: number }) => {
     if (!draft) return;
+    if (text_ && texting) sendText(texting, text_.words, text_.count, setTexted);
+    else setTexted(null);
+    setWhere("feed");
     const kept = { text, question, options, emotes: emotes.current };
     const sent = replyTo ? [] : tray.take();
     emotes.current = {};
@@ -236,6 +294,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   };
 
   const startPoll = () => {
+    stopListening();
     // Drawn at once, so the question's field is there to focus inside the tap (iOS raises the keyboard only then).
     flushSync(() => {
       setQuestion(writeMarks([{ text, bold: false, italic: false, underline: false }]));
@@ -257,7 +316,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const keepFocus = { onPointerDown: (event: { preventDefault: () => void }) => event.preventDefault(), onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() };
 
   return (
-    <form ref={form} className="msg" onSubmit={send} onPasteCapture={pastePictures} data-answering={replyTo?.id}>
+    <form ref={form} className="msg" onSubmit={send} onPasteCapture={pastePictures} onKeyDownCapture={stopListening} data-answering={replyTo?.id}>
       {!replyTo && (
         <div className={`msg-poll${options ? " open" : ""}`} aria-hidden={!options}>
           <div className="msg-poll-in">
@@ -347,7 +406,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             tabIndex={polling ? -1 : 0}
             value={text}
             maxLength={MAX_TEXT}
-            placeholder={replyTo ? "Reply" : placeholder}
+            placeholder={dictation.listening ? MIC_WORDS.listening : replyTo ? "Reply" : placeholder}
             aria-label={replyTo ? `Reply to ${replyTo.label}` : placeholder}
             enterKeyHint={window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "send" : "enter"}
             onChange={(event) => {
@@ -366,6 +425,19 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             onPick={takePictures}
             onFull={tray.refuseMore}
           />
+        )}
+        {dictation.supported && (
+          <button
+            ref={micButton}
+            type="button"
+            className={`msg-icon msg-mic${dictation.listening ? " open" : ""}`}
+            aria-label={dictation.listening ? "Stop" : "Speak the message"}
+            aria-pressed={dictation.listening}
+            onClick={dictation.toggle}
+            {...keepFocus}
+          >
+            <Icon name={dictation.listening ? "stop" : "mic"} size={22} />
+          </button>
         )}
         <button
           ref={emojiButton}
@@ -396,7 +468,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             <path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 12.5h.01M10 12.5h.01M13.5 12.5h.01M17 12.5h.01M8.5 15.25h7" />
           </svg>
         </button>
-        <button type="submit" className="msg-send" aria-label={polling ? "Post poll" : replyTo ? "Send reply" : "Send"} disabled={!draft} aria-hidden={!draft} tabIndex={draft ? 0 : -1} {...keepFocus}>
+        <button type="submit" className="msg-send" aria-label={polling ? "Post poll" : replyTo ? "Send reply" : where === "text" ? "Post and text" : "Send"} disabled={!draft || !!noText} aria-hidden={!draft} tabIndex={draft ? 0 : -1} {...keepFocus}>
           <Icon name="up" size={18} />
         </button>
       </div>
@@ -412,6 +484,38 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         onGif={onGif ? sendGif : undefined}
       />
       {dragging && dropZone.current && createPortal(<DropTarget refusal={replyTo ? NO_PICTURES_IN_REPLY : tray.staged.length >= MAX_PICTURES ? TRAY_FULL : null} />, dropZone.current)}
+      {texting && !replyTo && (draft || where === "text") && (
+        <div className="msg-row">
+          <span className="msg-why">{noText}</span>
+          <WhereChoice where={where} onWhere={setWhere} />
+        </div>
+      )}
+      {dictation.listening && (
+        <p className="msg-note" role="status">
+          {MIC_WORDS.listening}
+        </p>
+      )}
+      {dictation.problem && (
+        <p className="msg-error" role="alert">
+          {MIC_WORDS[dictation.problem]}
+        </p>
+      )}
+      {texted && texting && <TextLine text={texted} nameOf={texting.nameOf} />}
+      {texting &&
+        createPortal(
+        <ConfirmText
+          words={confirming}
+          texting={texting}
+          onClose={() => setConfirming(null)}
+          onConfirm={(count) => {
+            const words = confirming;
+            setConfirming(null);
+            if (words) post({ words, count });
+          }}
+        />,
+          document.body,
+        )}
+      {micTip && dictation.supported && <MicTip mic={micButton} texting={!!texting} onSeen={micTip.onSeen} />}
       {(error ?? (replyTo ? null : tray.error)) && (
         <p className="msg-error" role="alert">
           {error ?? tray.error}

@@ -1,17 +1,13 @@
 import { read, write, type ReadResult, type WriteResult } from "../../../lib/db";
 import * as paths from "../../../lib/paths";
+import type { SavedPhone } from "../../../lib/texts";
 import type { MemberId } from "../../../types/trip";
 
-/** A member's phone for trip texts, as stored. */
-export interface SavedPhone {
-  e164: string;
-  at: number;
-}
 
 /**
  * Saves or removes this member's phone for trip texts. Only the member's
  * own device may write it, and the rules accept only an E.164 number;
- * friends never read it, an organizer's device does (for "Text the crew").
+ * members' devices read the list to count who a text reaches; the app shows no number.
  *
  * Inputs: the trip, the member, and the number from toE164(), or null to remove it.
  * Output: the write result. With no connection it waits and lands later.
@@ -33,16 +29,4 @@ export function savePhone(tripId: string, memberId: MemberId, e164: string | nul
  */
 export function readPhone(tripId: string, memberId: MemberId): Promise<ReadResult<SavedPhone>> {
   return read<SavedPhone>(paths.phone(tripId, memberId));
-}
-
-/**
- * Reads every member's phone, for the organizer's count of who a text
- * would reach. The rules refuse it to anyone but an organizer.
- *
- * Inputs: the trip.
- * Output: member id to saved phone (value null when nobody added one), or the failure.
- * Examples (checked on the emulator): an organizer → { ok: true, value: { rb: {…}, lc: {…} } }; a friend → refused
- */
-export function readPhones(tripId: string): Promise<ReadResult<Record<MemberId, SavedPhone>>> {
-  return read<Record<MemberId, SavedPhone>>(paths.phones(tripId));
 }

@@ -39,12 +39,16 @@ export function readRequest(body) {
 }
 
 /**
- * The text a friend receives: the trip's name, the message, the short trip link.
- * Inputs: tripName, message (trimmed), tripId. Output: the text.
- * Example: smsText("Bali · Koh Phangan", "Flights are booked!", "t1") → "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1"
+ * The text a friend receives: the trip's name, who sent it, the message,
+ * the short trip link. The sender's name is the caller's member name, so
+ * friends know who texted; a caller with no member record sends unsigned.
+ * Inputs: tripName, message (trimmed), tripId, from (optional). Output: the text.
+ * Examples (blast.test.mjs):
+ *   smsText("Bali · Koh Phangan", "Flights are booked!", "t1", "Olga") → "Bali · Koh Phangan trip: Olga: Flights are booked! travel-ca8f9.web.app/trip/t1"
+ *   smsText("Bali · Koh Phangan", "Flights are booked!", "t1")         → "Bali · Koh Phangan trip: Flights are booked! travel-ca8f9.web.app/trip/t1"
  */
-export function smsText(tripName, message, tripId) {
-  return `${tripName} trip: ${message} ${SITE}/trip/${tripId}`;
+export function smsText(tripName, message, tripId, from) {
+  return `${tripName} trip: ${from ? `${from}: ` : ""}${message} ${SITE}/trip/${tripId}`;
 }
 
 /**
@@ -84,28 +88,29 @@ export function nextCount(log) {
 
 /**
  * Runs one "Text the crew" from start to end: checks the token, checks the
- * caller is an organizer of the trip, reads the trip's name, replies and
+ * caller is a member (a device record) or an organizer of the trip, reads the trip's name, replies and
  * numbers with the caller's own token (the database rules decide what it
  * may read), counts the send against today's cap, then sends one text per
  * person, one after another. A send is paid, so nothing retries: each
- * person's result goes back to the organizer, who may press "Send again to
+ * person's result goes back to the caller, who may press "Send again to
  * failed". It logs counts and reason codes only: no message, no number,
  * no name, no trip id.
  *
  * Inputs: request — { token, body }; deps — verify (verifyIdToken), fetchFn
- *   (fetch), send (e164, text → { status: "sent" } | { status: "refused",
+*   (fetch), onlyTo (test mode: when not empty, only these numbers get a
+ *   text; the rest come back refused TEST_ONLY, nothing sent), send (e164, text → { status: "sent" } | { status: "refused",
  *   reason } | { status: "unconfirmed" }), now (a clock in ms), log.
  * Output: { status, body }. Every refusal before the first text has
  *   sent: false: 400 bad_request / no_recipients / too_many, 401 bad_token,
- *   403 not_organizer, 429 daily_cap, 502 db_failed. Otherwise 200
+ *   403 not_member, 429 daily_cap, 502 db_failed. Otherwise 200
  *   { ok: true, results: [{ memberId, status, reason? }], textsToday }.
  * Examples (blast.test.mjs, with a fake database and a fake send):
- *   an organizer, 2 numbers, the second refused   → 200; results sent, refused DESTINATION_PHONE_NUMBER_OPTED_OUT; textsToday 1
- *   a friend's token                             → 403 not_organizer; nothing sent
+ *   a member, 2 numbers, the second refused       → 200; results sent, refused DESTINATION_PHONE_NUMBER_OPTED_OUT; textsToday 1
+ *   a device that has not joined                 → 403 not_member; nothing sent
  *   the sixth send of the day                    → 429 daily_cap; nothing sent
  */
 export async function textCrew({ token, body }, deps) {
-  const { verify, fetchFn, send, now = Date.now, log = () => {} } = deps;
+  const { verify, fetchFn, send, now = Date.now, log = () => {}, onlyTo = [] } = deps;
   const refuse = (status, reason) => ({ status, body: { ok: false, sent: false, reason } });
 
   const request = readRequest(body);
@@ -118,9 +123,9 @@ export async function textCrew({ token, body }, deps) {
 
   const db = database(fetchFn, token);
   const t = request.tripId;
-  const organizer = await db.get(`trips/${t}/crew/organizers/${who.uid}`);
-  if (!organizer.ok) return refuse(502, "db_failed");
-  if (organizer.value !== true) return refuse(403, "not_organizer");
+  const [device, organizer] = await Promise.all([db.get(`trips/${t}/crew/devices/${who.uid}`), db.get(`trips/${t}/crew/organizers/${who.uid}`)]);
+  if (!device.ok || !organizer.ok) return refuse(502, "db_failed");
+  if (typeof device.value !== "string" && organizer.value !== true) return refuse(403, "not_member");
 
   const [phones, members, name] = await Promise.all([
     db.get(`tripSecrets/${t}/phones`),
@@ -139,12 +144,14 @@ export async function textCrew({ token, body }, deps) {
     return refuse(counted.reason === "daily_cap" ? 429 : 502, counted.reason);
   }
 
-  const text = smsText(typeof name.value === "string" ? name.value : "Our", request.message, t);
+  const from = typeof device.value === "string" ? members.value?.[device.value]?.name : undefined;
+  const text = smsText(typeof name.value === "string" ? name.value : "Our", request.message, t, typeof from === "string" ? from : undefined);
   const started = now();
   const results = [];
   for (const id of ids) {
     const e164 = phones.value[id]?.e164;
     if (typeof e164 !== "string" || !E164.test(e164)) results.push({ memberId: id, status: "refused", reason: "NO_NUMBER" });
+    else if (onlyTo.length > 0 && !onlyTo.includes(e164)) results.push({ memberId: id, status: "refused", reason: "TEST_ONLY" });
     else if (now() - started > SEND_BUDGET_MS) results.push({ memberId: id, status: "refused", reason: "TIME_UP" });
     else results.push({ memberId: id, ...(await send(e164, text)) });
   }
@@ -158,7 +165,7 @@ export async function textCrew({ token, body }, deps) {
 }
 
 /**
- * Adds one to the day's count with a compare-and-set, so two organizers
+ * Adds one to the day's count with a compare-and-set, so two callers
  * pressing Send at once cannot both take the last slot. A lost race reads
  * again, three tries at most (nothing is paid yet).
  * Inputs: db, the day's path, the clock.

@@ -81,7 +81,12 @@ role="arn:aws:iam::$account:role/$NAME"
 
 # 120 seconds covers 30 texts: the sender starts no new text after 90 s, and each has 8 s at most.
 settings="--runtime nodejs22.x --handler handler.handler --timeout 120 --memory-size 256 --role $role"
-envvars="Variables={SMS_ORIGINATION_ARN=$number}"
+# Test mode: local/texts.env (git-ignored) may set TEXTS_ONLY_TO=+1…,+1… so only those numbers get texts.
+TEXTS_ONLY_TO=""
+root=$(cd "$(dirname "$0")/../.." && pwd)
+if [ -f "$root/local/texts.env" ]; then . "$root/local/texts.env"; fi
+case "$TEXTS_ONLY_TO" in *[!+0-9,]*) echo "TEXTS_ONLY_TO takes E.164 numbers and commas only" >&2; exit 1;; esac
+envvars="{\"Variables\":{\"SMS_ORIGINATION_ARN\":\"$number\",\"TEXTS_ONLY_TO\":\"$TEXTS_ONLY_TO\"}}"
 if aws_ lambda get-function --function-name "$NAME" >/dev/null 2>&1; then
   step "replace the code" aws_ lambda update-function-code --function-name "$NAME" --zip-file "fileb://$zip_file"
   step "wait for the code" aws_ lambda wait function-updated-v2 --function-name "$NAME"
