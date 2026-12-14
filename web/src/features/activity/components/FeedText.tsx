@@ -156,8 +156,8 @@ export function TextLine({ text, nameOf, onGone }: { text: TextState; nameOf: (i
   );
 }
 
-/** How long the bar stands in sight before the tip comes up. */
-const BEAT_MS = 1200;
+/** The tip comes up as soon as the bar is in sight (owner, 14 Dec 2026: "it should be immediately"). */
+const BEAT_MS = 0;
 /** How long the tip takes to fade out; it unmounts after. */
 const LEAVE_MS = 140;
 
@@ -324,7 +324,8 @@ function useClearMoment(mic: RefObject<HTMLElement>, wanted: boolean): boolean {
     let inSight = false;
     let free: boolean | null = null;
     const check = () => {
-      const now = inSight && !covered() && !document.querySelector("dialog[open]");
+      // The trip dates stamp plays first (owner: "or at least after the animation"); data-play is set only while it plays.
+      const now = inSight && !covered() && !document.querySelector("dialog[open]") && !document.querySelector(".tds-slot[data-play]");
       if (now === free) return;
       free = now;
       window.clearTimeout(beat);
@@ -338,7 +339,7 @@ function useClearMoment(mic: RefObject<HTMLElement>, wanted: boolean): boolean {
     seen.observe(button);
     const watch = new MutationObserver(check);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: [COVERED_ATTRIBUTE] });
-    watch.observe(document.body, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
+    watch.observe(document.body, { attributes: true, attributeFilter: ["open", "data-play"], childList: true, subtree: true });
     return () => {
       seen.disconnect();
       watch.disconnect();
