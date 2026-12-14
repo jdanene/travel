@@ -11,7 +11,7 @@ import { withEmoteTokens, type EmojiChoice } from "../lib/reactions";
 import { AttachButton, DropTarget, Tray, TRAY_FULL, useFileDrop, useTray, type Ready } from "./Attach";
 import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
-import { cannotText } from "../lib/textWords";
+import { textLine } from "../lib/textWords";
 import { MAX_MESSAGE } from "../../../lib/texts";
 import { newActivityId } from "../../../lib/activity";
 import { ConfirmText, MegaphoneTip, sendText, TextLine, type GuideCalls, type Texting, type TextState } from "./FeedText";
@@ -141,7 +141,9 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   const [textOn, setTextOn] = useState(false);
   const texts = !!texting && !replyTo && textOn;
   const textWords = polling ? plainMarks(question) : text;
-  const noText = texts ? cannotText(textWords, MAX_MESSAGE) : null;
+  // While the megaphone is on, one line says where Send goes, or why it waits (design exception 73).
+  const textNote = texts ? textLine(textWords, MAX_MESSAGE, tray.staged.length > 0) : null;
+  const noText = textNote?.blocked ? textNote.line : null;
   const [confirming, setConfirming] = useState<string | null>(null);
   const [texted, setTexted] = useState<TextState | null>(null);
   // Membership lost while the confirm is open: it closes and nothing goes.
@@ -475,7 +477,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
         onGif={onGif ? sendGif : undefined}
       />
       {dragging && dropZone.current && createPortal(<DropTarget refusal={replyTo ? NO_PICTURES_IN_REPLY : tray.staged.length >= MAX_PICTURES ? TRAY_FULL : null} />, dropZone.current)}
-      {noText && <p className="msg-note">{noText}</p>}
+      {textNote && <p className="msg-note">{textNote.line}</p>}
       {texted && texting && <TextLine text={texted} nameOf={texting.nameOf} onGone={() => setTexted(null)} />}
       {texting &&
         createPortal(
