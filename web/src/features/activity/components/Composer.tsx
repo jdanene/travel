@@ -419,13 +419,6 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             }}
           />
         </label>
-        {!replyTo && (
-          <AttachButton
-            full={tray.staged.length >= MAX_PICTURES}
-            onPick={takePictures}
-            onFull={tray.refuseMore}
-          />
-        )}
         {dictation.supported && (
           <button
             ref={micButton}
@@ -438,6 +431,13 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
           >
             <Icon name={dictation.listening ? "stop" : "megaphone"} size={22} />
           </button>
+        )}
+        {!replyTo && (
+          <AttachButton
+            full={tray.staged.length >= MAX_PICTURES}
+            onPick={takePictures}
+            onFull={tray.refuseMore}
+          />
         )}
         <button
           ref={emojiButton}
