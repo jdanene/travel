@@ -88,8 +88,8 @@ const FIRST_OPTIONS = 3;
  * sends and Shift+Enter adds a line. The field keeps 16 px text, so iOS
  * does not zoom, and it scrolls itself above the keyboard as it opens.
  *
- * A member who has joined also gets the megaphone, first of the bar's
- * round buttons (design exception 73): pressed, the message also goes as a
+ * A member who has joined also gets the megaphone, just before Send (owner,
+ * 14 Dec 2026: "put the megaphone next to the uparrow"; design exception 73): pressed, the message also goes as a
  * text to everyone on the trip with a number. Send then asks first
  * (people, the most it can cost, the text) and posts and texts at once; the
  * post never waits on the text, and the text's outcome shows in one line
@@ -402,19 +402,6 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             }}
           />
         </label>
-        {texting && !replyTo && (
-          <button
-            ref={megaphone}
-            type="button"
-            className={`msg-icon msg-megaphone${textOn ? " on" : ""}`}
-            aria-label={textOn ? "Text to the group: on" : "Send a text to the group"}
-            aria-pressed={textOn}
-            onClick={() => setTextOn(!textOn)}
-            {...keepFocus}
-          >
-            <Icon name="megaphone" size={22} />
-          </button>
-        )}
         {!replyTo && (
           <AttachButton
             full={tray.staged.length >= MAX_PICTURES}
@@ -451,6 +438,19 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             <path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 12.5h.01M10 12.5h.01M13.5 12.5h.01M17 12.5h.01M8.5 15.25h7" />
           </svg>
         </button>
+        {texting && !replyTo && (
+          <button
+            ref={megaphone}
+            type="button"
+            className={`msg-icon msg-megaphone${textOn ? " on" : ""}`}
+            aria-label={textOn ? "Text to the group: on" : "Send a text to the group"}
+            aria-pressed={textOn}
+            onClick={() => setTextOn(!textOn)}
+            {...keepFocus}
+          >
+            <Icon name="megaphone" size={22} />
+          </button>
+        )}
         <button type="submit" className="msg-send" aria-label={polling ? "Post poll" : replyTo ? "Send reply" : texts ? "Post and text" : "Send"} disabled={!draft || !!noText} aria-hidden={!draft} tabIndex={draft ? 0 : -1} {...keepFocus}>
           <Icon name="up" size={18} />
         </button>

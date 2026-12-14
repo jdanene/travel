@@ -142,24 +142,24 @@ const LEAVE_MS = 140;
 /**
  * The megaphone tip (design exception 74; owner, 14 Dec 2026: "its only
  * for the micropghone dude", "wow i said replace micro phone with a
- * megaphone", "its send a text to the group"): a small frosted card over
- * the bar's megaphone, its caret on the megaphone's centre, the first time
- * a member has the bar on screen. "Got it", a tap on the megaphone, Escape
- * and a tap outside all close it and count as seen. It waits while the
- * splash covers the page, another sheet is open, or the bar is off screen,
- * and it never covers the field. While it shows, the megaphone wears its
- * hover tint, so the eye finds the control it names.
+ * megaphone", "dont coach markes general grey everyhtiong else behind?",
+ * "we want it like this font + arrow"): the first time a member has the
+ * bar on screen, the page dims all but a round hole over the megaphone,
+ * and white handwritten words with a hand-drawn arrow point at it, as a
+ * first-run guide does. A tap anywhere, Escape, or a tap on the megaphone
+ * itself (which also turns it on) closes it, and each counts as seen. It
+ * waits while the splash covers the page, another sheet is open, or the
+ * bar is off screen; the words never cover the hole.
  *
  * Inputs: megaphone — the button; onSeen.
- * Output: the card while it shows.
- * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → "Send a text to the group" over the megaphone
+ * Output: the guide while it shows.
+ * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → the page dims, "TAP THE MEGAPHONE …" with an arrow to it
  */
 export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLButtonElement>; onSeen: () => void }) {
   const [closed, setClosed] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const clear = useClearMoment(megaphone, !closed);
-  const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<Place | null>(null);
+  const [place, setPlace] = useState<DOMRect | null>(null);
   const show = clear && !closed;
   const seen = useRef(onSeen);
   seen.current = onSeen;
@@ -175,40 +175,30 @@ export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLB
     return () => window.clearTimeout(gone);
   }, [leaving]);
 
-  // Above the megaphone, its right edge in line with the bar's, the caret over its centre; again whenever the bar grows.
+  // The megaphone's place on screen, again whenever the bar grows, the window changes or the page scrolls.
   useLayoutEffect(() => {
     if (!show) return;
     const button = megaphone.current;
     const bar = button?.closest(".msg-bar");
     if (!button || !bar) return;
-    const fit = () => {
-      const b = button.getBoundingClientRect();
-      const r = bar.getBoundingClientRect();
-      setPlace({
-        bottom: window.innerHeight - r.top + 12,
-        right: document.documentElement.clientWidth - r.right,
-        arrow: r.right - (b.left + b.width / 2),
-        hole: spotlight(b, document.documentElement.clientWidth, window.innerHeight),
-      });
-    };
+    const fit = () => setPlace(button.getBoundingClientRect());
     fit();
     const grow = new ResizeObserver(fit);
     grow.observe(bar);
     window.addEventListener("resize", fit);
     window.addEventListener("scroll", fit, true);
-    button.classList.add("tipped");
     return () => {
       grow.disconnect();
       window.removeEventListener("resize", fit);
       window.removeEventListener("scroll", fit, true);
-      button.classList.remove("tipped");
     };
   }, [show, megaphone]);
 
+  // A tap anywhere closes it; a tap on the megaphone goes on to the button, through the hole.
   useEffect(() => {
     if (!show) return;
     const shut = (event: Event) => {
-      if (event.type === "keydown" ? (event as KeyboardEvent).key === "Escape" : !box.current?.contains(event.target as Node)) close();
+      if (event.type === "pointerdown" || (event as KeyboardEvent).key === "Escape") close();
     };
     document.addEventListener("pointerdown", shut);
     document.addEventListener("keydown", shut);
@@ -219,37 +209,54 @@ export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLB
   });
 
   if (!show || !place) return null;
+  const at = guideLayout(place, document.documentElement.clientWidth, window.innerHeight);
   return createPortal(
-    <>
-      {/* The page dims behind the tip; the megaphone shows through a round hole and still takes its tap. */}
-      <div className={`tip-scrim${leaving ? " leaving" : ""}`} style={{ clipPath: place.hole }} aria-hidden="true" />
-      <div
-        ref={box}
-        className={`mic-tip${leaving ? " leaving" : ""}`}
-        role="dialog"
-        aria-modal="false"
-        aria-labelledby="mic-tip-title"
-        style={{ bottom: place.bottom, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}
-      >
-        <div className="mic-tip-words">
-          <p id="mic-tip-title" className="mic-tip-title">Send a text to the group</p>
-          <p>Tap the megaphone and your message also goes to everyone's phone.</p>
-        </div>
-        <button type="button" className="mic-tip-ok" onClick={close}>
-          Got it
-        </button>
-      </div>
-    </>,
+    <div className={`tip-guide${leaving ? " leaving" : ""}`} role="dialog" aria-modal="false" aria-labelledby="tip-guide-words">
+      {/* The page dims behind the guide; the megaphone shows through a round hole and still takes its tap. */}
+      <div className="tip-scrim" style={{ clipPath: at.hole }} aria-hidden="true" />
+      <p id="tip-guide-words" className="tip-guide-words" style={at.words}>
+        Tap the megaphone and your message also goes to everyone's phone
+      </p>
+      <svg className={`tip-guide-arrow${at.below ? " up" : ""}`} style={at.arrow} viewBox="0 0 70 60" width="70" height="60" aria-hidden="true">
+        <path d="M5 4.5c8.6 1.2 19.4 3.9 29.8 10.6 9.6 6.3 17.7 15.4 22.6 27.9.9 2.4 1.7 5.6 2.6 10.6" />
+        <path d="M52.6 46.2c2.6 2.6 5.1 5.4 7.6 8.6 1.7-3.6 3.1-7.2 4.3-11" />
+      </svg>
+      <p className="tip-guide-hint" style={at.hint}>
+        <svg viewBox="0 0 32 40" width="26" height="32" aria-hidden="true">
+          <path d="M12.5 21V8.2a2.4 2.4 0 0 1 4.8 0V18m0-2.6a2.4 2.4 0 0 1 4.8 0v3.2m0-1.4a2.4 2.4 0 0 1 4.8 0v5.6c0 6.6-3.9 11.6-10 11.6h-1c-3.7 0-5.9-1.8-7.8-4.9l-3.8-6.6a2.2 2.2 0 0 1 3.7-2.4l2.5 3.4" />
+          <path d="M8.6 6.4a7 7 0 0 1 12.6 0M5.2 4.2a11 11 0 0 1 19.4 0" />
+        </svg>
+        Tap anywhere to hide this guide
+      </p>
+    </div>,
     document.body,
   );
 }
 
-/** Where the tip sits (fixed, from the window's bottom right) and the scrim's clip with its hole. */
-interface Place {
-  bottom: number;
-  right: number;
-  arrow: number;
-  hole: string;
+/**
+ * Lays out the guide around the megaphone: the words above and to the
+ * left of it with the arrow down to it, or below with the arrow up when
+ * the button sits too near the top; the hint at the bottom centre, or at
+ * the top when the button sits near the bottom. Everything stays inside
+ * the window and off the hole.
+ * Inputs: b — the megaphone's rect; width, height — the window.
+ * Output: the scrim's clip and each piece's fixed position.
+ */
+function guideLayout(b: DOMRect, width: number, height: number) {
+  const cx = b.left + b.width / 2;
+  const below = b.top < 210;
+  const right = Math.min(width - 16, Math.max(cx - 28, 196));
+  const wordsWidth = Math.min(300, right - 16);
+  const arrowTop = below ? b.bottom + 6 : b.top - 66;
+  return {
+    hole: spotlight(b, width, height),
+    below,
+    arrow: { left: cx - 64, top: arrowTop },
+    words: below
+      ? { left: right - wordsWidth, width: wordsWidth, top: arrowTop + 56 }
+      : { left: right - wordsWidth, width: wordsWidth, bottom: height - arrowTop - 8 },
+    hint: below || b.bottom < height - 140 ? { bottom: 28 } : { top: 28 },
+  };
 }
 
 /** The scrim's clip: the whole window less a round-ended hole 4 px around the button (even-odd, so taps pass through the hole). */
