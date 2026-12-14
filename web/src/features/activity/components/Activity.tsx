@@ -44,7 +44,7 @@ interface ActivityProps {
   openerOf: (entry: ActivityEntry) => (() => void) | undefined;
   /** A member who has joined may text the crew from the bar: the trip's name; absent for anyone else (design exception 73). */
   texting?: { tripName: string };
-  /** The mic tip, while this member has not seen it (design exception 74). */
+  /** The megaphone tip, while this member has not seen it (design exception 74). */
   micTip?: { onSeen: () => void };
 }
 

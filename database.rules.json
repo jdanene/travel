@@ -45,7 +45,7 @@
               "at": { ".validate": "newData.isNumber()" },
               /* Optional: the member's own photo, a small JPEG data URL (no Firebase Storage on the free plan). */
               "photo": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 30000" },
-              /* Optional: the member closed the mic tip over the Feed's message bar, so no phone of theirs shows it again (design exception 74). */
+              /* Optional: the member closed the megaphone tip over the Feed's message bar, so no phone of theirs shows it again (design exception 74). */
               "seenMicTip": { ".validate": "newData.val() === true" },
               "$other": { ".validate": false }
             }

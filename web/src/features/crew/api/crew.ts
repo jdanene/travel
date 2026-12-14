@@ -135,7 +135,7 @@ export function rename(tripId: string, memberId: MemberId, name: string): Promis
 }
 
 /**
- * Remembers that a member closed the mic tip over the Feed's message bar
+ * Remembers that a member closed the megaphone tip over the Feed's message bar
  * (design exception 74), on their record and on this phone, so no phone of
  * theirs shows it again. Only the member's own device may write the record;
  * this phone's copy covers a write that is refused or still waiting.

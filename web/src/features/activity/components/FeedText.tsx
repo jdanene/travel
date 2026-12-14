@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "../../../components/Icon";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults, tally } from "../../../components/TextSend";
 import { COVERED_ATTRIBUTE, covered } from "../../../lib/shown";
 import { MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type TextResult } from "../../../lib/texts";
 
 /*
- * "Feed only" or "Feed + text" in the Feed's message bar, and the mic tip
+ * The megaphone in the Feed's message bar ("Send a text to the group"), and its tip
  * (design exceptions 73 and 74). Any member who has joined may text the
  * crew from the bar: Feed + text posts the message and, after a confirm
  * that states the people and the most it can cost, texts its words to
@@ -20,28 +19,6 @@ export interface Texting {
   tripName: string;
   from: string;
   nameOf: (id: string) => string;
-}
-
-/** Where a message goes. Feed only is the default each time the bar opens, and after every send. */
-export type Where = "feed" | "text";
-
-/**
- * The two-way choice under the bar's Send: "Feed only" or "Feed + text".
- * Inputs: where; onWhere.
- * Output: a segmented control; the chosen side reads in words, weight and fill.
- * Examples (checked on the emulator at 390 px): tap "Feed + text" → it is chosen; Send then asks first
- */
-export function WhereChoice({ where, onWhere }: { where: Where; onWhere: (where: Where) => void }) {
-  const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
-  return (
-    <div className="msg-where" role="radiogroup" aria-label="Where it goes">
-      {(["feed", "text"] as const).map((side) => (
-        <button key={side} type="button" role="radio" aria-checked={where === side} onClick={() => onWhere(side)} onPointerDown={keepFocus} onMouseDown={keepFocus}>
-          {side === "feed" ? "Feed only" : <><Icon name="megaphone" size={14} />Feed + text</>}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 type Count = { state: "counting" } | { state: "ready"; count: number } | { state: "failed" } | { state: "none" } | { state: "tooMany"; count: number };
@@ -163,24 +140,26 @@ const BEAT_MS = 1200;
 const LEAVE_MS = 140;
 
 /**
- * The mic tip (design exception 74; owner, 14 Dec 2026: "its only for the
- * micropghone dude"): a small frosted card over the bar's mic, its caret on
- * the mic's centre, the first time a member has the bar on screen. "Got
- * it", a tap on the mic, Escape and a tap outside all close it and count as
- * seen. It waits while the splash covers the page, another sheet is open,
- * or the bar is off screen, and it never covers the field. While it shows,
- * the mic wears its hover tint, so the eye finds the control it names.
+ * The megaphone tip (design exception 74; owner, 14 Dec 2026: "its only
+ * for the micropghone dude", "wow i said replace micro phone with a
+ * megaphone", "its send a text to the group"): a small frosted card over
+ * the bar's megaphone, its caret on the megaphone's centre, the first time
+ * a member has the bar on screen. "Got it", a tap on the megaphone, Escape
+ * and a tap outside all close it and count as seen. It waits while the
+ * splash covers the page, another sheet is open, or the bar is off screen,
+ * and it never covers the field. While it shows, the megaphone wears its
+ * hover tint, so the eye finds the control it names.
  *
- * Inputs: mic — the mic button; texting — adds the Feed + text line; onSeen.
+ * Inputs: megaphone — the button; onSeen.
  * Output: the card while it shows.
- * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → "Talk instead of typing" over the mic
+ * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → "Send a text to the group" over the megaphone
  */
-export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElement>; texting: boolean; onSeen: () => void }) {
+export function MegaphoneTip({ megaphone, onSeen }: { megaphone: RefObject<HTMLButtonElement>; onSeen: () => void }) {
   const [closed, setClosed] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const clear = useClearMoment(mic, !closed);
+  const clear = useClearMoment(megaphone, !closed);
   const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ bottom: number; right: number; arrow: number } | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const show = clear && !closed;
   const seen = useRef(onSeen);
   seen.current = onSeen;
@@ -196,31 +175,35 @@ export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElem
     return () => window.clearTimeout(gone);
   }, [leaving]);
 
-  // Above the mic, its right edge in line with the bar's, the caret over the mic's centre; again whenever the bar grows.
+  // Above the megaphone, its right edge in line with the bar's, the caret over its centre; again whenever the bar grows.
   useLayoutEffect(() => {
     if (!show) return;
-    const button = mic.current;
+    const button = megaphone.current;
     const bar = button?.closest(".msg-bar");
     if (!button || !bar) return;
     const fit = () => {
-      const form = button.closest("form");
-      if (!form) return;
       const b = button.getBoundingClientRect();
-      const f = form.getBoundingClientRect();
       const r = bar.getBoundingClientRect();
-      setPlace({ bottom: f.bottom - r.top + 12, right: f.right - r.right, arrow: r.right - (b.left + b.width / 2) });
+      setPlace({
+        bottom: window.innerHeight - r.top + 12,
+        right: document.documentElement.clientWidth - r.right,
+        arrow: r.right - (b.left + b.width / 2),
+        hole: spotlight(b, document.documentElement.clientWidth, window.innerHeight),
+      });
     };
     fit();
     const grow = new ResizeObserver(fit);
     grow.observe(bar);
     window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, true);
     button.classList.add("tipped");
     return () => {
       grow.disconnect();
       window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit, true);
       button.classList.remove("tipped");
     };
-  }, [show, mic]);
+  }, [show, megaphone]);
 
   useEffect(() => {
     if (!show) return;
@@ -236,34 +219,49 @@ export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElem
   });
 
   if (!show || !place) return null;
-  return (
-    <div
-      ref={box}
-      className={`mic-tip${leaving ? " leaving" : ""}`}
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="mic-tip-title"
-      style={{ bottom: place.bottom, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}
-    >
-      <span className="mic-tip-icon">
-        <Icon name="megaphone" size={16} />
-      </span>
-      <div className="mic-tip-words">
-        <p id="mic-tip-title" className="mic-tip-title">Talk instead of typing</p>
-        <p>Tap the mic and speak. Fix the words, then send.</p>
-        {texting && <p>Pick Feed + text to text the crew too.</p>}
+  return createPortal(
+    <>
+      {/* The page dims behind the tip; the megaphone shows through a round hole and still takes its tap. */}
+      <div className={`tip-scrim${leaving ? " leaving" : ""}`} style={{ clipPath: place.hole }} aria-hidden="true" />
+      <div
+        ref={box}
+        className={`mic-tip${leaving ? " leaving" : ""}`}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="mic-tip-title"
+        style={{ bottom: place.bottom, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}
+      >
+        <div className="mic-tip-words">
+          <p id="mic-tip-title" className="mic-tip-title">Send a text to the group</p>
+          <p>Tap the megaphone and your message also goes to everyone's phone.</p>
+        </div>
+        <button type="button" className="mic-tip-ok" onClick={close}>
+          Got it
+        </button>
       </div>
-      <button type="button" className="mic-tip-ok" onClick={close}>
-        Got it
-      </button>
-    </div>
+    </>,
+    document.body,
   );
+}
+
+/** Where the tip sits (fixed, from the window's bottom right) and the scrim's clip with its hole. */
+interface Place {
+  bottom: number;
+  right: number;
+  arrow: number;
+  hole: string;
+}
+
+/** The scrim's clip: the whole window less a round-ended hole 4 px around the button (even-odd, so taps pass through the hole). */
+function spotlight(b: DOMRect, width: number, height: number): string {
+  const x = b.left - 4, y = b.top - 4, w = b.width + 8, h = b.height + 8, r = h / 2;
+  return `path(evenodd, "M0 0H${width}V${height}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z")`;
 }
 
 /**
  * True while the tip may show: the page is out from under the splash, no
- * sheet is open, and the mic is on screen, for a beat.
- * Inputs: mic; wanted — false stops the watch.
+ * sheet is open, and the megaphone is on screen, for a beat.
+ * Inputs: mic — the megaphone; wanted — false stops the watch.
  * Output: true while clear.
  */
 function useClearMoment(mic: RefObject<HTMLElement>, wanted: boolean): boolean {
@@ -298,10 +296,3 @@ function useClearMoment(mic: RefObject<HTMLElement>, wanted: boolean): boolean {
   }, [mic, wanted]);
   return clear;
 }
-
-/** Shown under the bar while it listens, and when the mic fails. */
-export const MIC_WORDS = {
-  listening: "Listening…",
-  blocked: "Microphone is off for this site. Allow it in your browser's settings, or type the message.",
-  failed: "Speech didn't work. Type the message instead.",
-} as const;

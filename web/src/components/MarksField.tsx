@@ -28,12 +28,6 @@ export interface MarksHandle {
   focus(): void;
   /** Puts words in at the cursor without focusing the field; spaced adds a space before them when a word is there. */
   insert(words: string, spaced: boolean): void;
-  /**
-   * Starts words at the cursor (or the end) that each later call replaces, for speech that firms up as it is
-   * heard: the Feed's mic. A space goes before them when a word is there. Each call returns true when the words
-   * did not all fit.
-   */
-  live(): (words: string) => boolean;
 }
 
 interface MarksFieldProps {
@@ -159,25 +153,6 @@ export const MarksField = forwardRef<MarksHandle, MarksFieldProps>(function Mark
       at.collapse(true);
       caret.current = at;
       changed();
-    },
-    live: () => {
-      const at = place();
-      const lead = /\S$/.test(upTo(at, "li, div").toString()) ? " " : "";
-      const piece = document.createTextNode("");
-      at.deleteContents();
-      at.insertNode(piece);
-      return (words) => {
-        if (locked.current || !box.current!.contains(piece)) return true;
-        const room = max.current - (plainMarks(readField(box.current!)).length - piece.data.length);
-        const whole = words ? lead + words : "";
-        const fits = whole.length <= room;
-        piece.data = fits ? whole : whole.slice(0, Math.max(0, room)).trimEnd();
-        const end = document.createRange();
-        end.setStartAfter(piece);
-        caret.current = end;
-        changed();
-        return !fits;
-      };
     },
   }));
 

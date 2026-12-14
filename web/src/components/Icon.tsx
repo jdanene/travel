@@ -33,10 +33,7 @@ const PATHS = {
   // Not in the mocks; drawn in their style for the Feed's "Add photos" and a GIF's play (design exception 68).
   photo: <><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17.5 4.6-4.6a1.5 1.5 0 0 1 2.1 0l3.3 3.3 1.8-1.8a1.5 1.5 0 0 1 2.1 0l2.6 2.6" /></>,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
-  // Not in the mocks; drawn in their style for the Feed's "Speak the message" and its "Stop" (design exception 73).
-  mic: <><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></>,
-  stop: <rect x="7" y="7" width="10" height="10" rx="2" />,
-  // Not in the mocks; drawn in their style for the mic tip and "Feed + text" (design exceptions 73 and 74).
+  // Not in the mocks; drawn in their style for the Feed's "Send a text to the group" and its tip (design exceptions 73 and 74).
   megaphone: <><path d="M4 10.2v3.6A1.2 1.2 0 0 0 5.2 15H8l8.4 4.2a.8.8 0 0 0 1.1-.7V5.5a.8.8 0 0 0-1.1-.7L8 9H5.2A1.2 1.2 0 0 0 4 10.2zM8 9v6" /><path d="m9.2 15.6 1 3.4a1.2 1.2 0 0 0 1.2.9h.4a1 1 0 0 0 .9-1.3l-.7-2.1M20.3 9.6a3.6 3.6 0 0 1 0 4.8" /></>,
 };
 
