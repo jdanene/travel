@@ -16,6 +16,10 @@
       {
         "source": "/trip/**",
         "destination": "/app/index.html"
+      },
+      {
+        "source": "/t/**",
+        "destination": "/app/index.html"
       }
     ],
     "headers": [

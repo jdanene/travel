@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults, tally } from "../../../components/TextSend";
 import { COVERED_ATTRIBUTE, covered } from "../../../lib/shown";
-import { MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type TextResult } from "../../../lib/texts";
+import { readPhones, sendProblem, smsText, textCrew, type TextResult } from "../../../lib/texts";
 
 /*
  * The megaphone in the Feed's message bar ("Send a text to the group"), and its tip
@@ -21,7 +21,7 @@ export interface Texting {
   nameOf: (id: string) => string;
 }
 
-type Count = { state: "counting" } | { state: "ready"; count: number } | { state: "failed" } | { state: "none" } | { state: "tooMany"; count: number };
+type Count = { state: "counting" } | { state: "ready"; count: number } | { state: "failed" } | { state: "none" };
 
 /**
  * The confirm before a Feed + text send: it counts everyone with a number
@@ -44,7 +44,7 @@ export function ConfirmText({ words, texting, onConfirm, onClose }: { words: str
     void readPhones(texting.tripId).then((result) => {
       if (!live) return;
       const n = result.ok ? Object.keys(result.value ?? {}).length : -1;
-      setCount(n < 0 ? { state: "failed" } : n === 0 ? { state: "none" } : n > MAX_RECIPIENTS ? { state: "tooMany", count: n } : { state: "ready", count: n });
+      setCount(n < 0 ? { state: "failed" } : n === 0 ? { state: "none" } : { state: "ready", count: n });
     });
     return () => {
       live = false;
@@ -69,9 +69,7 @@ export function ConfirmText({ words, texting, onConfirm, onClose }: { words: str
               ? "Counting numbers…"
               : count.state === "failed"
                 ? "Couldn't check who gets it."
-                : count.state === "none"
-                  ? "Nobody in this group has a number yet."
-                  : `Goes to ${count.state === "tooMany" ? count.count : 0} people. At most ${MAX_RECIPIENTS} per text.`}
+                : "Nobody in this group has a number yet."}
           </p>
           <button type="button" className="btn sec" onClick={onClose}>
             Back
@@ -83,46 +81,70 @@ export function ConfirmText({ words, texting, onConfirm, onClose }: { words: str
 }
 
 /** What became of the last text from the bar. */
-export type TextState = { state: "sending"; count: number } | { state: "done"; results: TextResult[]; textsToday: number } | { state: "problem"; text: string; detail?: string };
+export type TextState = { state: "sending" } | { state: "done"; results: TextResult[] } | { state: "problem"; text: string };
 
 /**
  * Sends the bar's text once, through the same sender as "Text the crew",
- * to everyone with a number. It never retries: a send is paid.
- * Inputs: texting; words; count — from the confirm, for the "Texting…" line; report — called with each state.
+ * to everyone with a number, naming the Feed line it goes with, so the
+ * sender can mark that line once a text went out. It never retries: a
+ * send is paid.
+ * Inputs: texting; words; lineId — the post's activity id; report — called with each state.
  * Output: nothing; the states arrive through report.
- * Examples (checked on the emulator, sender not reached): offline → "No connection. Nothing was sent."
+ * Examples (checked on the emulator, sender not set up): → "Texting is not set up yet. Nothing was sent."
  */
-export function sendText(texting: Texting, words: string, count: number, report: (state: TextState) => void): void {
-  report({ state: "sending", count });
-  void textCrew(texting.tripId, words.trim(), "all").then((outcome) =>
-    report(outcome.ok ? { state: "done", results: outcome.results, textsToday: outcome.textsToday } : { state: "problem", ...sendProblem(outcome) }),
+export function sendText(texting: Texting, words: string, lineId: string, report: (state: TextState) => void): void {
+  report({ state: "sending" });
+  void textCrew(texting.tripId, words.trim(), "all", undefined, lineId).then((outcome) =>
+    report(outcome.ok ? { state: "done", results: outcome.results } : { state: "problem", text: sendProblem(outcome).text }),
   );
 }
 
+/** How long a line about texting stays under the bar before it fades. */
+const LINE_MS = 5000;
+
 /**
- * The one quiet line under the bar after a Feed + text send: "Texting 4
- * people…", then "Texted 4 people" or "Texted 3 · 1 not sent", which opens
- * each person's result; or the sender's refusal in the sheet's words.
- * Inputs: the state; nameOf.
- * Output: the line, and the results sheet while open.
- * Examples (checked on the emulator): a daily cap → "This trip has sent its 5 texts for today. Try again tomorrow."
+ * The line under the bar after a Feed + text send, only when something went
+ * wrong (owner, 14 Dec 2026: "why is something saying i text 1 person why
+ * is that even there", "how does it go away though"): "Not sent to 2
+ * people", which opens each person's result, or the sender's refusal in
+ * the sheet's words. It fades after 5 seconds; typing, the megaphone and
+ * the next send clear it at once (the bar's onGone and setTexted). While
+ * the results are open it waits.
+ * Inputs: the state; nameOf; onGone — called when it has faded.
+ * Output: the line and its results sheet, or nothing.
+ * Examples (checked on the emulator): all sent → nothing; 1 refused → "Not sent to 1 person", gone after 5 s
  */
-export function TextLine({ text, nameOf }: { text: TextState; nameOf: (id: string) => string }) {
+export function TextLine({ text, nameOf, onGone }: { text: TextState; nameOf: (id: string) => string; onGone: () => void }) {
   const [open, setOpen] = useState(false);
-  if (text.state === "sending") return <p className="msg-note" role="status">Texting {text.count} {text.count === 1 ? "person" : "people"}…</p>;
-  if (text.state === "problem") return <p className="msg-note" role="status">{text.text}</p>;
-  const { sent, failed, unknown } = tally(text.results);
-  const line = failed === 0 && unknown === 0 ? `Texted ${sent} ${sent === 1 ? "person" : "people"}` : `Texted ${sent}${failed > 0 ? ` · ${failed} not sent` : ""}${unknown > 0 ? ` · ${unknown} not confirmed` : ""}`;
+  const [fading, setFading] = useState(false);
+  const { failed, unknown } = text.state === "done" ? tally(text.results) : { failed: 0, unknown: 0 };
+  const shows = text.state === "problem" || (text.state === "done" && failed + unknown > 0);
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useEffect(() => {
+    if (!shows || open) return;
+    const fade = window.setTimeout(() => setFading(true), LINE_MS);
+    const end = window.setTimeout(() => gone.current(), LINE_MS + 300);
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(end);
+      setFading(false);
+    };
+  }, [shows, open, text]);
+  if (!shows) return null;
+  if (text.state === "problem") return <p className={`msg-note${fading ? " fading" : ""}`} role="status">{text.text}</p>;
+  const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  const line = failed > 0 ? `Not sent to ${people(failed + unknown)}` : `Not confirmed for ${people(unknown)}`;
   return (
     <>
-      <p className="msg-note" role="status">
+      <p className={`msg-note${fading ? " fading" : ""}`} role="status">
         <button type="button" className="msg-note-link" onClick={() => setOpen(true)}>
           {line}
         </button>
       </p>
       {createPortal(
         <Sheet open={open} title="Texts" onClose={() => setOpen(false)}>
-          <TextResults results={text.results} textsToday={text.textsToday} nameOf={nameOf}>
+          <TextResults results={text.state === "done" ? text.results : []} nameOf={nameOf}>
             <button type="button" className="btn" onClick={() => setOpen(false)}>
               Done
             </button>

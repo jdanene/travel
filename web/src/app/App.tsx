@@ -1,19 +1,22 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Notice } from "../components/Notice";
+import { read } from "../lib/db";
+import * as paths from "../lib/paths";
 import { onShown } from "../lib/shown";
-import { readRoute } from "./lib/route";
+import { readRoute, readShortCode } from "./lib/route";
 import { SharedPage } from "./SharedPage";
 import { TripPage } from "./TripPage";
 
 const route = readRoute(window.location.pathname);
+const shortCode = route ? null : readShortCode(window.location.pathname);
 // The page's first paint already showed the trip's top, drawn from the copy this device kept (firstPaint.ts); React
 // draws over it, and this is read before it does.
 const drawnAtStart = document.querySelector("#root > [data-first-paint]") !== null;
 
 /**
- * The app's routes (lib/route.ts): /trip/<tripId>, the trip page, and the
+ * The app's routes (lib/route.ts): /trip/<tripId>, the trip page, the
  * shared pages /trip/<tripId>/events, /trip/<tripId>/events/<showId> and
- * /trip/<tripId>/polls/<pollId>.
+ * /trip/<tripId>/polls/<pollId>, and /t/<code>, a trip's short link from texts.
  * It draws the page frame around them. The trip page opens under the
  * splash, which plays over it until its button (splashScreen.ts, inlined
  * in index.html, design exception 64); the shared pages open directly:
@@ -50,6 +53,8 @@ export function App() {
         <TripPage tripId={route.tripId} />
       ) : route ? (
         <SharedPage route={route} />
+      ) : shortCode ? (
+        <ShortLink code={shortCode} />
       ) : (
         <Notice>This link does not open a trip. Ask the organizer for the link.</Notice>
       )}
@@ -69,4 +74,24 @@ function standStill(frame: HTMLElement | null): void {
   if (!frame || typeof frame.getAnimations !== "function") return;
   for (const animation of frame.getAnimations({ subtree: true }))
     if ((animation as CSSAnimation).animationName === "app-in") animation.finish();
+}
+
+/**
+ * Opens a trip from its short link (/t/<code>, the link in the first text a
+ * number gets): it reads links/<code> and goes to /trip/<id> in place of
+ * this address, a fresh load, so the splash and the kept copy play exactly
+ * as for the trip link. An unknown code, or a failed read, says what any
+ * link that opens nothing says.
+ * Inputs: code. Output: nothing while reading, then the notice if it opens nothing.
+ * Examples (checked on the emulator): /t/<a kept code> → /trip/<id> with the splash; /t/zzzzz → "This link does not open a trip. …"
+ */
+function ShortLink({ code }: { code: string }) {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    void read<string>(paths.shortLink(code)).then((result) => {
+      if (result.ok && typeof result.value === "string" && /^[A-Za-z0-9_-]+$/.test(result.value)) window.location.replace(`/trip/${result.value}`);
+      else setMissing(true);
+    });
+  }, [code]);
+  return missing ? <Notice>This link does not open a trip. Ask the organizer for the link.</Notice> : null;
 }

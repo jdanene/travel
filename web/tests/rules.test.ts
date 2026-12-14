@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72) and of the megaphone guide (48, design exception 74), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 and 24), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72) and of the megaphone guide (48, design exception 74) and of short links (49, design exception 73), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -204,16 +204,6 @@ describe("database rules", () => {
     await assertFails(get(ref(db("uid-x"), paths.phones(T))));
   });
 
-  it("25. lets a member or an organizer count a day's texts, one at a time, up to 5, with no reset", async () => {
-    const day = paths.textLog(T, "2027-02-01");
-    await assertFails(set(ref(db("uid-x"), day), { texts: 1, at: 1 }));
-    await assertFails(set(ref(db("uid-o"), day), { texts: 3, at: 1 }));
-    await assertSucceeds(set(ref(db("uid-a"), day), { texts: 1, at: 1 }));
-    for (let texts = 2; texts <= 5; texts++) await assertSucceeds(set(ref(db("uid-o"), day), { texts, at: texts }));
-    await assertFails(set(ref(db("uid-a"), day), { texts: 6, at: 6 }));
-    await assertFails(set(ref(db("uid-o"), day), { texts: 1, at: 7 }));
-    await assertFails(remove(ref(db("uid-o"), day)));
-  });
 
 
   it("27. lets any member tag an event and name a new tag, with a short slug and name, and refuses a device that has not joined", async () => {
@@ -547,5 +537,12 @@ describe("database rules", () => {
     await assertFails(set(ref(g, tip("gina", "never")), null));
     // carl's device has no member record yet: a guide count alone is not a member.
     await assertFails(set(ref(db("uid-c"), tip("carl", "opens")), 1));
+  });
+
+  it("49. lets anyone read one short link, and nobody list or write them (exception 73)", async () => {
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), "links/abcde"), T));
+    await assertSucceeds(get(ref(env.unauthenticatedContext().database(), "links/abcde")));
+    await assertFails(get(ref(db("uid-a"), "links")));
+    await assertFails(set(ref(db("uid-o"), "links/zzzzz"), T));
   });
 });

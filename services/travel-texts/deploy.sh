@@ -65,7 +65,7 @@ case "$list" in
 esac
 
 zip_file=$(mktemp -d)/travel-texts.zip
-step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs replies.mjs server.mjs optout.mjs
+step "package the code" zip -q -j "$zip_file" handler.mjs blast.mjs token.mjs server.mjs links.mjs optout.mjs
 
 # The role may write the function's own logs, send texts from that one number, and read or clear a number on its opt-out list.
 trust='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
@@ -96,7 +96,7 @@ TEXTS_ONLY_TO=""
 root=$(cd ../.. && pwd)  # line 21 already moved into this script's folder
 if [ -f "$root/local/texts.env" ]; then . "$root/local/texts.env"; fi
 case "$TEXTS_ONLY_TO" in *[!+0-9,]*) echo "TEXTS_ONLY_TO takes E.164 numbers and commas only" >&2; exit 1;; esac
-# Replies by text (replies.mjs) need a Firebase service account: local/firebase-sa.json (git-ignored), if present.
+# The header record, short links and "texted" marks need a Firebase service account: local/firebase-sa.json (git-ignored), if present.
 # The settings go through a private file, so the key never shows in a process list.
 env_file=$(mktemp)
 chmod 600 "$env_file"

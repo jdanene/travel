@@ -34,11 +34,17 @@ export function Who({ viewer, id }: { viewer: Viewer; id: MemberId | undefined }
 }
 
 /** The name and the time on one line, as Discord's message header. */
-export function Head({ name, at, viewer, sending = false, children }: { name: string; at: number; viewer: Viewer; sending?: boolean; children?: ReactNode }) {
+export function Head({ name, at, viewer, sending = false, entry, children }: { name: string; at: number; viewer: Viewer; sending?: boolean; entry?: { texted?: true }; children?: ReactNode }) {
   return (
     <div className="row-head">
       <b>{name}</b>
       {sending ? <span className="row-time">Sending…</span> : <time className="row-time" dateTime={new Date(at).toISOString()}>{whenLabels(at, viewer.now).time}</time>}
+      {/* Status, not a control: this post also went out as texts (design exception 73). */}
+      {entry?.texted && (
+        <span className="row-texted" role="img" aria-label="Texted to the group" title="Texted to the group">
+          <Icon name="megaphone" size={12} />
+        </span>
+      )}
       {children}
     </div>
   );
@@ -185,7 +191,7 @@ export function Written({ tripId, id, entry, viewer, votes, thread, sending, onR
       <Who viewer={viewer} id={entry.by} />
       <div className="row-body">
         <span id={`fp-${id}`} className="row-label">
-          <Head name={author} at={entry.at} viewer={viewer} sending={sending}>
+          <Head name={author} at={entry.at} viewer={viewer} sending={sending} entry={entry}>
             {mayDelete && !sending && !asking && <MoreButton onClick={() => setAsking(true)} />}
           </Head>
         </span>

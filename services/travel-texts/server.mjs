@@ -1,8 +1,9 @@
-// The sender's own database access, for texts that come in with no user
-// token (replies.mjs). A Firebase service account (env FIREBASE_SA_JSON)
-// signs a short JWT with node:crypto, Google trades it for an OAuth access
-// token, and the Realtime Database's REST API takes that token. Admin
-// access: the database rules do not apply, so only replies.mjs uses it.
+// The sender's own database access, for what no page may write: who has had
+// a trip's header text, the trip's short link, and a post's "texted" mark.
+// A Firebase service account (env FIREBASE_SA_JSON) signs a short JWT with
+// node:crypto, Google trades it for an OAuth access token, and the Realtime
+// Database's REST API takes that token. Admin access: the database rules do
+// not apply, so it writes those three paths and nothing else.
 
 import { createSign } from "node:crypto";
 import { DATABASE_URL } from "./blast.mjs";

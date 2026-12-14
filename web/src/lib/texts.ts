@@ -14,9 +14,8 @@ import type { MemberId } from "../types/trip";
 /** Who a text goes to, as the sender reads it: everyone with a number, or those who replied "I'm in" or "Maybe". */
 export type Audience = "all" | "in" | "maybe";
 
-/** The longest message, the most people one text may reach, and AWS's price cap per text (MapPack's MaxPrice). */
+/** The longest message, and AWS's price cap per text (MapPack's MaxPrice). */
 export const MAX_MESSAGE = 300;
-export const MAX_RECIPIENTS = 30;
 export const MAX_PRICE_USD = 0.15;
 
 /** The site the short trip link points at. */
@@ -24,9 +23,9 @@ export const SITE = "travel-ca8f9.web.app";
 
 /**
  * Makes the text a friend receives, as the sender writes it: the sender's
- * member name and the message, as a person would text it. The first text a
- * number gets from a trip also starts with one intro line (the trip, how to
- * answer, its link, how to opt out), which the preview leaves out.
+ * member name and the message, as a person would text it. Before a number's
+ * first message from a trip the sender sends a header text of its own (the
+ * trip, how to answer, how to opt out, its link), which the preview leaves out.
  *
  * Inputs: message — as typed (trimmed here); from — the sender's member name, when they have one.
  * Output: the text.
@@ -81,8 +80,8 @@ export interface TextResult {
 }
 
 export type SendOutcome =
-  | { ok: true; results: TextResult[]; textsToday: number }
-  /** The sender said no before sending anything: its reason ("daily_cap", "not_organizer", …). */
+  | { ok: true; results: TextResult[] }
+  /** The sender said no before sending anything: its reason ("not_member", "no_recipients", …). */
   | { ok: false; kind: "refused"; reason: string }
   /** No answer: the texts may or may not have gone. */
   | { ok: false; kind: "unknown"; reason: string }
@@ -95,15 +94,15 @@ export type SendOutcome =
  * numbers itself. A send is paid, so nothing here retries; the sheet
  * offers "Send again to failed" by hand, and the Feed never retries.
  *
- * Inputs: the trip, the message, the audience, and optionally the member
- * ids to text (the failed ones, for "Send again to failed").
+ * Inputs: the trip, the message, the audience, optionally the member ids
+ * to text (the failed ones, for "Send again to failed"), and the Feed line
+ * the text goes with, which the sender marks "texted" once a text went.
  * Output: each recipient's result and the trip's texts so far today, or
  * why nothing was sent, or "unknown" when no answer came back in 100 s.
  * Examples (checked against the deployed sender):
- *   an organizer, "all", two numbers saved → { ok: true, results: [{ memberId: "lc", status: "sent" }, …], textsToday: 1 }
- *   a sixth text the same day              → { ok: false, kind: "refused", reason: "daily_cap" }
+ *   an organizer, "all", two numbers saved → { ok: true, results: [{ memberId: "lc", status: "sent" }, …] }
  */
-export async function textCrew(tripId: string, message: string, audience: Audience, memberIds?: MemberId[]): Promise<SendOutcome> {
+export async function textCrew(tripId: string, message: string, audience: Audience, memberIds?: MemberId[], activityId?: string): Promise<SendOutcome> {
   if (!TEXTS_URL) return { ok: false, kind: "notSent", reason: "not_set_up" };
   const token = await idToken().catch(() => null);
   if (!token) return { ok: false, kind: "notSent", reason: "signed_out" };
@@ -112,7 +111,7 @@ export async function textCrew(tripId: string, message: string, audience: Audien
     response = await fetch(TEXTS_URL, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ tripId, message, audience, memberIds }),
+      body: JSON.stringify({ tripId, message, audience, memberIds, activityId }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
@@ -120,11 +119,11 @@ export async function textCrew(tripId: string, message: string, audience: Audien
     return navigator.onLine ? { ok: false, kind: "unknown", reason: "no_answer" } : { ok: false, kind: "notSent", reason: "no_connection" };
   }
   const answer = (await response.json().catch(() => null)) as
-    | { ok?: boolean; sent?: boolean; reason?: string; results?: TextResult[]; textsToday?: number }
+    | { ok?: boolean; sent?: boolean; reason?: string; results?: TextResult[] }
     | null;
   if (answer?.ok === true && Array.isArray(answer.results)) {
     // The sender's test mode (TEXTS_ONLY_TO) skips everyone else: they were never tried, so they are not shown.
-    return { ok: true, results: answer.results.filter((r) => r.reason !== "TEST_ONLY"), textsToday: answer.textsToday ?? 0 };
+    return { ok: true, results: answer.results.filter((r) => r.reason !== "TEST_ONLY") };
   }
   // The sender marks every refusal made before the first text with sent: false.
   if (answer?.ok === false && answer.sent === false && typeof answer.reason === "string") return { ok: false, kind: "refused", reason: answer.reason };
@@ -135,8 +134,6 @@ export async function textCrew(tripId: string, message: string, audience: Audien
 
 /** The sender's reasons for sending nothing, in the app's words. */
 const REFUSED: Record<string, string> = {
-  daily_cap: "This trip has sent its 5 texts for today. Try again tomorrow.",
-  too_many: `At most ${MAX_RECIPIENTS} people per text.`,
   not_member: "Only people on the trip can text the crew.",
   not_organizer: "Only an organizer can text the crew.",
   bad_token: "Your sign-in has expired. Reload the page and try again.",

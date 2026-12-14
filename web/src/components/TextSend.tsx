@@ -47,16 +47,14 @@ export function TextConfirm({ count, names, preview, sending, sendLabel, onSend,
 
 /**
  * The results of one send: a summary line, one row per person (Sent, Not
- * sent with AWS's reason in plain words, or Not confirmed), and the trip's
- * texts so far today; the caller's buttons follow.
+ * sent with AWS's reason in plain words, or Not confirmed); the caller's buttons follow.
  *
- * Inputs: results and textsToday from the sender; nameOf; children — the buttons.
+ * Inputs: results from the sender; nameOf; children — the buttons.
  * Output: the results view.
  * Examples (checked on the emulator): 2 sent, 1 refused STOP → "2 sent · 1 not sent", "Not sent · Replied STOP"
  */
-export function TextResults({ results, textsToday, nameOf, children }: {
+export function TextResults({ results, nameOf, children }: {
   results: TextResult[];
-  textsToday: number;
   nameOf: (id: string) => string;
   children: ReactNode;
 }) {
@@ -77,7 +75,6 @@ export function TextResults({ results, textsToday, nameOf, children }: {
           </li>
         ))}
       </ul>
-      <p className="cap">{textsToday} of 5 texts sent today</p>
       {children}
     </div>
   );

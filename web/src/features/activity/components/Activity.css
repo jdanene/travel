@@ -448,3 +448,9 @@ html.kb-open body { padding-bottom: calc(var(--kb-pad, 0px) + 2.5rem); }
   .tip-guide.leaving { transition: none; }
 }
 @keyframes tip-fade { from { opacity: 0; } }
+/* A post that also went out as texts: the megaphone, small and muted, after the time (status, not a control). */
+.row-texted { display: inline-flex; align-self: center; color: var(--mut); }
+.row-texted svg.i { width: 0.75rem; height: 0.75rem; }
+.msg-note { transition: opacity 300ms ease-out; }
+.msg-note.fading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .msg-note { transition: none; } }

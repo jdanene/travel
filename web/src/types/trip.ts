@@ -310,6 +310,8 @@ export interface ActivityEntry {
    * first saves and the rules refuse the second. Absent means 0.
    */
   rev?: number;
+  /** The post also went out as texts to the group (set by the texts sender, design exception 73). */
+  texted?: true;
   /** A GIF or sticker post: the picture's https address on KLIPY's media host (a post with a GIF needs no text). */
   gif?: string;
   /** The GIF's size in px, so the feed keeps its place before it loads. */

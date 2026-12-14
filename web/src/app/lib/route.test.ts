@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readRoute } from "./route";
+import { readRoute, readShortCode } from "./route";
 
 // The header examples of readRoute().
 describe("readRoute", () => {
@@ -37,5 +37,14 @@ describe("readRoute", () => {
 
   it("opens nothing for a trip id with other characters", () => {
     expect(readRoute("/trip/a%2Fb")).toBeNull();
+  });
+});
+
+describe("readShortCode", () => {
+  it("reads a short link's code and nothing else", () => {
+    expect(readShortCode("/t/ab3de")).toBe("ab3de");
+    expect(readShortCode("/t/ab3de/")).toBe("ab3de");
+    expect(readShortCode("/trip/abc")).toBeNull();
+    expect(readShortCode("/t/a.b")).toBeNull();
   });
 });

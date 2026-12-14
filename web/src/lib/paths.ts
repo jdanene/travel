@@ -97,11 +97,11 @@ export const customPlace = (tripId: string, placeId: string) => `trips/${tripId}
 /** One member's phone for trip texts: { e164, at }. Its own device writes it; an organizer reads them all. */
 export const phone = (tripId: string, memberId: string) => `tripSecrets/${tripId}/phones/${memberId}`;
 
-/** Every member's phone, for the organizer's "Text the crew" count. */
+/** Every member's phone, for the count of who a text reaches. */
 export const phones = (tripId: string) => `tripSecrets/${tripId}/phones`;
 
-/** The trip's text count for one day (yyyy-mm-dd, UTC); the sender (services/travel-texts) adds one per text sent. */
-export const textLog = (tripId: string, day: string) => `tripSecrets/${tripId}/textLog/${day}`;
+/** A trip's short link for texts: the code's trip id (design exception 73). */
+export const shortLink = (code: string) => `links/${code}`;
 
 /** One tag on one event; any member adds or removes it. */
 export const showTag = (tripId: string, showId: string, tag: string) => `trips/${tripId}/parties/showTags/${showId}/${tag}`;

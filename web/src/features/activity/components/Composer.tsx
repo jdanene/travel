@@ -13,6 +13,7 @@ import { MessagePicker } from "./Pickers";
 import { MarksField, type MarksHandle } from "../../../components/MarksField";
 import { cannotText } from "../lib/textWords";
 import { MAX_MESSAGE } from "../../../lib/texts";
+import { newActivityId } from "../../../lib/activity";
 import { ConfirmText, MegaphoneTip, sendText, TextLine, type GuideCalls, type Texting, type TextState } from "./FeedText";
 
 /** The line the bar is answering: its id, and who or what it answers ("KA", or an automatic line's words). */
@@ -29,7 +30,7 @@ interface ComposerProps {
    * reply mode; the words may be empty when there are pictures). The bar clears before this settles; a failure
    * brings the words back with the reason, unless the Feed keeps the whole message to try again (a message with pictures).
    */
-  onSend: (draft: Draft, pictures: Ready[]) => Promise<WriteResult>;
+  onSend: (draft: Draft, pictures: Ready[], lineId?: string) => Promise<WriteResult>;
   /** Sends a GIF or sticker from the emoji panel: a message, or in reply mode a reply. */
   onGif?: (item: KlipyItem) => Promise<WriteResult>;
   /** Reply mode: the line answered, or null for a plain message. */
@@ -200,8 +201,10 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
   // Posts what the bar holds, and with a confirmed Feed + text sends the text alongside, never waiting on it.
   const post = (text_?: { words: string; count: number }) => {
     if (!draft) return;
-    if (text_ && texting) sendText(texting, text_.words, text_.count, setTexted);
-    else setTexted(null);
+    // A post that also goes as texts gets its id here, so the sender can mark that line "texted" once a text went.
+    const lineId = text_ && texting ? newActivityId(texting.tripId) : undefined;
+    setTexted(null);
+    if (text_ && texting && lineId) sendText(texting, text_.words, lineId, setTexted);
     setTextOn(false);
     const kept = { text, question, options, emotes: emotes.current };
     const sent = replyTo ? [] : tray.take();
@@ -215,7 +218,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
     setMenu(false);
     setError(null);
     tray.clearError();
-    void onSend(draft, sent).then((result) => {
+    void onSend(draft, sent, lineId).then((result) => {
       if (result.ok) return;
       // Bring the words back only into an empty bar, so nothing typed since is lost.
       if (field.current && typed.current === "") {
@@ -377,6 +380,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             onChange={(words) => {
               setQuestion(words);
               if (error) setError(null);
+              setTexted(null);
             }}
             onSubmit={send}
           />
@@ -395,6 +399,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             onChange={(event) => {
               setText(event.target.value);
               if (error) setError(null);
+              setTexted(null);
             }}
             onKeyDown={onKeyDown}
             onBlur={(event) => {
@@ -445,7 +450,10 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
             className={`msg-icon msg-megaphone${textOn ? " on" : ""}`}
             aria-label={textOn ? "Text to the group: on" : "Send a text to the group"}
             aria-pressed={textOn}
-            onClick={() => setTextOn(!textOn)}
+            onClick={() => {
+              setTextOn(!textOn);
+              setTexted(null);
+            }}
             {...keepFocus}
           >
             <Icon name="megaphone" size={22} />
@@ -468,7 +476,7 @@ export function Composer({ placeholder, onSend, onGif, replyTo = null, onCancelR
       />
       {dragging && dropZone.current && createPortal(<DropTarget refusal={replyTo ? NO_PICTURES_IN_REPLY : tray.staged.length >= MAX_PICTURES ? TRAY_FULL : null} />, dropZone.current)}
       {noText && <p className="msg-note">{noText}</p>}
-      {texted && texting && <TextLine text={texted} nameOf={texting.nameOf} />}
+      {texted && texting && <TextLine text={texted} nameOf={texting.nameOf} onGone={() => setTexted(null)} />}
       {texting &&
         createPortal(
         <ConfirmText

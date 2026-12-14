@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Notice } from "../../../components/Notice";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults } from "../../../components/TextSend";
-import { MAX_MESSAGE, MAX_RECIPIENTS, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
+import { MAX_MESSAGE, readPhones, sendProblem, smsText, textCrew, type Audience, type SendOutcome, type TextResult } from "../../../lib/texts";
 import type { Member, MemberId } from "../../../types/trip";
 import { AUDIENCES, recipients } from "../lib/texts";
 import "./TextCrew.css";
@@ -18,7 +18,7 @@ type Step =
   | { name: "compose" }
   | { name: "confirm"; ids: MemberId[]; retry: boolean }
   | { name: "sending"; ids: MemberId[] }
-  | { name: "results"; results: TextResult[]; textsToday: number };
+  | { name: "results"; results: TextResult[] };
 
 /**
  * "Text the crew": the organizer's text link at the foot of the trip page,
@@ -63,13 +63,13 @@ export function TextCrew({ tripId, from, members }: TextCrewProps) {
   const review = (event: FormEvent) => {
     event.preventDefault();
     setProblem(null);
-    if (message.trim() && ids.length > 0 && ids.length <= MAX_RECIPIENTS) setStep({ name: "confirm", ids, retry: false });
+    if (message.trim() && ids.length > 0) setStep({ name: "confirm", ids, retry: false });
   };
 
   const send = async (targets: MemberId[], retry: boolean) => {
     setStep({ name: "sending", ids: targets });
     const outcome: SendOutcome = await textCrew(tripId, message.trim(), retry ? "all" : audience, retry ? targets : undefined);
-    if (outcome.ok) return setStep({ name: "results", results: outcome.results, textsToday: outcome.textsToday });
+    if (outcome.ok) return setStep({ name: "results", results: outcome.results });
     setStep({ name: "compose" });
     setProblem(sendProblem(outcome));
   };
@@ -118,7 +118,7 @@ export function TextCrew({ tripId, from, members }: TextCrewProps) {
               {reachLine(phones, ids.length)}
             </p>
             {problem && <Notice detail={problem.detail}>{problem.text}</Notice>}
-            <button type="submit" className="btn" disabled={!message.trim() || ids.length === 0 || ids.length > MAX_RECIPIENTS}>
+            <button type="submit" className="btn" disabled={!message.trim() || ids.length === 0}>
               Send
             </button>
           </form>
@@ -156,7 +156,6 @@ function reachLine(phones: Record<MemberId, unknown> | null | "failed", count: n
   if (phones === null) return "Counting numbers…";
   if (phones === "failed") return "Could not read the crew's numbers. Close the sheet and open it again.";
   if (count === 0) return "Nobody in this group has a number yet.";
-  if (count > MAX_RECIPIENTS) return `Goes to ${count} people. At most ${MAX_RECIPIENTS} per text: pick a smaller group.`;
   return `Goes to ${count} ${count === 1 ? "person" : "people"}.`;
 }
 
@@ -182,7 +181,7 @@ function Results({
 }) {
   const failed = step.results.filter((r) => r.status === "refused").map((r) => r.memberId);
   return (
-    <TextResults results={step.results} textsToday={step.textsToday} nameOf={nameOf}>
+    <TextResults results={step.results} nameOf={nameOf}>
       {failed.length > 0 && (
         <button type="button" className="btn" onClick={() => onRetry(failed)}>
           Send again to failed ({failed.length})

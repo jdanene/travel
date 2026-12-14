@@ -6,7 +6,6 @@
 import { DeleteOptedOutNumberCommand, DescribeOptedOutNumbersCommand, PinpointSMSVoiceV2Client, SendTextMessageCommand } from "@aws-sdk/client-pinpoint-sms-voice-v2";
 import { textCrew } from "./blast.mjs";
 import { verifyIdToken } from "./token.mjs";
-import { handleReply, readInbound } from "./replies.mjs";
 import { adminDatabase } from "./server.mjs";
 import { optCall } from "./optout.mjs";
 
@@ -72,8 +71,9 @@ async function sendOne(e164, text) {
  *   POST with no token                         → 401 { ok: false, sent: false, reason: "bad_token" }
  */
 export async function handler(event) {
-  // A friend's reply by text, through the SNS topic of the number's two-way SMS (replies.mjs).
-  if (Array.isArray(event?.Records) && event.Records[0]?.EventSource === "aws:sns") return replies(event.Records);
+  // Texts that come in (an SNS topic may still call): not posted or passed on (owner: "the normal thing": STOP opts
+  // out, and people message everyone in the app). Logged as a count only.
+  if (Array.isArray(event?.Records) && event.Records[0]?.EventSource === "aws:sns") return console.log(JSON.stringify({ inbound: event.Records.length }));
   const method = event?.requestContext?.http?.method ?? "GET";
   const origin = event?.headers?.origin;
   const cors = origin && ORIGINS.test(origin)
@@ -102,24 +102,9 @@ export async function handler(event) {
   return reply(result.status, result.body);
 }
 
-/** Admin database access for replies; null while FIREBASE_SA_JSON is not set. */
+/** Admin database access (FIREBASE_SA_JSON): who has had the header, short links, and "texted" marks; null while unset. */
 const admin = adminDatabase(process.env.FIREBASE_SA_JSON ?? "", fetch);
 
-/**
- * Handles incoming texts, one SNS record at a time. Without a service
- * account it does nothing and says so in the log.
- * Inputs: records — SNS event records. Output: nothing (SNS ignores it).
- * Examples (replies.test.mjs covers handleReply): FIREBASE_SA_JSON unset → logs { reply: "no_credential" }
- */
-async function replies(records) {
-  const log = (line) => console.log(JSON.stringify(line));
-  if (!admin) return log({ reply: "no_credential", records: records.length });
-  for (const record of records) {
-    const inbound = readInbound(record);
-    if (!inbound) log({ reply: "unreadable" });
-    else await handleReply(inbound, { db: admin, send: sendOne, onlyTo: ONLY_TO, log });
-  }
-}
 
 /** The number's opt-out list (its ARN; deploy.sh reads it from the number), where a reply of STOP lands. */
 const OPT_OUT_LIST = process.env.SMS_OPT_OUT_LIST ?? "";

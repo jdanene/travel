@@ -255,11 +255,11 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
       setUnsaved((before) => new Map(before).set(id, { entry, pictures }));
     });
   };
-  const postPictures = (draft: Draft, ready: Ready[]) => {
+  const postPictures = (draft: Draft, ready: Ready[], lineId = newActivityId(tripId)) => {
     const pictures = ready.map((picture): Picture => ({ id: newMediaId(tripId), url: picture.url, width: picture.width, height: picture.height }));
     // This phone draws its own pictures from these copies, before the server has them, and never downloads them back.
     pictures.forEach((picture) => keepPicture(tripId, picture.id, picture.url));
-    sendWithPictures(newActivityId(tripId), draft, pictures);
+    sendWithPictures(lineId, draft, pictures);
   };
   const forget = (id: string) =>
     setUnsaved((before) => {
@@ -446,11 +446,11 @@ export function Activity({ tripId, entries, votes, replies, reactions, memberId,
         onCancelReply={() => setReplyTo(null)}
         texting={textingFull}
         tip={tip}
-        onSend={(draft: Draft, pictures: Ready[]) => {
+        onSend={(draft: Draft, pictures: Ready[], lineId?: string) => {
           if (replyTo) return sendReply(draft.text);
-          if (pictures.length === 0) return send((id) => post(tripId, id, memberId, draft));
+          if (pictures.length === 0) return send((id) => post(tripId, id, memberId, draft), lineId);
           // The Feed keeps a message with pictures that did not save, so the bar has nothing to bring back.
-          postPictures(draft, pictures);
+          postPictures(draft, pictures, lineId);
           return Promise.resolve({ ok: true } as const);
         }}
         onGif={(item: KlipyItem) => (replyTo ? sendReply(item.full) : send((id) => postGif(tripId, id, memberId, item.full)))}

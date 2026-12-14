@@ -1,14 +1,14 @@
-// "Text the crew": who gets a text, the cap, and the send itself. The
+// "Text the crew": who gets a text, and the send itself. The
 // handler (handler.mjs) gives it the caller's token and the real fetch and
 // SMS client; the tests give it fakes. The app's sheet keeps copies of
 // smsText and recipients (web/src/features/crew/lib/texts.ts) to draw the
 // preview and the count; these are the ones that decide.
 
+import { shortLink } from "./links.mjs";
+
 export const DATABASE_URL = "https://travel-ca8f9-default-rtdb.firebaseio.com";
 export const SITE = "travel-ca8f9.web.app";
 export const MAX_MESSAGE = 300;
-export const MAX_RECIPIENTS = 30;
-export const MAX_TEXTS_PER_DAY = 5;
 /** The sender stops starting new texts after this long, so the Lambda (120 s) always answers. */
 export const SEND_BUDGET_MS = 90_000;
 
@@ -24,47 +24,96 @@ const AUDIENCES = ["all", "in", "maybe"];
  * Inputs: body — the parsed JSON body.
  * Output: { ok: true, tripId, message (trimmed), audience, memberIds (or null) } or { ok: false }.
  * Examples (blast.test.mjs):
- *   { tripId: "t1", message: " Hi ", audience: "in" } → { ok: true, tripId: "t1", message: "Hi", audience: "in", memberIds: null }
+ *   { tripId: "t1", message: " Hi ", audience: "in" } → { ok: true, tripId: "t1", message: "Hi", audience: "in", memberIds: null, activityId: null }
  *   { tripId: "t1", message: "x".repeat(301), audience: "all" } → { ok: false }
  */
 export function readRequest(body) {
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   const memberIds = body?.memberIds;
   const idsOk = memberIds === undefined || memberIds === null ||
-    (Array.isArray(memberIds) && memberIds.length <= MAX_RECIPIENTS && memberIds.every((id) => typeof id === "string" && MEMBER_ID.test(id)));
-  if (!TRIP_ID.test(body?.tripId ?? "") || !message || message.length > MAX_MESSAGE || !AUDIENCES.includes(body?.audience) || !idsOk) {
+    (Array.isArray(memberIds) && memberIds.every((id) => typeof id === "string" && MEMBER_ID.test(id)));
+  const activityId = body?.activityId ?? null;
+  const lineOk = activityId === null || (typeof activityId === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(activityId));
+  if (!TRIP_ID.test(body?.tripId ?? "") || !message || message.length > MAX_MESSAGE || !AUDIENCES.includes(body?.audience) || !idsOk || !lineOk) {
     return { ok: false };
   }
-  return { ok: true, tripId: body.tripId, message, audience: body.audience, memberIds: memberIds ?? null };
+  return { ok: true, tripId: body.tripId, message, audience: body.audience, memberIds: memberIds ?? null, activityId };
 }
 
 /**
  * The text a friend receives, as a person would write it (owner, 14 Dec
  * 2026: "if its the first text we should have a header otherwise no", "it
- * should try to look natural"): the sender's name and the message. The
- * first text a number gets from a trip starts with one plain line that
- * says what it is, how to answer, the trip's link, and how to opt out.
- * Inputs: tripName, message (trimmed), tripId, from (the sender's member
- *   name, optional), intro (true for a number this trip has not texted yet).
+ * should try to look natural"): the sender's name and the message.
+ * Inputs: message (trimmed), from (the sender's member name, optional).
  * Output: the text.
  * Examples (blast.test.mjs):
- *   smsText("Bali", "Flights are booked!", "t1", "Olga")       → "Olga: Flights are booked!"
- *   smsText("Bali", "Flights are booked!", "t1", "Olga", true) → "Bali trip group text. Reply here to message everyone. travel-ca8f9.web.app/trip/t1 Reply STOP to opt out.\nOlga: Flights are booked!"
- *   smsText("Bali", "Flights are booked!", "t1")               → "Flights are booked!"
+ *   smsText("Flights are booked!", "Olga") → "Olga: Flights are booked!"
+ *   smsText("Flights are booked!")         → "Flights are booked!"
  */
-export function smsText(tripName, message, tripId, from, intro = false) {
-  const line = from ? `${from}: ${message}` : message;
-  return intro ? `${tripName} trip group text. Reply here to message everyone. ${SITE}/trip/${tripId} Reply STOP to opt out.\n${line}` : line;
+export function smsText(message, from) {
+  return from ? `${from}: ${message}` : message;
+}
+
+/** GSM-7's basic characters: a text made only of these is 160 characters a part, not 70. */
+const GSM7 = new Set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà");
+const NEAR = { "·": "&", "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"' };
+
+/**
+ * The trip's name in GSM-7 only, for the header: "·" becomes "&", dashes
+ * and curly quotes their plain forms, anything else outside GSM-7 goes.
+ * The member's own words are never changed.
+ * Inputs: name. Output: the name, spaces tidied.
+ * Example (blast.test.mjs): gsmName("Bali · Koh Phangan 🌴") → "Bali & Koh Phangan"
+ */
+export function gsmName(name) {
+  return [...name].map((c) => (GSM7.has(c) ? c : (NEAR[c] ?? ""))).join("").replace(/\s+/g, " ").trim();
 }
 
 /**
- * Remembers who has had a trip's intro, after a text to them was sent, so
- * later texts go without it. Only the sender's service account writes
+ * The header a number gets, as a text of its own, before its first message
+ * from a trip (owner: "should be two texts basically the header then the
+ * actual", "Use the app to message everyone, not reply here, with a huge
+ * link"). It comes from a toll-free number the phone may flag, so it says
+ * first whose it is, then what the number is for, the one action, and the
+ * way out; it fits one 160-character GSM-7 part with the short link: a long
+ * trip name is cut at a word to fit.
+ * Inputs: tripName; link — the trip's short link (links.mjs).
+ * Output: the text.
+ * Example (blast.test.mjs): introText("Bali · Koh Phangan", "travel-ca8f9.web.app/t/abcde")
+ *   → "Bali & Koh Phangan trip: texts from your crew come from this number. Open the trip to message everyone: travel-ca8f9.web.app/t/abcde Reply STOP to opt out."
+ */
+export function introText(tripName, link) {
+  const rest = ` trip: texts from your crew come from this number. Open the trip to message everyone: ${link} Reply STOP to opt out.`;
+  let name = gsmName(tripName) || "Our";
+  while (name.length + rest.length > 160 && name.includes(" ")) name = name.slice(0, name.lastIndexOf(" "));
+  if (name.length + rest.length > 160) name = name.slice(0, Math.max(1, 160 - rest.length));
+  return name + rest;
+}
+
+/**
+ * Sends one person their text: first the header when they have not had
+ * it, then, only once the header was sent, the message. A header that was
+ * refused or not confirmed stops there, and its result is the person's.
+ * Inputs: send (e164, text → result); e164; header — introText's text, or null; message.
+ * Output: { result, introduced } — introduced is true when the header went.
+ * Examples (blast.test.mjs): a first text → two sends, header then message; a refused header → one send, the refusal
+ */
+export async function sendWithHeader(send, e164, header, message) {
+  if (header) {
+    const first = await send(e164, header);
+    if (first?.status !== "sent") return { result: first, introduced: false };
+  }
+  return { result: await send(e164, message), introduced: header !== null };
+}
+
+/**
+ * Remembers who has had a trip's header text, once it was sent, so later
+ * texts go without it. Only the sender's service account writes
  * tripSecrets/{trip}/introduced (no rule lets a page write it). A failed
  * write is let go: that number gets the intro again next time.
  * Inputs: admin — server.mjs's client, or null (then nothing is kept); tripId; ids — members just introduced.
  * Output: nothing.
- * Examples (blast.test.mjs): RB's first text sent → tripSecrets/t1/introduced/rb = true
+ * Examples (blast.test.mjs): RB's header sent → tripSecrets/t1/introduced/rb = true
  */
 export async function markIntroduced(admin, tripId, ids) {
   if (!admin) return;
@@ -91,26 +140,26 @@ export function recipients(audience, phones, members, memberIds) {
 }
 
 /**
- * The cap check: the day's next count, or no when the trip has sent its
- * five texts today.
- *
- * Inputs: log — the day's stored { texts } or null.
- * Output: { ok: true, texts } with the count after this send, or { ok: false }.
- * Examples (blast.test.mjs):
- *   nextCount(null)          → { ok: true, texts: 1 }
- *   nextCount({ texts: 4 })  → { ok: true, texts: 5 }
- *   nextCount({ texts: 5 })  → { ok: false }
+ * Marks the Feed post a text went with, once at least one text was sent,
+ * so the Feed shows its small megaphone (owner: "use HCI to show which
+ * texts are sent to the group vs not"). Only the service account writes
+ * `texted`; it writes only on a post that is there, as the post's own
+ * write replaces the whole line.
+ * Inputs: admin, or null (then nothing is marked); tripId; activityId, or null; results.
+ * Output: nothing; a failed read or write leaves the post unmarked.
+ * Examples (blast.test.mjs): one text sent for post p1 → trips/t1/activity/p1/texted = true; none sent → no mark
  */
-export function nextCount(log) {
-  const texts = typeof log?.texts === "number" ? log.texts : 0;
-  return texts >= MAX_TEXTS_PER_DAY ? { ok: false } : { ok: true, texts: texts + 1 };
+export async function markTexted(admin, tripId, activityId, results) {
+  if (!admin || !activityId || !results.some((r) => r.status === "sent")) return;
+  const line = await admin.get(`trips/${tripId}/activity/${activityId}/kind`);
+  if (line.ok && typeof line.value === "string") await admin.put(`trips/${tripId}/activity/${activityId}/texted`, true);
 }
 
 /**
  * Runs one "Text the crew" from start to end: checks the token, checks the
  * caller is a member (a device record) or an organizer of the trip, reads the trip's name, replies and
  * numbers with the caller's own token (the database rules decide what it
- * may read), counts the send against today's cap, then sends one text per
+ * may read), then sends one text per
  * person, one after another. A send is paid, so nothing retries: each
  * person's result goes back to the caller, who may press "Send again to
  * failed". It logs counts and reason codes only: no message, no number,
@@ -123,13 +172,12 @@ export function nextCount(log) {
  *   (server.mjs's client, or null: it reads and keeps who has had the
  *   intro; without it every text carries the intro).
  * Output: { status, body }. Every refusal before the first text has
- *   sent: false: 400 bad_request / no_recipients / too_many, 401 bad_token,
- *   403 not_member, 429 daily_cap, 502 db_failed. Otherwise 200
- *   { ok: true, results: [{ memberId, status, reason? }], textsToday }.
+ *   sent: false: 400 bad_request / no_recipients, 401 bad_token,
+ *   403 not_member, 502 db_failed. Otherwise 200
+ *   { ok: true, results: [{ memberId, status, reason? }] }.
  * Examples (blast.test.mjs, with a fake database and a fake send):
- *   a member, 2 numbers, the second refused       → 200; results sent, refused DESTINATION_PHONE_NUMBER_OPTED_OUT; textsToday 1
+ *   a member, 2 numbers, the second refused       → 200; results sent, refused DESTINATION_PHONE_NUMBER_OPTED_OUT
  *   a device that has not joined                 → 403 not_member; nothing sent
- *   the sixth send of the day                    → 429 daily_cap; nothing sent
  */
 export async function textCrew({ token, body }, deps) {
   const { verify, fetchFn, send, now = Date.now, log = () => {}, onlyTo = [], admin = null } = deps;
@@ -158,13 +206,7 @@ export async function textCrew({ token, body }, deps) {
 
   const ids = recipients(request.audience, phones.value, members.value, request.memberIds);
   if (ids.length === 0) return refuse(400, "no_recipients");
-  if (ids.length > MAX_RECIPIENTS) return refuse(400, "too_many");
 
-  const counted = await countUp(db, `tripSecrets/${t}/textLog/${new Date(now()).toISOString().slice(0, 10)}`, now);
-  if (!counted.ok) {
-    log({ refused: counted.reason });
-    return refuse(counted.reason === "daily_cap" ? 429 : 502, counted.reason);
-  }
 
   const from = typeof device.value === "string" ? members.value?.[device.value]?.name : undefined;
   const tripName = typeof name.value === "string" ? name.value : "Our";
@@ -173,49 +215,36 @@ export async function textCrew({ token, body }, deps) {
   const introduced = known.ok ? (known.value ?? {}) : {};
   const started = now();
   const results = [];
+  const fresh = [];
+  let link = null;
   for (const id of ids) {
     const e164 = phones.value[id]?.e164;
     if (typeof e164 !== "string" || !E164.test(e164)) results.push({ memberId: id, status: "refused", reason: "NO_NUMBER" });
     else if (onlyTo.length > 0 && !onlyTo.includes(e164)) results.push({ memberId: id, status: "refused", reason: "TEST_ONLY" });
     else if (now() - started > SEND_BUDGET_MS) results.push({ memberId: id, status: "refused", reason: "TIME_UP" });
-    else results.push({ memberId: id, ...(await send(e164, smsText(tripName, request.message, t, signed, introduced[id] !== true))) });
+    else {
+      const header = introduced[id] === true ? null : introText(tripName, (link ??= await shortLink(admin, t)));
+      const sent = await sendWithHeader(send, e164, header, smsText(request.message, signed));
+      if (sent.introduced) fresh.push(id);
+      results.push({ memberId: id, ...sent.result });
+    }
   }
-  await markIntroduced(admin, t, results.filter((r) => r.status === "sent" && introduced[r.memberId] !== true).map((r) => r.memberId));
+  await markIntroduced(admin, t, fresh);
+  await markTexted(admin, t, request.activityId, results);
   log({
     texts: results.length,
     sent: results.filter((r) => r.status === "sent").length,
     refused: results.filter((r) => r.status === "refused").map((r) => r.reason),
     unconfirmed: results.filter((r) => r.status === "unconfirmed").length,
   });
-  return { status: 200, body: { ok: true, results, textsToday: counted.texts } };
-}
-
-/**
- * Adds one to the day's count with a compare-and-set, so two callers
- * pressing Send at once cannot both take the last slot. A lost race reads
- * again, three tries at most (nothing is paid yet).
- * Inputs: db, the day's path, the clock.
- * Output: { ok: true, texts } or { ok: false, reason: "daily_cap" | "db_failed" }.
- * Examples (blast.test.mjs): see textCrew.
- */
-async function countUp(db, path, now) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const current = await db.getWithTag(path);
-    if (!current.ok) return { ok: false, reason: "db_failed" };
-    const next = nextCount(current.value);
-    if (!next.ok) return { ok: false, reason: "daily_cap" };
-    const put = await db.putIfTag(path, { texts: next.texts, at: now() }, current.etag);
-    if (put === "ok") return { ok: true, texts: next.texts };
-    if (put !== "conflict") return { ok: false, reason: "db_failed" };
-  }
-  return { ok: false, reason: "db_failed" };
+  return { status: 200, body: { ok: true, results } };
 }
 
 /**
  * The Realtime Database's REST API with the caller's ID token (auth=), so
  * the database rules apply to the sender exactly as to the caller's page.
  * Each call has 5 seconds and no retry.
- * Inputs: fetchFn, token. Output: get, getWithTag and putIfTag.
+ * Inputs: fetchFn, token. Output: get.
  * Examples: see textCrew.
  */
 export function database(fetchFn, token) {
@@ -232,16 +261,6 @@ export function database(fetchFn, token) {
       const response = await call(path);
       if (!response?.ok) return { ok: false };
       return { ok: true, value: await response.json().catch(() => null) };
-    },
-    async getWithTag(path) {
-      const response = await call(path, { headers: { "X-Firebase-ETag": "true" } });
-      if (!response?.ok) return { ok: false };
-      return { ok: true, value: await response.json().catch(() => null), etag: response.headers.get("etag") };
-    },
-    async putIfTag(path, value, etag) {
-      const response = await call(path, { method: "PUT", headers: { "if-match": etag ?? "" }, body: JSON.stringify(value) });
-      if (response?.ok) return "ok";
-      return response?.status === 412 ? "conflict" : "failed";
     },
   };
 }

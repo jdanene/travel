@@ -59,3 +59,14 @@ export function readRoute(pathname: string): Route | null {
   if (id === undefined) return { page: "events", tripId };
   return SHOW_ID.test(id) ? { page: "event", tripId, showId: id } : null;
 }
+
+/**
+ * Reads a trip's short link from texts, /t/<code> (design exception 73;
+ * owner, 14 Dec 2026: "with a huge link"). The code is made by the sender
+ * (services/travel-texts/links.mjs): 5 letters and digits.
+ * Inputs: pathname. Output: the code, or null for any other path.
+ * Examples (route.test.ts): "/t/ab3de" → "ab3de"; "/t/ab3de/" → "ab3de"; "/trip/abc" → null; "/t/a.b" → null
+ */
+export function readShortCode(pathname: string): string | null {
+  return /^\/t\/([a-z0-9]{4,8})\/?$/.exec(pathname)?.[1] ?? null;
+}
