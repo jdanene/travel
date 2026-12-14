@@ -83,7 +83,7 @@ role="arn:aws:iam::$account:role/$NAME"
 settings="--runtime nodejs22.x --handler handler.handler --timeout 120 --memory-size 256 --role $role"
 # Test mode: local/texts.env (git-ignored) may set TEXTS_ONLY_TO=+1…,+1… so only those numbers get texts.
 TEXTS_ONLY_TO=""
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd ../.. && pwd)  # line 21 already moved into this script's folder
 if [ -f "$root/local/texts.env" ]; then . "$root/local/texts.env"; fi
 case "$TEXTS_ONLY_TO" in *[!+0-9,]*) echo "TEXTS_ONLY_TO takes E.164 numbers and commas only" >&2; exit 1;; esac
 # Replies by text (replies.mjs) need a Firebase service account: local/firebase-sa.json (git-ignored), if present.
