@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "../../../components/Icon";
 import { Sheet } from "../../../components/Sheet";
 import { TextConfirm, TextResults, tally } from "../../../components/TextSend";
 import { COVERED_ATTRIBUTE, covered } from "../../../lib/shown";
@@ -36,7 +37,7 @@ export function WhereChoice({ where, onWhere }: { where: Where; onWhere: (where:
     <div className="msg-where" role="radiogroup" aria-label="Where it goes">
       {(["feed", "text"] as const).map((side) => (
         <button key={side} type="button" role="radio" aria-checked={where === side} onClick={() => onWhere(side)} onPointerDown={keepFocus} onMouseDown={keepFocus}>
-          {side === "feed" ? "Feed only" : "Feed + text"}
+          {side === "feed" ? "Feed only" : <><Icon name="megaphone" size={14} />Feed + text</>}
         </button>
       ))}
     </div>
@@ -158,21 +159,25 @@ export function TextLine({ text, nameOf }: { text: TextState; nameOf: (id: strin
 
 /** How long the bar stands in sight before the tip comes up. */
 const BEAT_MS = 1200;
+/** How long the tip takes to fade out; it unmounts after. */
+const LEAVE_MS = 140;
 
 /**
  * The mic tip (design exception 74; owner, 14 Dec 2026: "its only for the
- * micropghone dude"): a small callout over the bar's mic, pointing at it,
- * the first time a member has the bar on screen. "Got it", a tap on the
- * mic, Escape and a tap outside all close it and count as seen. It waits
- * while the splash covers the page, another sheet is open, or the bar is
- * off screen, and it never covers the field.
+ * micropghone dude"): a small frosted card over the bar's mic, its caret on
+ * the mic's centre, the first time a member has the bar on screen. "Got
+ * it", a tap on the mic, Escape and a tap outside all close it and count as
+ * seen. It waits while the splash covers the page, another sheet is open,
+ * or the bar is off screen, and it never covers the field. While it shows,
+ * the mic wears its hover tint, so the eye finds the control it names.
  *
  * Inputs: mic — the mic button; texting — adds the Feed + text line; onSeen.
- * Output: the callout while it shows.
+ * Output: the card while it shows.
  * Examples (checked on the emulator at 390 px and 1650 px): a new member scrolls to the Feed → "Talk instead of typing" over the mic
  */
 export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElement>; texting: boolean; onSeen: () => void }) {
   const [closed, setClosed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const clear = useClearMoment(mic, !closed);
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ bottom: number; right: number; arrow: number } | null>(null);
@@ -180,25 +185,41 @@ export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElem
   const seen = useRef(onSeen);
   seen.current = onSeen;
   const close = () => {
-    setClosed(true);
+    if (leaving) return;
+    setLeaving(true);
     seen.current();
   };
 
-  // Above the mic, its right edge in line with the bar's, the pointer over the mic's centre.
+  useEffect(() => {
+    if (!leaving) return;
+    const gone = window.setTimeout(() => setClosed(true), LEAVE_MS);
+    return () => window.clearTimeout(gone);
+  }, [leaving]);
+
+  // Above the mic, its right edge in line with the bar's, the caret over the mic's centre; again whenever the bar grows.
   useLayoutEffect(() => {
     if (!show) return;
+    const button = mic.current;
+    const bar = button?.closest(".msg-bar");
+    if (!button || !bar) return;
     const fit = () => {
-      const button = mic.current;
-      const form = button?.closest("form");
-      if (!button || !form) return;
+      const form = button.closest("form");
+      if (!form) return;
       const b = button.getBoundingClientRect();
       const f = form.getBoundingClientRect();
-      const bar = button.closest(".msg-bar")!.getBoundingClientRect();
-      setPlace({ bottom: f.bottom - bar.top + 10, right: f.right - bar.right, arrow: bar.right - (b.left + b.width / 2) });
+      const r = bar.getBoundingClientRect();
+      setPlace({ bottom: f.bottom - r.top + 12, right: f.right - r.right, arrow: r.right - (b.left + b.width / 2) });
     };
     fit();
+    const grow = new ResizeObserver(fit);
+    grow.observe(bar);
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    button.classList.add("tipped");
+    return () => {
+      grow.disconnect();
+      window.removeEventListener("resize", fit);
+      button.classList.remove("tipped");
+    };
   }, [show, mic]);
 
   useEffect(() => {
@@ -216,11 +237,23 @@ export function MicTip({ mic, texting, onSeen }: { mic: RefObject<HTMLButtonElem
 
   if (!show || !place) return null;
   return (
-    <div ref={box} className="mic-tip" role="dialog" aria-modal="false" aria-labelledby="mic-tip-title" style={{ bottom: place.bottom, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}>
-      <p id="mic-tip-title" className="mic-tip-title">Talk instead of typing</p>
-      <p>Tap the mic, speak, and fix the words before you send.</p>
-      {texting && <p>Choose Feed only, or Feed + text to text the crew too.</p>}
-      <button type="button" className="btn" onClick={close}>
+    <div
+      ref={box}
+      className={`mic-tip${leaving ? " leaving" : ""}`}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="mic-tip-title"
+      style={{ bottom: place.bottom, right: place.right, ["--arrow" as string]: `${place.arrow}px` }}
+    >
+      <span className="mic-tip-icon">
+        <Icon name="megaphone" size={16} />
+      </span>
+      <div className="mic-tip-words">
+        <p id="mic-tip-title" className="mic-tip-title">Talk instead of typing</p>
+        <p>Tap the mic and speak. Fix the words, then send.</p>
+        {texting && <p>Pick Feed + text to text the crew too.</p>}
+      </div>
+      <button type="button" className="mic-tip-ok" onClick={close}>
         Got it
       </button>
     </div>
