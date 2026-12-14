@@ -2,12 +2,15 @@ import dataUrl from "emoji-picker-element-data/en/emojibase/data.json?url";
 import { emoteUrl, GROUPS, loadGroups, readySearch, recentChoices, twemojiUrl } from "./emoji";
 import { warmOrder } from "./emojiSet";
 import { warmEmotes } from "./emotes";
+import { klipyCategories, klipyItems, klipyOn, type KlipyKind } from "./klipy";
 
 /**
  * Readies the emoji panel before anyone taps it (owner, 25 Nov 2026:
  * "everything should be loaded at the splash"). The splash runs it while
  * it plays (app/prewarmEmoji.ts), and the trip page runs it at its first
- * idle moment, for a friend who came straight to the trip.
+ * idle moment, for a friend who came straight to the trip. The trip page
+ * readies the GIF and sticker tabs too (owner, 13 Dec 2026: "gifs should
+ * preload as well similar to how the emojis do").
  */
 
 /** Pictures fetched at once (each under 1 KB compressed, at low priority): enough to hide the link's delay, few enough to leave room for the page's own loads. */
@@ -16,8 +19,16 @@ const AT_ONCE = 16;
 const GIVE_UP_AFTER = 3;
 /** This device fetched every grid picture for this emoji file (the pictures are cached for a year, by name). */
 const DONE = "travel.feed.emojiWarm";
+/** Category pictures fetched per kind: the tiles a GIF or sticker tab shows before any scroll. */
+const GIF_TILES = 12;
 
 let running: Promise<void> | null = null;
+let gifsRunning: Promise<void> | null = null;
+/** Resolves once the emoji panel's first screen is fetched, or its warm-up ended without it; the GIF warm-up waits for it. */
+let firstScreenFetched: () => void = () => undefined;
+const emojiFirstScreen = new Promise<void>((done) => {
+  firstScreenFetched = done;
+});
 
 /**
  * Fetches what the emoji panel shows into the browser's cache, most needed
@@ -39,13 +50,60 @@ let running: Promise<void> | null = null;
  *   the link drops mid-way       → a few failed fetches, then it stops
  */
 export function warmEmojiPanel(): Promise<void> {
-  running ??= warmUp().catch(() => undefined);
+  running ??= warmUp()
+    .catch(() => undefined)
+    .finally(firstScreenFetched);
   return running;
 }
 
-async function warmUp(): Promise<void> {
+/**
+ * Readies the panel's GIFs and Stickers tabs, so each opens on its tiles
+ * drawn. Once per page, after the emoji panel's first screen, it asks
+ * KLIPY for each kind's categories and first trending page (four calls,
+ * kept by lib/klipy.ts for the page's life, so an opened tab shares them
+ * and asks nothing again), then fetches the first twelve category
+ * pictures of each kind at low priority. Only the trip page runs it: a
+ * splash on its own leaves its page, and KLIPY's answers with it.
+ * Offline, or in a build with no KLIPY key, it does nothing; on Save-Data
+ * or a 2g link it asks for the lists only. Every failure is silent: the
+ * tab asks again when opened and shows its own "Try again".
+ *
+ * Inputs: none. Output: resolves when done; never rejects.
+ * Examples (checked in Chrome on the emulator):
+ *   the trip page, then GIFs → the tiles drawn at once, no KLIPY call on opening
+ *   offline                  → no call; GIFs says "GIFs didn't load." as before
+ */
+export function warmGifPanel(): Promise<void> {
+  gifsRunning ??= warmGifs().catch(() => undefined);
+  return gifsRunning;
+}
+
+async function warmGifs(): Promise<void> {
+  if (!klipyOn || !navigator.onLine) return;
+  void warmEmojiPanel();
+  await emojiFirstScreen;
+  const kinds: KlipyKind[] = ["gifs", "stickers"];
+  const tiles = await Promise.all(
+    kinds.map((kind) => {
+      klipyItems(kind, "", 1).catch(() => undefined);
+      return klipyCategories(kind).catch(() => []);
+    }),
+  );
+  if (leanLink()) return;
+  await new Fetcher().all(
+    tiles.flatMap((list) => list.slice(0, GIF_TILES).map((tile) => tile.preview)),
+    true,
+  );
+}
+
+/** True on Save-Data or a 2g link, where the warm-ups fetch only what a first screen needs. */
+function leanLink(): boolean {
   const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  const lean = !!net && (net.saveData === true || /2g/.test(net.effectiveType ?? ""));
+  return !!net && (net.saveData === true || /2g/.test(net.effectiveType ?? ""));
+}
+
+async function warmUp(): Promise<void> {
+  const lean = leanLink();
   if (!navigator.onLine) return;
   // 7TV first, as it is the slowest to answer (or read from the device); its pictures wait for the first screen.
   const row = lean ? null : warmEmotes();
@@ -65,6 +123,7 @@ async function warmUp(): Promise<void> {
   );
   const fetcher = new Fetcher();
   if (!done) await fetcher.all(first.map(twemojiUrl));
+  firstScreenFetched();
   if (!row) return;
   // 7TV's row and the search index side by side: one waits on 7TV, the other on this device's storage.
   await Promise.all([
@@ -94,7 +153,7 @@ class Fetcher {
    * through so the browser keeps it. An answer like 404 is fine (that file
    * is missing, not the connection); a failed fetch counts, and after three
    * nothing more is fetched.
-   * Inputs: the addresses; whether they are another site's (7TV's CDN), fetched as an <img> would, with no referrer.
+   * Inputs: the addresses; whether they are another site's (7TV's or KLIPY's CDN), fetched as an <img> would, with no referrer.
    * Output: resolves when all are done or skipped.
    * Examples (checked in Chrome): 100 Twemoji files → 100 requests, 16 in flight at most
    */
