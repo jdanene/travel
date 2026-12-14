@@ -134,6 +134,21 @@ export function rename(tripId: string, memberId: MemberId, name: string): Promis
   return write({ [paths.memberField(tripId, memberId, "name")]: name });
 }
 
+/**
+ * Remembers that a member closed the first-visit guide (design exception
+ * 74), on their record, so no phone of theirs shows it again. Only the
+ * member's own device may write it.
+ * Inputs: the trip and the member.
+ * Output: the write result. With no connection the write waits and lands
+ * when it is back; the trip listener sees it at once.
+ * Examples (checked on the emulator):
+ *   RB taps "Got it"            → members/rb/seenGuide = true; RB's laptop opens the trip with no guide
+ *   rules from before it        → { ok: false, reason: "refused" }; the page keeps the guide closed on this phone only
+ */
+export function markGuideSeen(tripId: string, memberId: MemberId): Promise<WriteResult> {
+  return write({ [paths.memberField(tripId, memberId, "seenGuide")]: true });
+}
+
 const KEY_STORE = "organizerKey";
 
 /**

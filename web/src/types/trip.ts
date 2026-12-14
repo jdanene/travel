@@ -39,6 +39,8 @@ export interface Member {
   at: number;
   /** The member's own photo: a 160 px JPEG data URL; absent means initials. */
   photo?: string;
+  /** The member closed the first-visit guide, on any phone (design exception 74); absent means not yet. */
+  seenGuide?: true;
 }
 
 export interface Crew {

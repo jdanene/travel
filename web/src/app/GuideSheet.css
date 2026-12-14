@@ -1,0 +1,9 @@
+/* The first-visit guide (exception 74): what a friend can do, as a two-column list of names and one line each, in the
+   sheet's own look (components/Sheet.css). The names read like the module buttons' names; the lines are plain text. */
+.guide { display: grid; grid-template-columns: max-content 1fr; gap: 0.75rem 1rem; margin: 0.5rem 0 1.5rem; font-size: 0.9375rem; line-height: 1.4; }
+.guide > div { display: contents; }
+.guide dt { font-weight: 700; color: var(--ink); }
+.guide dd { color: var(--ink2); }
+@media (min-width: 900px) {
+  .guide { gap: 0.875rem 1.5rem; font-size: 1rem; }
+}

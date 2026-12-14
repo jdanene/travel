@@ -37,6 +37,7 @@ import type { ActivityEntry, Trip } from "../types/trip";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventCheck } from "./CheckEvents";
 import { CrewSheet, CrewTitle } from "./CrewBlock";
+import { GuideSheet } from "./GuideSheet";
 import { Home } from "./Home";
 import { takePoll } from "./lib/afterJoin";
 import { crewList } from "./lib/crewList";
@@ -258,6 +259,9 @@ function ReadyPage({
               )
             }
           />
+          {crew.memberId && (
+            <GuideSheet tripId={tripId} trip={trip} memberId={crew.memberId} member={crew.member} organizer={crew.isOrganizer} />
+          )}
         </>
       )}
       {/* The organizer signs in with Google from any phone (D15); an organizer no longer needs it,

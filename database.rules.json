@@ -45,6 +45,8 @@
               "at": { ".validate": "newData.isNumber()" },
               /* Optional: the member's own photo, a small JPEG data URL (no Firebase Storage on the free plan). */
               "photo": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 30000" },
+              /* Optional: the member closed the first-visit guide, so no phone of theirs shows it again (design exception 74). */
+              "seenGuide": { ".validate": "newData.val() === true" },
               "$other": { ".validate": false }
             }
           },

@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 to 25), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72) and of the first-visit guide (48, design exception 74), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -529,5 +529,18 @@ describe("database rules", () => {
     const b = db("uid-b");
     await assertFails(update(ref(b), { [paths.stayOption(T, "u1")]: null, [paths.stayHearts(T, "u1")]: null }));
     await assertSucceeds(update(ref(b), { [paths.stayOption(T, "u1")]: null, [paths.stayHearts(T, "u1")]: null, [paths.stayUnavailable(T, "u1")]: null }));
+  });
+
+  it("48. lets a member mark the first-visit guide seen on its own record only, as true, never on a missing member (exception 74)", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), { "crew/members/gina": { name: "Gina", reply: "in", at: 1 }, "crew/devices/uid-g": "gina" }),
+    );
+    const seen = (memberId: string) => paths.memberField(T, memberId, "seenGuide");
+    await assertFails(set(ref(db("uid-g"), seen("gina")), "yes"));
+    await assertSucceeds(set(ref(db("uid-g"), seen("gina")), true));
+    await assertFails(set(ref(db("uid-a"), seen("gina")), true));
+    await assertFails(set(ref(db("uid-o"), seen("gina")), true));
+    // carl's device has no member record yet: a guide mark alone is not a member.
+    await assertFails(set(ref(db("uid-c"), seen("carl")), true));
   });
 });
