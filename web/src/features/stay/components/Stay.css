@@ -79,13 +79,7 @@
 .bf-when span { white-space: nowrap; }
 .bf .city-head > .sub { grid-area: count; font-size: 0.8125rem; }
 .bf .city-head > svg.i { grid-area: chev; }
-/* Design exception 75: with a stay locked in, a third line says how many of those in have a bed. When some
-   have none, it is a black chip in bold, so the gap reads by shape and weight, not by colour alone. */
-.bf .city-head:has(> .bf-beds) { grid-template-areas: "thumb top count chev" "thumb when when chev" "thumb beds beds chev"; }
-.bf-beds { grid-area: beds; justify-self: start; display: inline-flex; align-items: center; gap: 0.3125rem; margin-top: 0.1875rem;
   font-size: 0.8125rem; font-weight: 400; line-height: 1.35; color: var(--mut); font-variant-numeric: tabular-nums; text-wrap: pretty; }
-.bf-beds svg.i { flex: none; width: 1rem; height: 1rem; stroke-width: 2; }
-.bf-beds.short { min-height: 1.625rem; padding: 0.1875rem 0.5rem 0.1875rem 0.4375rem; border-radius: 0.375rem; background: var(--acc); color: var(--on-acc); font-weight: 700; }
 .bf .city-body { padding: 0.875rem 0 0.25rem; }
 .bf .stay-grid { margin-top: 0; }
 .bf-add { margin-top: 0.75rem; }

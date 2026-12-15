@@ -11,7 +11,7 @@ import { useTripFacts } from "../../../lib/tripFacts";
 import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
 import { initials } from "../../../lib/initials";
 import { addStay, confirmStay, editStay, removeStay, setHeart, setUnavailable, undoStay } from "../api/stay";
-import { bedLine, placedStays, staleLocks, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
+import { placedStays, staleLocks, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
 import { cityOfArea, stayChanges, stayPhotos, type StayEdit } from "../lib/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
 import { LockedIn, StayCard } from "./StayCard";
@@ -27,8 +27,6 @@ interface StayModuleProps {
   /** Member id to name, for "added by" and the hearts. */
   names: Record<MemberId, string>;
   memberId: MemberId;
-  /** How many friends replied "I'm in": a bucket with more than one stay locked in says how many of them have a bed (design exception 75). */
-  inCount: number;
   /** The stay whose sheet is open, or null. The page holds it, so a Feed line or the map's stay card can open one stay (exception 62). */
   openStay: string | null;
   /** Opens a stay's sheet, or closes it with null. */
@@ -113,7 +111,7 @@ function useOpenStays(): { open: ReadonlySet<string>; fold: (ids: string[], open
  *   RB removes the Seminyak stay, alone in its bucket → the sheet closes; the bucket goes; KA's sheet of it on another phone
  *     closes with "This place was removed." (9 Dec 2026)
  */
-export function StayModule({ tripId, stay, destinations, areas, names, memberId, inCount, openStay, onOpenStay }: StayModuleProps) {
+export function StayModule({ tripId, stay, destinations, areas, names, memberId, openStay, onOpenStay }: StayModuleProps) {
   const { organizer: isOrganizer, dates: tripDates } = useTripFacts();
   const [adding, setAdding] = useState<Adding | null>(null);
   const [failure, setFailure] = useState<WriteResult | null>(null);
@@ -342,7 +340,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
                 heading="h3"
                 open={isOpen}
                 onToggle={() => fold(bucket.ids, !isOpen)}
-                head={<BucketHead bucket={bucket} lead={options[bucket.ids[0]]} locked={bucket.ids.filter((id) => locks[id] !== undefined).map((id) => ({ ...(options[id].guests ? { guests: options[id].guests } : {}), unavailable: stay?.unavailable?.[id] !== undefined }))} inCount={inCount} />}
+                head={<BucketHead bucket={bucket} lead={options[bucket.ids[0]]} locked={bucket.ids.filter((id) => locks[id] !== undefined).map((id) => ({ ...(options[id].guests ? { guests: options[id].guests } : {}), unavailable: stay?.unavailable?.[id] !== undefined }))} />}
               >
                 {() => cards(bucket)}
               </CityFold>
@@ -414,24 +412,19 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
  * What a bucket's row says before its chevron (design exception 65): the
  * leading stay's photo, the city with "Locked in" when an organizer locked
  * one ("2 locked in" for two), the nights with their weekdays and how many,
- * and how many stays. With more than one stay locked in, a third line says
- * how many of the friends who are in have a bed (bedLine, design exception
- * 75): plain and muted when all do, a black chip in bold when some do not,
- * so a gap stands out by shape and weight, not by colour alone.
+ * and how many stays.
  * A photo that does not load gives way to the area's scenery, as on a card.
  *
  * Inputs: bucket — from stayBuckets; lead — its first stay; locked — its
  *   stays locked in, with their people and their "Unavailable" mark;
- *   inCount — how many friends replied "I'm in".
  * Output: the row's parts, laid out by Stay.css's .bf grid.
  * Examples (checked on the emulator at 390 px):
  *   Bali, 15–22 Feb, two stays → the Kuta photo, "Bali", "Mon 15 – Mon 22 Feb · 7 nights", "2 stays"
  *   Phuket, no dates           → its scenery, "Phuket", "No dates yet", "1 stay"
- *   (14 Dec 2026) Bali with stays for 5 and 3 locked in, 9 in → "2 locked in", and "8 of 9 in have a bed" in a black chip
+ *   Bali with two stays locked in → "2 locked in"
  */
-function BucketHead({ bucket, lead, locked, inCount }: { bucket: Bucket; lead: StayOption; locked: Array<{ guests?: number; unavailable: boolean }>; inCount: number }) {
+function BucketHead({ bucket, lead, locked }: { bucket: Bucket; lead: StayOption; locked: Array<{ guests?: number; unavailable: boolean }> }) {
   const fallback = scenery(idFromName(lead.area), lead.destination ?? "");
-  const beds = bedLine(locked, inCount);
   return (
     <>
       <img
@@ -457,12 +450,6 @@ function BucketHead({ bucket, lead, locked, inCount }: { bucket: Bucket; lead: S
         )}
       </span>
       <span className="sub">{counted(bucket.ids.length, "stay")}</span>
-      {beds && (
-        <span className={beds.short ? "bf-beds short" : "bf-beds"}>
-          <Icon name="bed" size={16} />
-          {beds.text}
-        </span>
-      )}
     </>
   );
 }
