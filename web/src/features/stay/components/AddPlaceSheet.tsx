@@ -4,7 +4,7 @@ import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
 import { readLink, roomFacts, type ReadLink } from "../../../lib/reader";
 import type { Area, StayOption } from "../../../types/trip";
-import { datesAndGuests, isAirbnb, listingLink, ratingLine, readPrice, roomLine, stayId, type StayEdit } from "../lib/stay";
+import { datesAndGuests, listingLink, ratingLine, readPrice, roomLine, stayId, type StayEdit } from "../lib/stay";
 import { scenery } from "./scenery";
 
 interface AddPlaceSheetProps {
@@ -39,6 +39,8 @@ interface AddPlaceSheetProps {
   locked?: { organizer: boolean };
   /** Saves the edit: the sheet's fields as the stay should now be (stayChanges() finds what changed). */
   onSave?: (edit: StayEdit) => void;
+  /** "guests" when "People?" opened the edit: that field takes focus (design exception 75). */
+  focus?: "guests";
 }
 
 type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: "read"; url: string; found: ReadLink | null };
@@ -65,13 +67,13 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  * "Add to Bali" works with a name alone. Any city is allowed (owner, 24
  * Nov 2026); the dates are optional, picked on the shared calendar (any
  * day, opening on the season's first month), and check-out is after check-in ("Check-out is after check-in.").
- * An Airbnb link fills check-in, check-out and "Guests" from its own
+ * An Airbnb link fills check-in, check-out and "People splitting" from its own
  * check_in, check_out and guests (datesAndGuests), as days typed by hand,
  * even outside the trip's season; the friend may change them before
- * adding. "Guests" shows for an Airbnb link only. The reader's rooms and
+ * adding. "People splitting" shows for every link (design exception 75: how many split a stay is never hidden). The reader's rooms and
  * rating show under the name when it found them (design exception 62);
  * when the reader is down, everything can still be typed, as before.
- * "Price for the stay (optional)" sits beside "Guests" (under it on a
+ * "Price for the stay (optional)" sits beside "People splitting" (under it on a
  * phone), for any link: the total in US dollars, typed, because no site's
  * page gives it (readPrice). A price it cannot read gets "Type the total in
  * dollars, like 2140" when the friend leaves the field or adds, and the
@@ -80,14 +82,14 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  * The same sheet edits a stay (design exception 72; owner, 13 Dec 2026:
  * "should be able to edit a listering"), as Events' sheet edits an event:
  * "Edit" heads it, the Name and Area fields come first in place of the
- * link, which never changes, then the city, the nights, "Guests" and the
+ * link, which never changes, then the city, the nights, "People splitting" and the
  * price as above, filled with the stay's own, and "Save". There is no
  * reader and no preview. On a stay locked in, the city pills and the two
  * days are off, with one line that says why; a lock that arrives while the
  * sheet is open puts them back as they were and turns them off.
  * Examples (checked on the emulator against the deployed reader):
  *   an Airbnb room       → its photo, name, "area · sleeps N · added by you", "Add to Bali"
- *   an Airbnb room with check_in, check_out and guests=5 (not yet checked on screen) → the two days and "Guests" 5 filled in; with a reader of exception 62, "4 bedrooms · 4 beds · 3 baths · ★ 4.88 · 26 reviews"
+ *   an Airbnb room with check_in, check_out and guests=5 (not yet checked on screen) → the two days and "People splitting" 5 filled in; with a reader of exception 62, "4 bedrooms · 4 beds · 3 baths · ★ 4.88 · 26 reviews"
  *   a Booking.com hotel  → "Add the name and area.", the Name, Area and Sleeps inputs
  *   "about 2k" in the price, then Tab → "Type the total in dollars, like 2140" (seen at 390 px, 1 Dec 2026); "$2,140" → saved as 2140 (readPrice test)
  *   "Add" in the Koh Phangan group → the sheet opens with Koh Phangan picked
@@ -96,6 +98,7 @@ type Reading = { state: "idle" } | { state: "reading"; url: string } | { state: 
  *     and "Add to Phuket" once the reader answers (3 Dec 2026, the reader's answer stubbed on the emulator)
  *   "Edit" on a stay → "Edit", its name, area, city, nights and price filled in, "Save" (13 Dec 2026)
  *   "Edit" on a stay locked in → the city pills and the days off; "Locked in stays keep their city and nights. Change the lock first."
+ *   "People?" on a card → "Edit" with "People splitting" focused; 5 and "Save" → the card reads "5 people" (14 Dec 2026)
  */
 export function AddPlaceSheet({
   open,
@@ -115,6 +118,7 @@ export function AddPlaceSheet({
   editing,
   locked,
   onSave,
+  focus,
 }: AddPlaceSheetProps) {
   const [text, setText] = useState("");
   const [city, setCity] = useState(startCity ?? cities[0] ?? "");
@@ -131,6 +135,7 @@ export function AddPlaceSheet({
   const [area, setArea] = useState("");
   const [sleeps, setSleeps] = useState("");
   const [guests, setGuests] = useState("");
+  const guestsField = useRef<HTMLInputElement>(null);
   const [price, setPrice] = useState("");
   /** True once the friend has left the price field or pressed Add: the refusal waits until then, so typing "2,1" on the way to "2,140" is not told off. */
   const [priceChecked, setPriceChecked] = useState(false);
@@ -154,6 +159,13 @@ export function AddPlaceSheet({
     // Only a new opening resets the city and the nights; a new list of cities while open does not.
   }, [open, startCity, startFrom, startTo]);
 
+  // "People?" opened this edit: the number of people takes focus, after the sheet focused its first field (design exception 75).
+  useEffect(() => {
+    if (!open || focus !== "guests") return;
+    guestsField.current?.focus();
+    guestsField.current?.scrollIntoView({ block: "center" });
+  }, [open, focus]);
+
   // A lock that arrives while an edit is open puts the city and the nights back as they were: they are the lock's now.
   useEffect(() => {
     if (!open || !locked) return;
@@ -174,9 +186,8 @@ export function AddPlaceSheet({
   const finalArea = (editing ? area.trim() : readArea) || place;
   const typedSleeps = Number.parseInt(sleeps, 10);
   const finalSleeps = found?.sleeps ?? (typedSleeps >= 1 && typedSleeps <= 50 ? typedSleeps : undefined);
-  const airbnb = url !== null && isAirbnb(url);
   const typedGuests = Number.parseInt(guests, 10);
-  const finalGuests = airbnb && typedGuests >= 1 && typedGuests <= 50 ? typedGuests : undefined;
+  const finalGuests = typedGuests >= 1 && typedGuests <= 50 ? typedGuests : undefined;
   const finalPrice = readPrice(price);
   const facts = found ? roomFacts(found) : {};
   const foundLine = [roomLine({ bedrooms: facts.bedrooms, beds: facts.beds, baths: facts.baths }), ratingLine(facts)].filter(Boolean).join(" · ");
@@ -274,7 +285,7 @@ export function AddPlaceSheet({
       destination: locked ? editing.destination : destination,
       from: nightsFrom,
       to: nightsFrom ? nightsTo : undefined,
-      guests: airbnb ? finalGuests : editing.guests,
+      guests: finalGuests,
       price: finalPrice,
     });
     reset();
@@ -361,12 +372,10 @@ export function AddPlaceSheet({
         </p>
       )}
       <div className="stay-numbers">
-        {airbnb && (
-          <label className="field">
-            <small>Guests (optional)</small>
-            <input value={guests} onChange={(event) => setGuests(event.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" autoComplete="off" />
-          </label>
-        )}
+        <label className="field">
+          <small>People splitting (optional)</small>
+          <input ref={guestsField} value={guests} onChange={(event) => setGuests(event.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" autoComplete="off" />
+        </label>
         <label className="field">
           <small>Price for the stay (optional)</small>
           <input

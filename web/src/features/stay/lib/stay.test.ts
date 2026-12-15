@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityOfArea, datesAndGuests, priceLine, pricesBefore, priceWasHint, priceWasLine, ratingLine, readPrice, reviewsPage, roomLine, stayChanges, stayId, stayLineText, stayPhotos, stayWhen, unavailableLine } from "./stay";
+import { cityOfArea, datesAndGuests, priceLine, pricesBefore, priceWasHint, priceWasLine, ratingLine, readPrice, reviewsPage, roomLine, splitParts, stayChanges, stayId, stayLineText, stayPhotos, stayWhen, unavailableLine } from "./stay";
 
 // The header examples of stayId: the typical case and the surprising one.
 describe("stayId", () => {
@@ -47,7 +47,7 @@ describe("priceLine", () => {
   // Each part keeps its no-break spaces; the examples read with plain spaces.
   const words = (line: string | null) => line?.replace(/\u00a0/g, " ");
   it("gives the total, a night and each", () => {
-    expect(words(priceLine({ price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 }))).toBe("$2,140 total · $306 a night · $428 each");
+    expect(words(priceLine({ price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 }))).toBe("$2,140 total · $306 a night · 5 people · $428 each");
   });
   it("leaves out what it cannot work out", () => {
     expect(words(priceLine({ price: 2140, from: "2027-02-15" }))).toBe("$2,140 total");
@@ -57,8 +57,8 @@ describe("priceLine", () => {
 describe("roomLine", () => {
   // Each part keeps its no-break space; the examples read with plain spaces.
   const words = (line: string) => line.replace(/\u00a0/g, " ");
-  it("puts the friend's guests first and drops the listing's sleeps", () => {
-    expect(words(roomLine({ guests: 5, sleeps: 8, bedrooms: 4, beds: 4, baths: 3 }))).toBe("5 guests · 4 bedrooms · 4 beds · 3 baths");
+  it("puts the people splitting it first and drops the listing's sleeps", () => {
+    expect(words(roomLine({ guests: 5, sleeps: 8, bedrooms: 4, beds: 4, baths: 3 }))).toBe("5 people · 4 bedrooms · 4 beds · 3 baths");
   });
   it("keeps sleeps for a stay with no guests", () => {
     expect(words(roomLine({ sleeps: 10 }))).toBe("sleeps 10");
@@ -157,5 +157,20 @@ describe("stayChanges", () => {
   });
   it("sends the nights as a pair when one day moved", () => {
     expect(stayChanges(before, { ...before, to: "2027-02-23" })).toEqual({ from: "2027-02-15", to: "2027-02-23" });
+  });
+});
+
+describe("splitParts", () => {
+  // Each part keeps its no-break spaces; the examples read with plain spaces.
+  const words = (parts: Record<string, string | null>) => Object.fromEntries(Object.entries(parts).map(([key, part]) => [key, part?.replace(/ /g, " ") ?? null]));
+  it("gives the price, the people and each share", () => {
+    expect(words(splitParts({ price: 3429, guests: 5 }))).toEqual({ price: "$3,429", people: "5 people", each: "$686 each" });
+  });
+  it("rounds a share up, so the shares cover the price", () => {
+    expect(words(splitParts({ price: 2140, guests: 3 })).each).toBe("$714 each");
+  });
+  it("says total with no people, and the people with no price", () => {
+    expect(words(splitParts({ price: 3429 }))).toEqual({ price: "$3,429 total", people: null, each: null });
+    expect(words(splitParts({ guests: 1 }))).toEqual({ price: null, people: "1 person", each: null });
   });
 });

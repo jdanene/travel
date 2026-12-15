@@ -384,6 +384,7 @@ function moduleSlots(
           crew.members.map((member) => [member.id, member.name]),
         )}
         memberId={crew.memberId}
+        inCount={crew.members.filter((member) => member.reply === "in").length}
         openStay={stays.open}
         onOpenStay={stays.set}
       />

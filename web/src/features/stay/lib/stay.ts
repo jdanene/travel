@@ -143,15 +143,21 @@ const dollars = (amount: number) => `$${Math.round(amount).toLocaleString("en-US
 /** A part of a figure line with its words kept together: "$306 a night" never splits across two lines. */
 const whole = (part: string) => part.replace(/ /g, "\u00a0");
 
+/** "1 person", "5 people": how many split a stay, its guests (design exception 75). */
+export const peopleWord = (n: number) => (n === 1 ? "1 person" : `${n} people`);
+
+/** What each person pays: the total over the people splitting it, rounded up to a whole dollar so the shares cover the total. */
+const share = (price: number, people: number) => whole(`${dollars(Math.ceil(price / people))} each`);
+
 /**
  * The price of a stay as its parts, so each screen can rank them: what
  * each guest pays, which a group compares first, then the total and a
  * night (design exception 62; Few, comparative units).
  *
  * Inputs: option — the stay; price is the total in whole dollars.
- * Output: { each, total, night }, each part rounded to whole dollars with
- *   its words kept together: each needs the guests and night needs both
- *   dates, else they are null; null with no price.
+ * Output: { each, total, night }, each part in whole dollars with its
+ *   words kept together: each needs the guests and is rounded up (design
+ *   exception 75), night needs both dates, else they are null; null with no price.
  * Examples (tests in stay.test.ts):
  *   { price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 } → { each: "$428 each", total: "$2,140 total", night: "$306 a night" }
  *   { price: 2140 }                                                  → { each: null, total: "$2,140 total", night: null }
@@ -160,25 +166,54 @@ export function priceParts(option: Pick<StayOption, "price" | "from" | "to" | "g
   if (!option.price) return null;
   const night = option.from && option.to ? nights(option.from, option.to) : 0;
   return {
-    each: option.guests ? whole(`${dollars(option.price / option.guests)} each`) : null,
+    each: option.guests ? share(option.price, option.guests) : null,
     total: whole(`${dollars(option.price)} total`),
     night: night > 0 ? whole(`${dollars(option.price / night)} a night`) : null,
   };
 }
 
 /**
- * The price as one line, for the map's stay card (design exception 62).
+ * A stay card's key line as its parts: the price, how many people split
+ * it, and each one's share (design exception 75; owner, 14 Dec 2026: "the
+ * number of people splitting needs to be highlighted it cant be hidden").
+ * The people are the stay's guests.
  *
  * Inputs: option — the stay.
- * Output: "$2,140 total · $306 a night · $428 each", with only the parts
+ * Output: { price, people, each }. price is "$3,429" when a share follows
+ *   it and "$3,429 total" when it stands alone, null with no price; people
+ *   is "5 people" ("1 person"), null with no guests, which the card answers
+ *   with "People?" or "People not set"; each is the share rounded up to a
+ *   whole dollar, so the shares cover the price, null without both.
+ * Examples (tests in stay.test.ts):
+ *   { price: 3429, guests: 5 } → { price: "$3,429", people: "5 people", each: "$686 each" }
+ *   { price: 2140, guests: 3 } → each "$714 each"   (713.33 rounds up)
+ *   { price: 3429 }            → { price: "$3,429 total", people: null, each: null }
+ *   { guests: 1 }              → { price: null, people: "1 person", each: null }
+ */
+export function splitParts(option: Pick<StayOption, "price" | "guests">): { price: string | null; people: string | null; each: string | null } {
+  const both = Boolean(option.price && option.guests);
+  return {
+    price: option.price ? whole(both ? dollars(option.price) : `${dollars(option.price)} total`) : null,
+    people: option.guests ? whole(peopleWord(option.guests)) : null,
+    each: both ? share(option.price!, option.guests!) : null,
+  };
+}
+
+/**
+ * The price as one line, for the map's stay card (design exception 62),
+ * with the people who split it before their share (design exception 75).
+ *
+ * Inputs: option — the stay.
+ * Output: "$2,140 total · $306 a night · 5 people · $428 each", with only the parts
  *   priceParts can work out; null with no price.
  * Examples (tests in stay.test.ts):
- *   { price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 } → "$2,140 total · $306 a night · $428 each"
+ *   { price: 2140, from: "2027-02-15", to: "2027-02-22", guests: 5 } → "$2,140 total · $306 a night · 5 people · $428 each"
  *   { price: 2140, from: "2027-02-15" }                              → "$2,140 total"
  */
 export function priceLine(option: Pick<StayOption, "price" | "from" | "to" | "guests">): string | null {
   const parts = priceParts(option);
-  return parts && [parts.total, parts.night, parts.each].filter(Boolean).join(" · ");
+  const people = option.guests ? whole(peopleWord(option.guests)) : null;
+  return parts && [parts.total, parts.night, parts.each && people, parts.each].filter(Boolean).join(" · ");
 }
 
 /**
@@ -283,23 +318,23 @@ export function stayChanges(before: StayEdit, after: StayEdit): Partial<Record<k
 }
 
 /**
- * The room line of a stay card: how many the friend means to book for,
- * then the rooms (design exception 62). The friend's guests are the
+ * The room line of a stay card: how many people split it (design
+ * exception 75), then the rooms (design exception 62). The guests are the
  * group's number; "sleeps" is the listing's limit, so it shows only when
  * the friend gave no guests, as it did before the rooms were read.
  *
  * Inputs: option — the stay, or the part of it the sheet knows so far.
- * Output: "5 guests · 4 bedrooms · 4 beds · 3 baths", with only the parts
+ * Output: "5 people · 4 bedrooms · 4 beds · 3 baths", with only the parts
  *   the stay has; "" when it has none. Inside each part the space is a
  *   no-break space, so a wrapped line never splits "4 bedrooms".
  * Examples (tests in stay.test.ts):
- *   { guests: 5, sleeps: 8, bedrooms: 4, beds: 4, baths: 3 } → "5 guests · 4 bedrooms · 4 beds · 3 baths"   (sleeps goes)
+ *   { guests: 5, sleeps: 8, bedrooms: 4, beds: 4, baths: 3 } → "5 people · 4 bedrooms · 4 beds · 3 baths"   (sleeps goes)
  *   { sleeps: 10 }                                          → "sleeps 10"   (a stay added before exception 62)
  *   { bedrooms: 1, beds: 1, baths: 1.5 }                    → "1 bedroom · 1 bed · 1.5 baths"
  */
 export function roomLine(option: Pick<StayOption, "bedrooms" | "beds" | "baths" | "sleeps" | "guests">): string {
   return [
-    option.guests ? counted(option.guests, "guest") : option.sleeps ? `sleeps ${option.sleeps}` : null,
+    option.guests ? peopleWord(option.guests) : option.sleeps ? `sleeps ${option.sleeps}` : null,
     option.bedrooms ? counted(option.bedrooms, "bedroom") : null,
     option.beds ? counted(option.beds, "bed") : null,
     option.baths ? counted(option.baths, "bath") : null,

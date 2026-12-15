@@ -190,22 +190,61 @@ export function placedStays(stay: Stay | undefined, destinations: Array<{ id: st
 }
 
 /**
- * What locking one stay clears in the same write: every other lock in its
- * bucket, every older confirm that names a stay in its bucket, and any
- * lock left on a stay that is gone (design exception 65). Locks in other
- * buckets stay.
+ * What a lock write tidies on the way: a lock or an older confirm left
+ * naming a stay that is gone. Locks on stays that exist all stay, in the
+ * stay's bucket too: a bucket may hold more than one stay locked in, such
+ * as a 3-bedroom villa and a second place for the same nights (design
+ * exception 75; owner, 14 Dec 2026: "we might have to put a place with only
+ * 3 bedrooms").
  *
- * Inputs: id — the stay to lock; bucket — the ids of its bucket; stay — the trip's stay branch.
+ * Inputs: stay — the trip's stay branch.
  * Output: { unlock: stay ids whose lock goes, unconfirm: destinations whose confirm goes }.
  * Examples (tests in buckets.test.ts):
- *   lock a; b in its bucket is locked, a stay elsewhere too → { unlock: ["b"], unconfirm: [] }
- *   lock a; confirmed bali → b, a lock on a gone stay       → { unlock: ["gone"], unconfirm: ["bali"] }
+ *   a and b locked in one bucket, both there      → { unlock: [], unconfirm: [] }
+ *   a lock on a gone stay; confirmed bali → b (there), kp → a gone stay → { unlock: ["gone"], unconfirm: ["kp"] }
  */
-export function lockClears(id: string, bucket: string[], stay: Stay | undefined): { unlock: string[]; unconfirm: string[] } {
+export function staleLocks(stay: Stay | undefined): { unlock: string[]; unconfirm: string[] } {
   const options = stay?.options ?? {};
-  const unlock = Object.keys(stay?.locks ?? {}).filter((other) => other !== id && (bucket.includes(other) || !options[other]));
+  const unlock = Object.keys(stay?.locks ?? {}).filter((id) => !options[id]);
   const unconfirm = Object.entries(stay?.confirmed ?? {})
-    .filter(([, confirm]) => confirm.stayId !== id && (bucket.includes(confirm.stayId) || !options[confirm.stayId]))
+    .filter(([, confirm]) => !options[confirm.stayId])
     .map(([destination]) => destination);
   return { unlock, unconfirm };
+}
+
+/**
+ * The line a bucket's row gives when it holds more than one stay locked in:
+ * how many of the friends who said "I'm in" the locked stays hold, so a gap
+ * shows before anyone books (design exception 75; owner, 14 Dec 2026: "the
+ * number of people splitting needs to be highlighted it cant be hidden").
+ * A locked stay counts its guests, the people splitting it. A locked stay a
+ * friend marked unavailable counts none, and one with no number counts
+ * none; the line names each, so a count is never quietly short.
+ *
+ * Inputs: locked — the bucket's stays locked in, each with its guests
+ *   (absent when not set) and whether it is marked unavailable; inCount —
+ *   how many friends replied "I'm in", 0 or more.
+ * Output: { text, short }, short when fewer people have a bed than are in;
+ *   null with fewer than two stays locked in.
+ * Examples (tests in buckets.test.ts):
+ *   5 and 3 locked, 9 in          → "8 of 9 in have a bed", short
+ *   6 and 3, 9 in                 → "All 9 in have a bed"
+ *   6 and 5, 9 in                 → "All 9 in have a bed · 2 spare"
+ *   5 and one not set, 9 in       → "5 of 9 in have a bed · 1 stay has no people set", short
+ *   5 and 4 marked unavailable, 9 → "5 of 9 in have a bed · 1 stay is unavailable", short
+ *   5 and 3, nobody in            → "Beds for 8 · nobody is in yet"
+ *   one stay locked               → null
+ */
+export function bedLine(locked: Array<{ guests?: number; unavailable: boolean }>, inCount: number): { text: string; short: boolean } | null {
+  if (locked.length < 2) return null;
+  const open = locked.filter((one) => !one.unavailable);
+  const beds = open.reduce((sum, one) => sum + (one.guests ?? 0), 0);
+  const unset = open.filter((one) => !one.guests).length;
+  const gone = locked.length - open.length;
+  const stays = (n: number) => (n === 1 ? "1 stay has" : `${n} stays have`);
+  const notes = [unset ? `${stays(unset)} no people set` : null, gone ? `${gone === 1 ? "1 stay is" : `${gone} stays are`} unavailable` : null];
+  const line = (head: string) => [head, ...notes].filter(Boolean).join(" · ");
+  if (inCount === 0) return { text: line(`Beds for ${beds} · nobody is in yet`), short: false };
+  if (beds < inCount) return { text: line(`${beds} of ${inCount} in have a bed`), short: true };
+  return { text: line(`All ${inCount} in have a bed${beds > inCount ? ` · ${beds - inCount} spare` : ""}`), short: false };
 }

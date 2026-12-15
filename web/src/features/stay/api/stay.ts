@@ -32,14 +32,15 @@ export function setHeart(tripId: string, id: string, memberId: MemberId, on: boo
 }
 
 /**
- * Locks in one stay for its bucket of city and nights (design exception
- * 65; owner, 3 Dec 2026: "the admin should be able to lock in the
- * choice"), with its Activity line in the same write. The same write
- * clears every other lock in the bucket, and every older per-destination
- * confirm in it (lockClears), and sets lockRev one higher than the
+ * Locks in one stay (design exception 65; owner, 3 Dec 2026: "the admin
+ * should be able to lock in the choice"), with its Activity line in the
+ * same write. Other locks in its bucket of city and nights stay: a bucket
+ * may hold a 3-bedroom villa and a second place, both locked in (design
+ * exception 75). The same write clears a lock or an older confirm left on
+ * a stay that is gone (staleLocks), and sets lockRev one higher than the
  * organizer's page saw it: when two organizers lock at once, the first
  * wins and the rules refuse the second, whose page then shows the first's
- * lock (case 20).
+ * lock and "This was not saved." (case 20).
  *
  * Inputs: the trip, the stay, its name (the Feed line's words), the
  *   organizer's member, what to clear, and the lockRev the page holds.
@@ -47,6 +48,7 @@ export function setHeart(tripId: string, id: string, memberId: MemberId, on: boo
  *   lock first, or this device is no organizer.
  * Examples (checked on the emulator): "Lock in" on the Haad Rin stay → "Locked in" on its card and its bucket's row on
  *   every phone; the Feed: "Dom locked in the stay: Beachfront Bungalow on Haad Rin Sunrise Beach"
+ *   (14 Dec 2026) "Lock in" on a second Bali stay → both cards "Locked in", the row "2 locked in"
  */
 export function confirmStay(
   tripId: string,
@@ -72,7 +74,7 @@ export function confirmStay(
  *
  * Inputs: the trip, the stay, the destinations whose older confirm names it, and the lockRev the page holds.
  * Output: the write result.
- * Examples (checked on the emulator): "Change" under "Locked in" → the stay and its bucket are open to a lock again
+ * Examples (checked on the emulator): "Change" under "Locked in" → the stay is open to a lock again; another stay locked in its bucket stays locked (14 Dec 2026)
  */
 export function undoStay(tripId: string, id: string, unconfirm: string[], rev: number | undefined): Promise<WriteResult> {
   return write({

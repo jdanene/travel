@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lockClears, placedStays, stayBuckets, stayLocks, stayRows, type Placed } from "./buckets";
+import { bedLine, placedStays, stayBuckets, stayLocks, stayRows, staleLocks, type Placed } from "./buckets";
 
 /** A stay as the bucket rule sees it, with only what a case needs. */
 const placed = (id: string, city: string, from?: string, to?: string, more: Partial<Placed> = {}): Placed => ({
@@ -116,15 +116,37 @@ describe("placedStays", () => {
   });
 });
 
-describe("lockClears", () => {
-  it("clears the other lock in the stay's bucket", () => {
-    const stay = { options: {}, locks: { b: { by: "o", at: 2 }, elsewhere: { by: "o", at: 3 } } };
-    expect(lockClears("a", ["a", "b"], { ...stay, options: { a: OPTION, b: OPTION, elsewhere: OPTION } })).toEqual({ unlock: ["b"], unconfirm: [] });
+describe("staleLocks", () => {
+  it("keeps two locks in one bucket", () => {
+    const stay = { options: { a: OPTION, b: OPTION }, locks: { a: { by: "o", at: 2 }, b: { by: "o", at: 3 } } };
+    expect(staleLocks(stay)).toEqual({ unlock: [], unconfirm: [] });
   });
 
-  it("also clears an older confirm in the bucket and a lock on a stay that is gone", () => {
-    const stay = { options: { a: OPTION, b: OPTION }, locks: { gone: { by: "o", at: 1 } }, confirmed: { bali: { stayId: "b", by: "o", at: 2 } } };
-    expect(lockClears("a", ["a", "b"], stay)).toEqual({ unlock: ["gone"], unconfirm: ["bali"] });
+  it("clears only a lock and an older confirm that name a stay that is gone", () => {
+    const stay = { options: { a: OPTION, b: OPTION }, locks: { gone: { by: "o", at: 1 } }, confirmed: { bali: { stayId: "b", by: "o", at: 2 }, kp: { stayId: "gone", by: "o", at: 2 } } };
+    expect(staleLocks(stay)).toEqual({ unlock: ["gone"], unconfirm: ["kp"] });
+  });
+});
+
+describe("bedLine", () => {
+  const open = (guests?: number) => ({ ...(guests ? { guests } : {}), unavailable: false });
+  it("says how many of those in have a bed, and marks a gap", () => {
+    expect(bedLine([open(5), open(3)], 9)).toEqual({ text: "8 of 9 in have a bed", short: true });
+  });
+
+  it("says all have a bed, with the spare places", () => {
+    expect(bedLine([open(6), open(3)], 9)).toEqual({ text: "All 9 in have a bed", short: false });
+    expect(bedLine([open(6), open(5)], 9)).toEqual({ text: "All 9 in have a bed · 2 spare", short: false });
+  });
+
+  it("names a locked stay with no people set, and one marked unavailable, and counts neither", () => {
+    expect(bedLine([open(5), open()], 9)).toEqual({ text: "5 of 9 in have a bed · 1 stay has no people set", short: true });
+    expect(bedLine([open(5), { guests: 4, unavailable: true }], 9)).toEqual({ text: "5 of 9 in have a bed · 1 stay is unavailable", short: true });
+  });
+
+  it("says nobody is in yet, and gives no line for one lock", () => {
+    expect(bedLine([open(5), open(3)], 0)).toEqual({ text: "Beds for 8 · nobody is in yet", short: false });
+    expect(bedLine([open(5)], 9)).toBeNull();
   });
 });
 

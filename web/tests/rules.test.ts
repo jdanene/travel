@@ -2,7 +2,7 @@
  * The rules tests of Trip 2 (1 to 9), of the admin list (10 to 12, plan
  * D15), of Add dates (13 to 15, plan D16), of Add to map (16 and 17), of
  * weekly shows (18), of the profile photo (19), of a place's photo (20) and
- * of the invite title (21), of organizer keys (22), of trip texts (23 and 24), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72) and of the megaphone guide (48, design exception 74) and of short links (49, design exception 73), against the database emulator. Run with
+ * of the invite title (21), of organizer keys (22), of trip texts (23 and 24), of the events window (26), of event tags (27), of the Activity list (28 to 36), of an event's picture (37), of an event's times (38) of changing confirmed dates (39), of a stay's room facts (40, design exception 62) and of stay locks (41, design exception 65) and of names (42, design exception 66) and of the itinerary (43, design exception 67) and of the Feed's pictures (44, design exception 68) and of removing a stay (45, design exception 69) and of editing a stay with its price history and marking it unavailable (46 and 47, design exception 72) and of the megaphone guide (48, design exception 74) and of short links (49, design exception 73) and of more than one stay locked in per bucket (50, design exception 75), against the database emulator. Run with
  * `npm run test:rules` in web/; it starts the emulator, runs this file and
  * stops it. Each test names the rule it proves, in the words of plan
  * section 4.
@@ -544,5 +544,33 @@ describe("database rules", () => {
     await assertSucceeds(get(ref(env.unauthenticatedContext().database(), "links/abcde")));
     await assertFails(get(ref(db("uid-a"), "links")));
     await assertFails(set(ref(db("uid-o"), "links/zzzzz"), T));
+  });
+
+  it("50. lets an organizer lock in a second stay of one bucket beside the first and unlock one alone, still refusing a lock made on an old lockRev (exception 75)", async () => {
+    const rev = 10;
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), paths.trip(T)), {
+        "stay/lockRev": rev,
+        "crew/devices/uid-q": "quinn",
+        "crew/organizers/uid-q": true,
+        "stay/options/v1": { city: "Bali", from: "2027-02-15", to: "2027-02-22", url: "https://www.airbnb.com/rooms/51", name: "Villa 3BR", area: "Kuta", guests: 5, addedBy: "bob", at: 5 },
+        "stay/options/v2": { city: "Bali", from: "2027-02-15", to: "2027-02-22", url: "https://www.airbnb.com/rooms/52", name: "Flat", area: "Kuta", guests: 3, addedBy: "bob", at: 6 },
+        "stay/options/v3": { city: "Bali", from: "2027-02-15", to: "2027-02-22", url: "https://www.airbnb.com/rooms/53", name: "Room", area: "Kuta", addedBy: "bob", at: 7 },
+        "stay/options/v4": { city: "Bali", from: "2027-02-15", to: "2027-02-22", url: "https://www.airbnb.com/rooms/54", name: "Hostel", area: "Kuta", addedBy: "bob", at: 8 },
+      }),
+    );
+    const o = db("uid-o");
+    const q = db("uid-q");
+    const lock = (stayId: string, next: number) => ({ [paths.stayLock(T, stayId)]: { by: "olga", at: 8 }, [paths.stayLockRev(T)]: next });
+    await assertSucceeds(update(ref(o), lock("v1", rev + 1)));
+    // The second stay of the same nights locks in with the first still there.
+    await assertSucceeds(update(ref(o), lock("v2", rev + 2)));
+    // Two organizers lock two stays at once, both on the same lockRev: the second is refused.
+    await assertSucceeds(update(ref(o), lock("v3", rev + 3)));
+    await assertFails(update(ref(q), lock("v4", rev + 3)));
+    // "Change" on one stay unlocks it alone; the others stay locked.
+    await assertSucceeds(update(ref(q), { [paths.stayLock(T, "v3")]: null, [paths.stayLockRev(T)]: rev + 4 }));
+    const locks = (await get(ref(o, `${paths.trip(T)}/stay/locks`))).val() ?? {};
+    if (!locks.v1 || !locks.v2 || locks.v3) throw new Error(`expected v1 and v2 locked, v3 not: ${JSON.stringify(locks)}`);
   });
 });

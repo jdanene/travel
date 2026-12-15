@@ -204,7 +204,7 @@
           },
           "locks": {
             "$stayId": {
-              /* An organizer locks in one stay of a bucket, or unlocks it (design exception 65). Each lock write also sets lockRev one higher, so of two organizers who lock at once the first wins and the second is refused (case 20). */
+              /* An organizer locks in a stay, or unlocks it (design exception 65); a bucket of city and nights may hold more than one stay locked in, and a lock never needs another cleared (design exception 75). Each lock write also sets lockRev one higher, so of two organizers who lock at once the first wins and the second is refused (case 20). */
               ".write": "auth != null && root.child('trips').child($tripId).child('crew').child('organizers').child(auth.uid).val() === true && (!data.exists() || !newData.exists()) && newData.parent().parent().child('lockRev').val() !== data.parent().parent().child('lockRev').val()",
               ".validate": "newData.hasChildren(['by', 'at']) && root.child('trips').child($tripId).child('stay').child('options').child($stayId).exists()",
               "by": { ".validate": "newData.isString() && newData.val().length <= 40" },

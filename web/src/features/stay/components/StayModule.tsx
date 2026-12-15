@@ -11,7 +11,7 @@ import { useTripFacts } from "../../../lib/tripFacts";
 import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
 import { initials } from "../../../lib/initials";
 import { addStay, confirmStay, editStay, removeStay, setHeart, setUnavailable, undoStay } from "../api/stay";
-import { lockClears, placedStays, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
+import { bedLine, placedStays, staleLocks, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
 import { cityOfArea, stayChanges, stayPhotos, type StayEdit } from "../lib/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
 import { LockedIn, StayCard } from "./StayCard";
@@ -27,6 +27,8 @@ interface StayModuleProps {
   /** Member id to name, for "added by" and the hearts. */
   names: Record<MemberId, string>;
   memberId: MemberId;
+  /** How many friends replied "I'm in": a bucket with more than one stay locked in says how many of them have a bed (design exception 75). */
+  inCount: number;
   /** The stay whose sheet is open, or null. The page holds it, so a Feed line or the map's stay card can open one stay (exception 62). */
   openStay: string | null;
   /** Opens a stay's sheet, or closes it with null. */
@@ -111,7 +113,7 @@ function useOpenStays(): { open: ReadonlySet<string>; fold: (ids: string[], open
  *   RB removes the Seminyak stay, alone in its bucket → the sheet closes; the bucket goes; KA's sheet of it on another phone
  *     closes with "This place was removed." (9 Dec 2026)
  */
-export function StayModule({ tripId, stay, destinations, areas, names, memberId, openStay, onOpenStay }: StayModuleProps) {
+export function StayModule({ tripId, stay, destinations, areas, names, memberId, inCount, openStay, onOpenStay }: StayModuleProps) {
   const { organizer: isOrganizer, dates: tripDates } = useTripFacts();
   const [adding, setAdding] = useState<Adding | null>(null);
   const [failure, setFailure] = useState<WriteResult | null>(null);
@@ -134,8 +136,9 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   openNow.current = openStay;
   // True once a stay whose sheet was open here was removed elsewhere.
   const [gone, setGone] = useState(false);
-  // The stay whose Edit sheet is open, as it was when "Edit" was tapped, with the city the sheet opened on.
-  const [editing, setEditing] = useState<{ id: string; before: StayOption; city: string } | null>(null);
+  // The stay whose Edit sheet is open, as it was when "Edit" was tapped, with the city the sheet opened on, and the
+  // field to focus when "People?" opened it (design exception 75).
+  const [editing, setEditing] = useState<{ id: string; before: StayOption; city: string; focus?: "guests" } | null>(null);
 
   const options = stay?.options ?? {};
   const hearts = stay?.hearts ?? {};
@@ -199,11 +202,11 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
     return result.ok;
   };
 
+  // A lock leaves the other locks in its bucket as they are (design exception 75).
   const lock = (id: string) => {
-    const bucket = buckets.find((one) => one.ids.includes(id));
-    if (!bucket || !options[id]) return;
+    if (!options[id]) return;
     setFailure(null);
-    void confirmStay(tripId, id, options[id].name, memberId, lockClears(id, bucket.ids, stay), stay?.lockRev).then(report);
+    void confirmStay(tripId, id, options[id].name, memberId, staleLocks(stay), stay?.lockRev).then(report);
   };
   const unlock = (id: string) => {
     setFailure(null);
@@ -214,10 +217,10 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   };
 
   // Edit (design exception 72): the Edit sheet takes the stay sheet's place, as Events' does; Cancel or Save brings it back.
-  const startEdit = (id: string) => {
+  const startEdit = (id: string, focus?: "guests") => {
     if (!options[id]) return;
     setFailure(null);
-    setEditing({ id, before: options[id], city: cityOf.get(id) ?? "" });
+    setEditing({ id, before: options[id], city: cityOf.get(id) ?? "", focus });
     onOpenStay(null);
   };
   const endEdit = () => {
@@ -264,6 +267,8 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
   };
 
   const notice = <WriteNotice failure={failure} />;
+  // The adder and an organizer edit a stay; "People?" takes them to its number (design exceptions 72 and 75).
+  const mayEdit = (id: string) => options[id] !== undefined && (options[id].addedBy === memberId || isOrganizer);
 
   const cards = (bucket: Bucket) => (
     <>
@@ -281,6 +286,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
             locked={locks[id] !== undefined}
             quiet={bucket.locked && locks[id] === undefined}
             unavailable={stay?.unavailable?.[id] !== undefined}
+            onSetPeople={mayEdit(id) ? () => startEdit(id, "guests") : undefined}
           />
         ))}
       </div>
@@ -336,7 +342,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
                 heading="h3"
                 open={isOpen}
                 onToggle={() => fold(bucket.ids, !isOpen)}
-                head={<BucketHead bucket={bucket} lead={options[bucket.ids[0]]} />}
+                head={<BucketHead bucket={bucket} lead={options[bucket.ids[0]]} locked={bucket.ids.filter((id) => locks[id] !== undefined).map((id) => ({ ...(options[id].guests ? { guests: options[id].guests } : {}), unavailable: stay?.unavailable?.[id] !== undefined }))} inCount={inCount} />}
               >
                 {() => cards(bucket)}
               </CityFold>
@@ -358,8 +364,9 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
         onClose={() => onOpenStay(null)}
         locked={openStay !== null && locks[openStay] !== undefined}
         lock={isOrganizer && openStay ? { on: () => lock(openStay), off: () => unlock(openStay) } : undefined}
-        onRemove={openStay && opened && (opened.addedBy === memberId || isOrganizer) ? () => remove(openStay) : undefined}
-        onEdit={openStay && opened && (opened.addedBy === memberId || isOrganizer) ? () => startEdit(openStay) : undefined}
+        onRemove={openStay && mayEdit(openStay) ? () => remove(openStay) : undefined}
+        onEdit={openStay && mayEdit(openStay) ? () => startEdit(openStay) : undefined}
+        onSetPeople={openStay && mayEdit(openStay) ? () => startEdit(openStay, "guests") : undefined}
         initialsOf={(member) => initials(names[member] ?? member)}
         unavailable={openStay ? stay?.unavailable?.[openStay] : undefined}
         onUnavailable={openStay ? (on) => markUnavailable(openStay, on) : undefined}
@@ -368,6 +375,7 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
       <AddPlaceSheet
         open={editing !== null}
         editing={editing?.before}
+        focus={editing?.focus}
         locked={editing && locks[editing.id] !== undefined ? { organizer: isOrganizer } : undefined}
         onSave={saveEdit}
         destinations={destinations}
@@ -405,17 +413,25 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
 /**
  * What a bucket's row says before its chevron (design exception 65): the
  * leading stay's photo, the city with "Locked in" when an organizer locked
- * one, the nights with their weekdays and how many, and how many stays.
+ * one ("2 locked in" for two), the nights with their weekdays and how many,
+ * and how many stays. With more than one stay locked in, a third line says
+ * how many of the friends who are in have a bed (bedLine, design exception
+ * 75): plain and muted when all do, a black chip in bold when some do not,
+ * so a gap stands out by shape and weight, not by colour alone.
  * A photo that does not load gives way to the area's scenery, as on a card.
  *
- * Inputs: bucket — from stayBuckets; lead — its first stay.
+ * Inputs: bucket — from stayBuckets; lead — its first stay; locked — its
+ *   stays locked in, with their people and their "Unavailable" mark;
+ *   inCount — how many friends replied "I'm in".
  * Output: the row's parts, laid out by Stay.css's .bf grid.
  * Examples (checked on the emulator at 390 px):
  *   Bali, 15–22 Feb, two stays → the Kuta photo, "Bali", "Mon 15 – Mon 22 Feb · 7 nights", "2 stays"
  *   Phuket, no dates           → its scenery, "Phuket", "No dates yet", "1 stay"
+ *   (14 Dec 2026) Bali with stays for 5 and 3 locked in, 9 in → "2 locked in", and "8 of 9 in have a bed" in a black chip
  */
-function BucketHead({ bucket, lead }: { bucket: Bucket; lead: StayOption }) {
+function BucketHead({ bucket, lead, locked, inCount }: { bucket: Bucket; lead: StayOption; locked: Array<{ guests?: number; unavailable: boolean }>; inCount: number }) {
   const fallback = scenery(idFromName(lead.area), lead.destination ?? "");
+  const beds = bedLine(locked, inCount);
   return (
     <>
       <img
@@ -429,7 +445,7 @@ function BucketHead({ bucket, lead }: { bucket: Bucket; lead: StayOption }) {
       />
       <span className="bf-top">
         <span className="city-name">{bucket.city}</span>
-        {bucket.locked && <LockedIn className="locked-chip" />}
+        {bucket.locked && <LockedIn className="locked-chip" count={locked.length} />}
       </span>
       <span className="bf-when">
         {bucket.from && bucket.to ? (
@@ -441,6 +457,12 @@ function BucketHead({ bucket, lead }: { bucket: Bucket; lead: StayOption }) {
         )}
       </span>
       <span className="sub">{counted(bucket.ids.length, "stay")}</span>
+      {beds && (
+        <span className={beds.short ? "bf-beds short" : "bf-beds"}>
+          <Icon name="bed" size={16} />
+          {beds.text}
+        </span>
+      )}
     </>
   );
 }

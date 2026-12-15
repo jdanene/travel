@@ -6,7 +6,7 @@ import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
 import { initials } from "../../../lib/initials";
 import type { StayOption } from "../../../types/trip";
-import { priceParts, pricesBefore, priceWasLine, ratingParts, reviewsPage, roomLine, stayPhotos, stayWhen, unavailableLine } from "../lib/stay";
+import { peopleWord, priceParts, pricesBefore, priceWasLine, ratingParts, reviewsPage, roomLine, stayPhotos, stayWhen, unavailableLine } from "../lib/stay";
 import { PhotoStrip } from "./PhotoStrip";
 import { LockedIn } from "./StayCard";
 import { scenery } from "./scenery";
@@ -30,6 +30,8 @@ interface StaySheetProps {
   onRemove?: () => void;
   /** For the stay's adder or an organizer only: puts the Edit sheet in this one's place (design exception 72). */
   onEdit?: () => void;
+  /** For the stay's adder or an organizer only: puts the Edit sheet in this one's place at the number of people, which "People?" asks for (design exception 75). */
+  onSetPeople?: () => void;
   /** A member's initials from their id, for who changed the price and who marked the stay unavailable. */
   initialsOf: (member: string) => string;
   /** A friend's "Unavailable" mark on the stay, or none (design exception 72). */
@@ -85,6 +87,13 @@ interface StaySheetProps {
  * Words that report a state (the history, the mark's line) are plain text
  * and take no tap.
  *
+ * Design exception 75: the people who split the stay lead the room line,
+ * "5 people · 3 bedrooms · 4 beds · 2 baths", and the price reads "for 5
+ * people". A stay with no number reads "People?" there, a button for the
+ * adder or an organizer that opens Edit at that number, or "People not
+ * set" for everyone else. A bucket may hold several stays locked in, so
+ * "Lock in" never moves another stay's lock, and "Change" undoes this one.
+ *
  * Inputs: the stay (or none), its city, who added it, who hearted it, this
  * member, what a heart tap and closing do, the lock and its control, and
  * what removing does (absent for a friend who may not remove it).
@@ -114,7 +123,7 @@ export function StaySheet({ option, onClose, ...rest }: StaySheetProps) {
   );
 }
 
-function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, onRemove, onEdit, initialsOf, unavailable, onUnavailable, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
+function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock, onRemove, onEdit, onSetPeople, initialsOf, unavailable, onUnavailable, notice }: Omit<StaySheetProps, "onClose" | "option"> & { option: StayOption }) {
   // The last tap on "Lock in", "Change" or "Remove": a second tap within 600 ms is the same tap, so it never undoes the first.
   const lastTap = useRef(0);
   // "Mark unavailable" and "Still available" swap in one spot, apart from the lock and "Remove", so they keep their own last tap.
@@ -128,7 +137,7 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
   const on = hearted.some((person) => person.id === you);
   const where = [...new Set([option.area, city].filter(Boolean))].join(", ");
   const price = priceParts(option);
-  const priceMore = price && [price.each ? price.total : null, price.night, option.guests ? `for ${option.guests} ${option.guests === 1 ? "guest" : "guests"}` : null].filter(Boolean).join(" · ");
+  const priceMore = price && [price.each ? price.total : null, price.night, option.guests ? `for ${peopleWord(option.guests)}` : null].filter(Boolean).join(" · ");
   const when = stayWhen(option);
   const room = roomLine(option);
   const { stars, reviews } = ratingParts(option);
@@ -152,12 +161,24 @@ function StayDetail({ option, city, addedBy, hearted, you, onHeart, locked, lock
           ))}
         </div>
       )}
-      {(when || room) && (
-        <div className="stay-group stay-facts">
-          {when && <p>{when}</p>}
-          {room && <p>{room}</p>}
-        </div>
-      )}
+      <div className="stay-group stay-facts">
+        {when && <p>{when}</p>}
+        {/* How many split it is never hidden (design exception 75): a stay with no number asks for it, or says it is not set. */}
+        {option.guests ? (
+          room && <p>{room}</p>
+        ) : (
+          <p>
+            {onSetPeople ? (
+              <button type="button" className="stay-ask-people" aria-haspopup="dialog" onClick={onSetPeople}>
+                People?
+              </button>
+            ) : (
+              <b className="stay-unset">People not set</b>
+            )}
+            {room && ` · ${room}`}
+          </p>
+        )}
+      </div>
       {(stars || reviews) && (
         <div className="stay-group stay-facts">
           <p>

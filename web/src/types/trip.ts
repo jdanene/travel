@@ -128,7 +128,7 @@ export interface Stay {
   hearts?: Record<string, Record<MemberId, true>>;
   /** The stays a friend marked "Unavailable" after checking the listing, with who marked it and when (design exception 72). */
   unavailable?: Record<string, { by: MemberId; at: number }>;
-  /** The stays an organizer locked in, one per bucket of city and nights (design exception 65). */
+  /** The stays an organizer locked in (design exception 65); a bucket of city and nights may hold more than one (design exception 75). */
   locks?: Record<string, Confirmation>;
   /** How many times the locks changed; each lock write sets it one higher, so of two organizers who lock at once the first wins. */
   lockRev?: number;

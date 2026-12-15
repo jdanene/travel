@@ -1,8 +1,9 @@
+import { Fragment } from "react";
 import { Avatars, type Person } from "../../../components/Avatars";
 import { Icon } from "../../../components/Icon";
 import { idFromName } from "../../../lib/ids";
 import type { StayOption } from "../../../types/trip";
-import { priceParts, priceWasHint, ratingLine, stayPhotos, stayWhen } from "../lib/stay";
+import { priceWasHint, ratingLine, splitParts, stayPhotos, stayWhen } from "../lib/stay";
 import { PhotoStrip } from "./PhotoStrip";
 import { scenery } from "./scenery";
 
@@ -22,6 +23,8 @@ interface StayCardProps {
   quiet: boolean;
   /** True when a friend marked the stay "Unavailable" (design exception 72). */
   unavailable: boolean;
+  /** For the stay's adder or an organizer only: opens Edit at the number of people, which "People?" asks for (design exception 75). */
+  onSetPeople?: () => void;
 }
 
 /**
@@ -31,9 +34,9 @@ interface StayCardProps {
  * HCI", "it should atleast move to a modal to highlight it ... so we can
  * see the pics"). Top to bottom: the photo strip with the heart on its
  * corner; the name, bold; where and when, muted ("Kuta · 15–22 Feb · 7
- * nights"); the price as the one strong figure, what each guest pays in
- * bold with the total after it, muted ("$428 each · $2,140 total"; with no
- * guests, the total in bold; with no price, no line); the rating, muted
+ * nights"); the key line, the price with how many people split it and
+ * what each pays, the people and the share in bold (design exception 75,
+ * below); the rating, muted
  * and plain ("★ 4.88 · 26 reviews"); then "Open listing" with who hearted it.
  *
  * Inputs: the option, who hearted it, this member, and what a heart tap
@@ -53,6 +56,12 @@ interface StayCardProps {
  * with its photo and price at lower contrast; it keeps its place, its
  * heart and its lock, and still opens. A price that changed reads
  * "· was $3,429" after it, muted, with the price before the last change.
+ * Design exception 75: the price line is the card's key line and always
+ * shows, because how many people split a stay is never hidden: "$3,429 ·
+ * 5 people · $686 each", the people and the share in bold; with no
+ * people, "$3,429 total" then "People?", a button for the adder or an
+ * organizer that opens Edit at that number, or "People not set" for
+ * everyone else; with no price, the people alone.
  * Examples (checked on the emulator at 390 px and 1650 px, 1 Dec 2026):
  *   the owner's Kuta room → six pictures with dots and the heart, "Luxury 4BR Tropical Oasis Huge Pool walk to Beach",
  *     "Kuta · 15–22 Feb · 7 nights", "$428 each" in bold then "· $2,140 total", "★ 4.88 · 26 reviews", "Open listing" and the hearts
@@ -61,14 +70,37 @@ interface StayCardProps {
  *   in the Bali bucket of 15–22 Feb: Kuta 15–22 Feb → "Kuta"; Seminyak 16–22 Feb → "Seminyak · 16–22 Feb · 6 nights" (3 Dec 2026)
  *   the locked Haad Rin stay → "Locked in" on its photo; a second stay in its bucket → its photo, name and price at half strength
  *   (13 Dec 2026) price changed $3,429 → $3,600 → "$3,600 total · was $3,429"; marked unavailable → "Unavailable" over the name
+ *   (14 Dec 2026) $3,429 for 5 → "$3,429 · 5 people · $686 each"; no people, the adder → "$3,429 total · People?", a tap → Edit,
+ *     the number field focused; another friend → "$3,429 total · People not set"
  */
-export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown, locked, quiet, unavailable }: StayCardProps) {
+export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown, locked, quiet, unavailable, onSetPeople }: StayCardProps) {
   const on = hearted.some((person) => person.id === you);
   const fallback = scenery(idFromName(option.area), option.destination ?? "");
   const where = [option.area, datesShown ? stayWhen(option) : null].filter(Boolean).join(" · ");
-  const price = priceParts(option);
+  const split = splitParts(option);
   const rating = ratingLine(option);
   const was = priceWasHint(option);
+  // The key line's parts in order, each kept whole; " · " goes between them.
+  const parts = [
+    split.price && (split.each ? <span key="price">{split.price}</span> : <b key="price">{split.price}</b>),
+    split.people ? (
+      <b key="people" className="srw-people">{split.people}</b>
+    ) : onSetPeople ? (
+      <button key="people" type="button" className="srw-ask srw-people" aria-haspopup="dialog" aria-label={`People? Set how many split ${option.name}`} onClick={onSetPeople}>
+        People?
+      </button>
+    ) : (
+      <span key="people" className="srw-unset srw-people">
+        People not set
+      </span>
+    ),
+    split.each && <b key="each">{split.each}</b>,
+    was && (
+      <span key="was" className="srw-after">
+        {was}
+      </span>
+    ),
+  ].filter(Boolean);
   return (
     <article className={["srw", quiet && "quiet", unavailable && "gone"].filter(Boolean).join(" ")} id={`stay-${id}`}>
       <div className="srw-photo">
@@ -84,13 +116,15 @@ export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown
         {option.name}
       </button>
       <p className="cap srw-line">{where}</p>
-      {(price || was) && (
-        <p className="srw-price">
-          {price && <b>{price.each ?? price.total}</b>}
-          {price?.each && <span className="srw-after"> · {price.total}</span>}
-          {was && <span className="srw-after">{price ? " · " : ""}{was}</span>}
-        </p>
-      )}
+      <p className="srw-price">
+        {parts.map((part, index) => (
+          <Fragment key={index}>
+            {/* The dot holds to the part before it, so a wrapped line never starts with one. */}
+            {index > 0 && <span className="srw-dot">{" · "}</span>}
+            <span className="srw-part">{part}</span>
+          </Fragment>
+        ))}
+      </p>
       {rating && <p className="cap srw-line">{rating}</p>}
       <div className="l">
         <a href={option.url} target="_blank" rel="noopener noreferrer">
@@ -104,17 +138,21 @@ export function StayCard({ id, option, hearted, you, onHeart, onOpen, datesShown
 
 /**
  * "Locked in": the status an organizer's lock gives a stay and its bucket
- * (design exception 65). It is words with the padlock, never a button.
+ * (design exception 65). It is words with the padlock, never a button. A
+ * bucket with more than one stay locked in says how many (design exception 75).
  *
- * Inputs: className — "locked-tag" over a card's photo, "locked-chip" on a bucket's row.
+ * Inputs: className — "locked-tag" over a card's photo, "locked-chip" on a
+ *   bucket's row, "stay-locked" in the stay sheet; count — the bucket's
+ *   stays locked in, 1 when absent.
  * Output: the tag.
- * Examples (checked on the emulator at 390 px): the Koh Phangan row → "Locked in" beside "Koh Phangan"
+ * Examples (checked on the emulator at 390 px): the Koh Phangan row → "Locked in" beside "Koh Phangan";
+ *   the Bali row with two stays locked in → "2 locked in" (14 Dec 2026)
  */
-export function LockedIn({ className }: { className: string }) {
+export function LockedIn({ className, count = 1 }: { className: string; count?: number }) {
   return (
     <span className={className}>
       <Icon name="lock" />
-      Locked in
+      {count > 1 ? `${count} locked in` : "Locked in"}
     </span>
   );
 }
