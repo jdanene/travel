@@ -146,7 +146,8 @@ describe("bedLine", () => {
 
   it("says nobody is in yet, and gives no line for one lock", () => {
     expect(bedLine([open(5), open(3)], 0)).toEqual({ text: "Beds for 8 · nobody is in yet", short: false });
-    expect(bedLine([open(5)], 9)).toBeNull();
+    expect(bedLine([open(4)], 9)).toEqual({ text: "4 of 9 in have a bed", short: true });
+    expect(bedLine([], 9)).toBeNull();
   });
 });
 

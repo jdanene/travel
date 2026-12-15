@@ -225,7 +225,7 @@ export function staleLocks(stay: Stay | undefined): { unlock: string[]; unconfir
  *   (absent when not set) and whether it is marked unavailable; inCount —
  *   how many friends replied "I'm in", 0 or more.
  * Output: { text, short }, short when fewer people have a bed than are in;
- *   null with fewer than two stays locked in.
+ *   null with no stay locked in.
  * Examples (tests in buckets.test.ts):
  *   5 and 3 locked, 9 in          → "8 of 9 in have a bed", short
  *   6 and 3, 9 in                 → "All 9 in have a bed"
@@ -233,10 +233,11 @@ export function staleLocks(stay: Stay | undefined): { unlock: string[]; unconfir
  *   5 and one not set, 9 in       → "5 of 9 in have a bed · 1 stay has no people set", short
  *   5 and 4 marked unavailable, 9 → "5 of 9 in have a bed · 1 stay is unavailable", short
  *   5 and 3, nobody in            → "Beds for 8 · nobody is in yet"
- *   one stay locked               → null
+ *   one stay for 4 locked, 9 in   → "4 of 9 in have a bed", short (a lone place too small shows)
+ *   nothing locked                → null
  */
 export function bedLine(locked: Array<{ guests?: number; unavailable: boolean }>, inCount: number): { text: string; short: boolean } | null {
-  if (locked.length < 2) return null;
+  if (locked.length < 1) return null;
   const open = locked.filter((one) => !one.unavailable);
   const beds = open.reduce((sum, one) => sum + (one.guests ?? 0), 0);
   const unset = open.filter((one) => !one.guests).length;
