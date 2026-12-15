@@ -12,8 +12,8 @@ describe("cannotText", () => {
 
 describe("textLine", () => {
   it("says where Send goes, or why it waits", () => {
-    expect(textLine("", 300, false)).toEqual({ line: "Goes to the Feed and everyone's phones.", blocked: true });
+    expect(textLine("", 300, false)).toEqual({ line: "This will text everyone's phone.", blocked: true });
     expect(textLine("", 300, true)).toEqual({ line: "Add words to text it to phones.", blocked: true });
-    expect(textLine("Hi", 300, false)).toEqual({ line: "Goes to the Feed and everyone's phones.", blocked: false });
+    expect(textLine("Hi", 300, false)).toEqual({ line: "This will text everyone's phone.", blocked: false });
   });
 });

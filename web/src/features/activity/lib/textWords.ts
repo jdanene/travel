@@ -8,15 +8,15 @@
  * longest text; pictures — whether the bar holds a picture.
  * Output: { line, blocked } — blocked is true when Send must wait.
  * Examples (textWords.test.ts):
- *   ("", 300, false)  → "Goes to the Feed and everyone's phones.", blocked (nothing to send yet)
+ *   ("", 300, false)  → "This will text everyone's phone.", blocked (nothing to send yet)
  *   ("", 300, true)   → "Add words to text it to phones.", blocked
- *   ("Hi", 300, false) → "Goes to the Feed and everyone's phones.", not blocked
+ *   ("Hi", 300, false) → "This will text everyone's phone.", not blocked
  */
 export function textLine(words: string, max: number, pictures: boolean): { line: string; blocked: boolean } {
   const said = words.trim();
-  if (!said) return { line: pictures ? "Add words to text it to phones." : "Goes to the Feed and everyone's phones.", blocked: true };
+  if (!said) return { line: pictures ? "Add words to text it to phones." : "This will text everyone's phone.", blocked: true };
   if (said.length > max) return { line: `A text takes ${max} characters at most; this has ${said.length}.`, blocked: true };
-  return { line: "Goes to the Feed and everyone's phones.", blocked: false };
+  return { line: "This will text everyone's phone.", blocked: false };
 }
 
 /** Why the words cannot go as a text, or null when they can (kept for callers that only need the refusal). */
