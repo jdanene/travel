@@ -134,9 +134,6 @@ export function rename(tripId: string, memberId: MemberId, name: string): Promis
   return write({ [paths.memberField(tripId, memberId, "name")]: name });
 }
 
-/** How many app opens show the megaphone guide (owner, 14 Dec 2026: "stop showing if person has accessed the app 8 times"). */
-export const TIP_OPENS = 8;
-
 /** What the trip page hands the Feed for the megaphone guide this visit. */
 export interface MegaphoneTipCalls {
   /** Counts this open, once a visit, when the guide first shows. */
@@ -154,8 +151,9 @@ const thisVisit = new Map<string, { show: boolean; counted: boolean }>();
  * The megaphone guide's state for this member (design exception 74; owner,
  * 14 Dec 2026: "the teach tip should always show as well … if i refresh it
  * shows; stop showing if person has accessed the app 8 times or selects
- * never show again"). It shows on each open of the trip while fewer than
- * 8 opens have shown it and "Never show again" is not set. The record is
+ * never show again", then "only when people say never see again"). It
+ * shows on every open of the trip until "Never show again"; opens are still
+ * counted, for the record only. The record is
  * crew/members/<id>/megaphoneTip: { opens, never? }, written only by the
  * member's own device, opens one higher per write; this phone keeps a copy
  * for a write that is refused or still waiting, and the higher count wins.
@@ -164,7 +162,7 @@ const thisVisit = new Map<string, { show: boolean; counted: boolean }>();
  * Output: the calls when the guide should show this visit, else null.
  * Examples (checked on the emulator):
  *   a new member                          → calls; the first show writes megaphoneTip = { opens: 1 }
- *   opens 8, or never: true               → null
+ *   never: true                          → null; any number of opens still shows it
  *   "Never show again"                    → megaphoneTip/never = true; no guide on any phone again
  */
 export function megaphoneTip(tripId: string, memberId: MemberId, member: Member): MegaphoneTipCalls | null {
@@ -173,7 +171,7 @@ export function megaphoneTip(tripId: string, memberId: MemberId, member: Member)
   const opens = Math.max(member.megaphoneTip?.opens ?? 0, kept.opens);
   const never = member.megaphoneTip?.never === true || kept.never;
   let visit = thisVisit.get(key);
-  if (!visit) thisVisit.set(key, (visit = { show: opens < TIP_OPENS, counted: false }));
+  if (!visit) thisVisit.set(key, (visit = { show: true, counted: false }));
   if (never || !visit.show) return null;
   const field = (name: "opens" | "never") => `${paths.memberField(tripId, memberId, "megaphoneTip")}/${name}`;
   return {
