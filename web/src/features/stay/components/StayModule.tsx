@@ -12,7 +12,7 @@ import type { Area, MemberId, Stay, StayOption } from "../../../types/trip";
 import { initials } from "../../../lib/initials";
 import { addStay, confirmStay, editStay, removeStay, setHeart, setUnavailable, undoStay } from "../api/stay";
 import { placedStays, staleLocks, stayBuckets, stayLocks, stayRows, type Bucket } from "../lib/buckets";
-import { cityOfArea, stayChanges, stayPhotos, type StayEdit } from "../lib/stay";
+import { cityOfArea, peopleWord, stayChanges, stayPhotos, type StayEdit } from "../lib/stay";
 import { AddPlaceSheet } from "./AddPlaceSheet";
 import { LockedIn, StayCard } from "./StayCard";
 import { StaySheet } from "./StaySheet";
@@ -422,9 +422,14 @@ export function StayModule({ tripId, stay, destinations, areas, names, memberId,
  *   Bali, 15–22 Feb, two stays → the Kuta photo, "Bali", "Mon 15 – Mon 22 Feb · 7 nights", "2 stays"
  *   Phuket, no dates           → its scenery, "Phuket", "No dates yet", "1 stay"
  *   Bali with two stays locked in → "2 locked in"
+ *   (14 Dec 2026) Phuket, one stay for 5 → "Wed 17 – Sun 21 Feb · 4 nights · 5 people"
  */
 function BucketHead({ bucket, lead, locked }: { bucket: Bucket; lead: StayOption; locked: Array<{ guests?: number; unavailable: boolean }> }) {
   const fallback = scenery(idFromName(lead.area), lead.destination ?? "");
+  // The people the row's stays are for (owner, 14 Dec 2026: "4 nights + people"): the locked stays' people added up,
+  // or the one stay's own number; with several stays and none locked, no single number is true, so none shows.
+  const lockedPeople = locked.reduce((sum, one) => sum + (one.unavailable ? 0 : one.guests ?? 0), 0);
+  const people = locked.length > 0 ? lockedPeople : bucket.ids.length === 1 ? lead.guests ?? 0 : 0;
   return (
     <>
       <img
@@ -444,9 +449,10 @@ function BucketHead({ bucket, lead, locked }: { bucket: Bucket; lead: StayOption
         {bucket.from && bucket.to ? (
           <>
             <span>{weekdayRange(bucket.from, bucket.to)}</span> · <span>{counted(nights(bucket.from, bucket.to), "night")}</span>
+            {people > 0 && <> · <span>{peopleWord(people)}</span></>}
           </>
         ) : (
-          "No dates yet"
+          <>No dates yet{people > 0 && <> · <span>{peopleWord(people)}</span></>}</>
         )}
       </span>
       <span className="sub">{counted(bucket.ids.length, "stay")}</span>
