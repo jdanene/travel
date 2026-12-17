@@ -4,7 +4,7 @@ import { Sheet } from "../../../components/Sheet";
 import { idFromName } from "../../../lib/ids";
 import { readLink, roomFacts, type ReadLink } from "../../../lib/reader";
 import type { Area, StayOption } from "../../../types/trip";
-import { datesAndGuests, listingLink, ratingLine, readPrice, roomLine, stayId, type StayEdit } from "../lib/stay";
+import { datesAndGuests, listingLink, nameFromLink, ratingLine, readPrice, roomLine, stayId, type StayEdit } from "../lib/stay";
 import { scenery } from "./scenery";
 
 interface AddPlaceSheetProps {
@@ -182,7 +182,8 @@ export function AddPlaceSheet({
   const datesOk = !to || (from !== "" && from < to);
   const found = reading.state === "read" ? reading.found : null;
   const readArea = found?.area && here.find((candidate) => idFromName(candidate.name) === idFromName(found.area!))?.name;
-  const finalName = (found?.name ?? name).trim().slice(0, 120);
+  // With no name read from the page and none typed, the link names it (nameFromLink).
+  const finalName = ((found?.name ?? name).trim() || (url ? nameFromLink(url) : "")).slice(0, 120);
   const finalArea = (editing ? area.trim() : readArea) || place;
   const typedSleeps = Number.parseInt(sleeps, 10);
   const finalSleeps = found?.sleeps ?? (typedSleeps >= 1 && typedSleeps <= 50 ? typedSleeps : undefined);
@@ -403,23 +404,12 @@ export function AddPlaceSheet({
               {found.name}
             </p>
           ) : (
-            <>
-              <p className="sub" style={{ margin: "10px 0 8px" }}>
-                Add the name.
-              </p>
-              <label className="field">
-                <small>Name</small>
-                <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
-              </label>
-            </>
-          )}
-          {foundLine && <p className="sub place-found">{foundLine}</p>}
-          {found?.sleeps ? null : (
-            <label className="field">
-              <small>Sleeps</small>
-              <input value={sleeps} onChange={(event) => setSleeps(event.target.value)} inputMode="numeric" />
+            <label className="field" style={{ marginTop: 10 }}>
+              <small>Name</small>
+              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder={url ? nameFromLink(url) : undefined} />
             </label>
           )}
+          {foundLine && <p className="sub place-found">{foundLine}</p>}
           <p className="sub" style={{ fontSize: 14 }}>
             {[finalArea, finalSleeps ? `sleeps ${finalSleeps}` : null, "added by you"].filter(Boolean).join(" · ")}
           </p>

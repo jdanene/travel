@@ -42,6 +42,31 @@ export function stayId(url: string): string {
   return `${site}${path}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 }
 
+/**
+ * A name for a place whose page the link reader could not read (Booking.com
+ * refuses it), taken from the link itself, so the friend never has to type
+ * one (owner, 16 Dec 2026: "when i added a booking link why is it forcing me
+ * to add a name?"). The last readable part of the path becomes words; with
+ * none, the site's name.
+ * Inputs: url — the pasted link.
+ * Output: a name, never empty.
+ * Examples (stay.test.ts):
+ *   booking.com/hotel/th/the-coast-resort-koh-phangan.en-gb.html → "The Coast Resort Koh Phangan"
+ *   agoda.com/sea-breeze-villa/hotel/bali-id.html                 → "Sea Breeze Villa"
+ *   vrbo.com/1234567                                              → "Vrbo stay"
+ */
+export function nameFromLink(url: URL): string {
+  const host = url.hostname.replace(/^www\./, "");
+  const parts = url.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part).replace(/\.(en-[a-z]{2}\.)?html?$/i, "").replace(/\.[a-z]{2}(-[a-z]{2})?$/i, ""));
+  const skip = new Set(["hotel", "hotels", "rooms", "room", "property", "stay", "h", "ho", "p"]);
+  const words = (part: string) => part.split(/[-_+]+/).filter((word) => word && !/^\d+$/.test(word) && !/^[a-z]{2}$/i.test(word));
+  const pick = host.startsWith("agoda.") ? parts[0] : [...parts].reverse().find((part) => !skip.has(part.toLowerCase()) && words(part).length >= 2);
+  const found = pick ? words(pick) : [];
+  if (found.length >= 2) return found.map((word) => word[0].toUpperCase() + word.slice(1)).join(" ").slice(0, 120);
+  const site = host.split(".")[0];
+  return `${site[0].toUpperCase()}${site.slice(1)} stay`;
+}
+
 /** True for an address on Airbnb or its share domain abnb.me. */
 export function isAirbnb(url: URL): boolean {
   const host = url.hostname.replace(/^(www|m)\./, "");

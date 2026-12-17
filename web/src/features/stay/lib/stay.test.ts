@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityOfArea, datesAndGuests, priceLine, pricesBefore, priceWasHint, priceWasLine, ratingLine, readPrice, reviewsPage, roomLine, splitParts, stayChanges, stayId, stayLineText, stayPhotos, stayWhen, unavailableLine } from "./stay";
+import { cityOfArea, datesAndGuests, nameFromLink, priceLine, pricesBefore, priceWasHint, priceWasLine, ratingLine, readPrice, reviewsPage, roomLine, splitParts, stayChanges, stayId, stayLineText, stayPhotos, stayWhen, unavailableLine } from "./stay";
 
 // The header examples of stayId: the typical case and the surprising one.
 describe("stayId", () => {
@@ -172,5 +172,13 @@ describe("splitParts", () => {
   it("says total with no people, and the people with no price", () => {
     expect(words(splitParts({ price: 3429 }))).toEqual({ price: "$3,429 total", people: null, each: null });
     expect(words(splitParts({ guests: 1 }))).toEqual({ price: null, people: "1 person", each: null });
+  });
+});
+
+describe("nameFromLink", () => {
+  it("names a place from its link", () => {
+    expect(nameFromLink(new URL("https://www.booking.com/hotel/th/the-coast-resort-koh-phangan.en-gb.html?aid=1"))).toBe("The Coast Resort Koh Phangan");
+    expect(nameFromLink(new URL("https://www.agoda.com/sea-breeze-villa/hotel/bali-id.html"))).toBe("Sea Breeze Villa");
+    expect(nameFromLink(new URL("https://www.vrbo.com/1234567"))).toBe("Vrbo stay");
   });
 });
