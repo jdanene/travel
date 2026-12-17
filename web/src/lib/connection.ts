@@ -9,7 +9,11 @@ import { database } from "./firebase";
  * two never disagree.
  *
  * The page is offline when the link has been down for 5 seconds while the
- * page is in sight. A hidden tab's clock waits: the SDK puts off its
+ * page is in sight and the browser itself reports no network, or for 20
+ * seconds when the browser says it has one: a phone coming back from the
+ * background on a slow cell link often takes more than 5 seconds to
+ * reconnect, and the banner then lied (owner, 16 Dec 2026: "that no
+ * connection banner still shows up"). A hidden tab's clock waits: the SDK puts off its
  * reconnect while the tab is hidden and makes it as the tab comes back, so
  * the friend who returns gets a fresh 5 seconds, not a notice at once. Once
  * shown, "No connection" stays until the link is back.
@@ -25,8 +29,9 @@ import { database } from "./firebase";
  * noticeWords.ts does.
  */
 
-/** How long the link may be down, with the page in sight, before the page says so. */
+/** How long the link may be down, with the page in sight, before the page says so: short when the browser reports no network, long when it says it has one. */
 const GRACE_MS = 5000;
+const GRACE_ONLINE_MS = 20_000;
 
 /** A hide longer than this may have left a dead socket behind. */
 const LONG_HIDE_MS = 30_000;
@@ -49,7 +54,7 @@ function settle() {
   clearTimeout(graceTimer);
   if (connected) return setOffline(false);
   if (offline || document.hidden) return;
-  graceTimer = setTimeout(() => setOffline(true), GRACE_MS);
+  graceTimer = setTimeout(() => setOffline(true), navigator.onLine === false ? GRACE_MS : GRACE_ONLINE_MS);
 }
 
 // A fresh socket: the old one may be dead while the SDK still trusts it.
@@ -75,7 +80,12 @@ function start() {
   started = true;
   if (document.hidden) hiddenAt = Date.now();
   document.addEventListener("visibilitychange", onVisibility);
-  window.addEventListener("online", reconnect);
+  window.addEventListener("online", () => {
+    reconnect();
+    settle();
+  });
+  // The browser saying the network is gone shortens the wait to GRACE_MS.
+  window.addEventListener("offline", settle);
   onValue(ref(database, ".info/connected"), (snapshot) => {
     connected = snapshot.val() === true;
     settle();
