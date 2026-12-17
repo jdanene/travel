@@ -404,10 +404,9 @@ export function AddPlaceSheet({
               {found.name}
             </p>
           ) : (
-            <label className="field" style={{ marginTop: 10 }}>
-              <small>Name</small>
-              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder={url ? nameFromLink(url) : undefined} />
-            </label>
+            <p className="h3" style={{ marginTop: 10 }}>
+              {finalName}
+            </p>
           )}
           {foundLine && <p className="sub place-found">{foundLine}</p>}
           <p className="sub" style={{ fontSize: 14 }}>
