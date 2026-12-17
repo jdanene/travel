@@ -109,8 +109,8 @@ const RESOLVE_WAITS_MS = [0, 1000, 3000];
 const RESOLVE_TIMEOUT_MS = 7000;
 
 /**
- * Asks the reader where an Instagram or TikTok short or share link points,
- * for the Feed's video players, through the Feed's line (askFeedReader).
+ * Asks the reader where an Instagram, TikTok or Spotify short or share link
+ * points, for the Feed's players, through the Feed's line (askFeedReader).
  *
  * Inputs: url — a short link the caller has already recognised.
  * Output: the address it points to, or null when the reader says no, fails

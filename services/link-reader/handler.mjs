@@ -4,7 +4,7 @@
 // clubs' own event pages (events.mjs). It holds no secret, stores nothing
 // and never retries; the app retries a read (plan section 5.4).
 
-import { pageToOpen, siteOf } from "./sites.mjs";
+import { isRelay, pageToOpen, siteOf } from "./sites.mjs";
 import { instagramEmbed, parseInstagramCard, parseListing, parsePost } from "./parse.mjs";
 import { fetchPage, redirectOf } from "./fetch-page.mjs";
 import { checkEvents } from "./events.mjs";
@@ -14,8 +14,8 @@ const ORIGINS = /^(https:\/\/travel-ca8f9\.web\.app|http:\/\/localhost(:\d{1,5})
 /**
  * Answers GET ?url=<address> with what the page says, for the Add a place
  * sheet (a listing) and the Add a link sheet (a post), GET ?resolve=<address>
- * with where an Instagram or TikTok short or share link points, for the
- * Feed's video players, GET ?card=<address> with the account, its picture
+ * with where an Instagram, TikTok or Spotify short or share link points, for
+ * the Feed's players, GET ?card=<address> with the account, its picture
  * and the caption of an Instagram post, for the Feed's Instagram card, and
  * GET ?check=events
  * with the clubs' events from 25 January to 31 March 2027, for the app's events
@@ -83,7 +83,8 @@ export async function handler(event) {
 // Every failure becomes a reason.
 async function read(address) {
   const first = siteOf(address);
-  if (!first) return refuse("not_allowed");
+  // A Spotify link is only resolved, for the Feed's player; its page is never read.
+  if (!first || first.kind === "music") return refuse("not_allowed");
   const page = await fetchPage(pageToOpen(address), (next) => siteOf(next)?.site === first.site && pageToOpen(next));
   if (!page.ok) return refuse(page.reason);
   const found = first.kind === "listing" ? parseListing(page.text, page.url) : parsePost(page.text, page.url);
@@ -91,12 +92,15 @@ async function read(address) {
   return refuse(page.cut ? "too_large" : "unreadable");
 }
 
-// Asks where an Instagram or TikTok link points (one hop, no page read);
-// the target must stay on the same site. Listings are not resolved.
+// Asks where an Instagram, TikTok or Spotify link points (no page read); the
+// target must stay on the same site. One hop, or two when the first lands on
+// another short link (isRelay: Spotify's). Listings are not resolved.
 async function resolve(address) {
   const first = siteOf(address);
-  if (!first || first.kind !== "post") return refuse("not_allowed");
-  const hop = await redirectOf(address, (next) => siteOf(next)?.site === first.site);
+  if (!first || first.kind === "listing") return refuse("not_allowed");
+  const allows = (next) => siteOf(next)?.site === first.site;
+  let hop = await redirectOf(address, allows);
+  if (hop.ok && isRelay(hop.url)) hop = await redirectOf(hop.url, allows);
   return hop.ok ? { ok: true, url: hop.url } : refuse(hop.reason);
 }
 

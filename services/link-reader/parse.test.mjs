@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { instagramEmbed, parseInstagramCard, parseListing, parsePost } from "./parse.mjs";
-import { pageToOpen, siteOf } from "./sites.mjs";
+import { isRelay, pageToOpen, siteOf } from "./sites.mjs";
 import { handler } from "./handler.mjs";
 
 const page = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -169,6 +169,27 @@ test("resolve answers a short link's target on the same site, with no page read"
   assert.deepEqual(await ask("https://vm.tiktok.com/off/"), { ok: false, reason: "not_allowed" });
   assert.deepEqual(await ask("https://www.instagram.com/share/gone/"), { ok: false, reason: "unreadable" });
   assert.deepEqual(await ask("https://www.airbnb.com/rooms/1"), { ok: false, reason: "not_allowed" });
+});
+
+test("resolve follows Spotify's short link through spotify.app.link, and read never opens Spotify", async (t) => {
+  // Recorded 16 Dec 2026: what spotify.link answered a phone's browser, then spotify.app.link.
+  const recorded = {
+    "https://spotify.link/zLIDHxA0bKb": "https://spotify.app.link/zLIDHxA0bKb?_p=c6",
+    "https://spotify.app.link/zLIDHxA0bKb?_p=c6": "https://open.spotify.com/playlist/7JmS9HKd8g6jNDqFnb1eMe?si=x",
+    "https://spotify.link/dead1": "https://apps.apple.com/app/id324684580",
+  };
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    asked.push(url);
+    return recorded[url] ? new Response(null, { status: 307, headers: { location: recorded[url] } }) : new Response("<html>", { status: 200 });
+  });
+  const ask = async (query) => JSON.parse((await handler({ queryStringParameters: query })).body);
+
+  assert.deepEqual(await ask({ resolve: "https://spotify.link/zLIDHxA0bKb" }), { ok: true, url: "https://open.spotify.com/playlist/7JmS9HKd8g6jNDqFnb1eMe?si=x" });
+  assert.deepEqual(await ask({ resolve: "https://spotify.link/dead1" }), { ok: false, reason: "not_allowed" });
+  assert.deepEqual(await ask({ url: "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT" }), { ok: false, reason: "not_allowed" });
+  assert.equal(asked.length, 3);
+  assert.equal(isRelay("https://open.spotify.com/playlist/7JmS9HKd8g6jNDqFnb1eMe"), false);
 });
 
 // A page of the shape Instagram's embed page has (26 Nov 2026), with made-up accounts.

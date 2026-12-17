@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { postCard, readCard, resolveLink, type PostCard } from "../lib/reader";
-import { instagramCrop, playerOf, type Video } from "../lib/players";
+import { MUSIC_SITES, appleSong, instagramCrop, musicHeight, playerOf, type Video } from "../lib/players";
 import { Icon } from "./Icon";
 import "./VideoPlayer.css";
 
-export const SITE_NAME = { instagram: "Instagram", tiktok: "TikTok" } as const;
+export const SITE_NAME = { instagram: "Instagram", tiktok: "TikTok", spotify: "Spotify", apple: "Apple Music" } as const;
+
+/** The quiet link's words: "Watch on Instagram", "Listen on Spotify". */
+const goTo = (site: Video["site"]) => `${MUSIC_SITES.has(site) ? "Listen" : "Watch"} on ${SITE_NAME[site]}`;
 
 /**
- * An Instagram or TikTok video playing in place, wherever a feature has
- * its link: the Feed's messages, a place on the map. Shared, so both use
- * one player (owner, 1 Dec 2026: a place's link "expands auto plays").
+ * An Instagram or TikTok video, or a Spotify or Apple Music player
+ * (exception 76), playing in place wherever a feature has its link: the
+ * Feed's messages, a place on the map. Shared, so both use one player
+ * (owner, 1 Dec 2026: a place's link "expands auto plays").
  *
  * Inputs: video — the link, read by readMessage() (lib/players.ts); small
  * — a reply's size; autoPlay — start a TikTok once it has loaded, for a
  * player the friend just asked for with a tap.
- * Output: the player; the quiet "Watch on …" link under Save-Data; or
- * nothing when a short link cannot be looked up (the caller keeps its own
- * link out).
+ * Output: the player; the quiet "Watch on …" or "Listen on …" link under
+ * Save-Data; or nothing when a short link cannot be looked up (the caller
+ * keeps its own link out).
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   a reel's link                 → Instagram's player; a tap on it plays the reel in place
  *   a TikTok link, autoPlay       → TikTok's player, playing as soon as it has loaded where the browser allows it
+ *   a Spotify track's link        → Spotify's compact player across the message, 152 px tall, its play button on the right
  *   a short link the reader cannot follow → nothing
  */
 export function VideoPlayer({ video, small = false, autoPlay = false }: { video: Video; small?: boolean; autoPlay?: boolean }) {
@@ -27,12 +32,60 @@ export function VideoPlayer({ video, small = false, autoPlay = false }: { video:
   if (shown.kind === "quiet") {
     return (
       <a className="vp-quiet" href={video.href} target="_blank" rel="noopener noreferrer">
-        Watch on {SITE_NAME[video.site]}
+        {goTo(video.site)}
       </a>
     );
   }
   if (shown.kind === "link") return null;
-  return <Player video={video} src={shown.kind === "frame" ? shown.src : undefined} small={small} autoPlay={autoPlay} />;
+  const src = shown.kind === "frame" ? shown.src : undefined;
+  if (MUSIC_SITES.has(video.site)) return <MusicPlayer video={video} src={src} small={small} />;
+  return <Player video={video} src={src} small={small} autoPlay={autoPlay} />;
+}
+
+/**
+ * A Spotify or Apple Music player (exception 76): the service's own embed,
+ * across the message's column, at the height the service gives it, so
+ * the service's own mark, artwork and play button are the whole card. It
+ * holds its place before the frame loads, with a quiet "Listen on …" in it
+ * until it does. Music keeps playing when it leaves the screen: a friend
+ * scrolls the Feed while it plays, as in any music app.
+ *
+ * Inputs: video — a Spotify or Apple Music link; src — the embed's address
+ * (undefined while a short link is looked up: the box then holds a track's
+ * height); small — a reply's player, with a reply's smaller gap above it.
+ * Output: the box with the frame in it.
+ * Examples (checked on the emulator at 390 px and 1650 px):
+ *   a Spotify track      → a 152 px strip: the cover, the title and artist, Spotify's mark, the play button
+ *   a Spotify playlist   → a 352 px card with its first tracks listed under the play button
+ *   an Apple Music song  → a 175 px strip with Apple Music's mark and play button
+ */
+function MusicPlayer({ video, src, small }: { video: Video; src: string | undefined; small: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const height = src ? musicHeight(src) : 152;
+  // Apple's embed is white by default; its dark theme sits in the dark Feed as Spotify's artwork-coloured card does.
+  const frameSrc = src && video.site === "apple" ? `${src}${src.includes("?") ? "&" : "?"}theme=dark` : src;
+  return (
+    <div className={`mp ${video.site}${small ? " small" : ""}`} style={{ height }}>
+      {frameSrc && (
+        <iframe
+          src={frameSrc}
+          title={`${SITE_NAME[video.site]} player`}
+          loading="lazy"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          // The services' sign-in, for whole songs, needs the storage access a tap grants and a pop-up.
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+        />
+      )}
+      {!loaded && (
+        <a className="vp-wait" href={video.href} target="_blank" rel="noopener noreferrer">
+          {goTo(video.site)}
+        </a>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -437,7 +490,8 @@ type Shown = { kind: "frame"; src: string } | { kind: "looking" } | { kind: "lin
 
 const KEPT = "travel.player.";
 // The only addresses a kept value may be: the ones playerOf makes.
-const PLAYER = /^https:\/\/www\.(?:instagram\.com\/(?:p|reel)\/[A-Za-z0-9_-]+\/embed\/|tiktok\.com\/player\/v1\/\d+)$/;
+const PLAYER =
+  /^https:\/\/(?:www\.(?:instagram\.com\/(?:p|reel)\/[A-Za-z0-9_-]+\/embed\/|tiktok\.com\/player\/v1\/\d+)|open\.spotify\.com\/embed\/(?:track|album|playlist|episode|show)\/[A-Za-z0-9]{22}|embed\.music\.apple\.com\/[a-z]{2}\/album\/\d{1,15}\?i=\d{1,15})$/;
 // One lookup per short link for the page's life; a failure is forgotten so the next draw asks again.
 const asking = new Map<string, Promise<string | null>>();
 
@@ -448,7 +502,8 @@ const asking = new Map<string, Promise<string | null>>();
  * while online (checked 25 Nov 2026). Offline, the frame shows the
  * browser's own error in its box; the site's own logo in each player
  * links out once it loads. A short link's player is kept on this device, so each
- * device asks the link reader once per link.
+ * device asks the link reader once per link; an Apple Music song's album
+ * is asked of Apple's lookup once per song (albumOfSong).
  *
  * Inputs: video — from readMessage, or null.
  * Output: what to show; it changes once, when a lookup ends.
@@ -456,6 +511,7 @@ const asking = new Map<string, Promise<string | null>>();
  *   a direct reel link               → { kind: "frame", src: Instagram's embed address } at once
  *   a TikTok short link, first time  → "looking", then "frame"; the next visit is "frame" at once
  *   the reader refuses or is down    → "looking", then "link" (not kept)
+ *   an Apple Music song's address    → "looking", then "frame" with its album's ?i= embed
  */
 export function usePlayer(video: Video | null): Shown {
   const [shown, setShown] = useState<Shown>(() => firstShown(video));
@@ -465,7 +521,8 @@ export function usePlayer(video: Video | null): Shown {
     let live = true;
     let asked = asking.get(lookup);
     if (!asked) {
-      asked = resolveLink(lookup).then((target) => {
+      const song = appleSong(new URL(lookup));
+      asked = (song ? albumOfSong(song) : resolveLink(lookup)).then((target) => {
         const src = target ? playerAt(target) : null;
         if (src) keep(lookup, src);
         else asking.delete(lookup);
@@ -489,6 +546,31 @@ function firstShown(video: Video | null): Shown {
   const kept = video.lookup && readKept(video.lookup);
   if (kept) return { kind: "frame", src: kept };
   return video.lookup ? { kind: "looking" } : { kind: "link" };
+}
+
+/**
+ * Where an Apple Music song sits in its album, from Apple's public lookup
+ * (itunes.apple.com/lookup, no key, open to any page): Apple's embed plays
+ * a song only as an album's ?i=. Apple is sent the song's id and
+ * storefront and nothing about the trip (no referrer). One try of 7 s; a
+ * failure is not kept, so the next draw asks again.
+ *
+ * Inputs: song — the storefront and id appleSong read.
+ * Output: "https://music.apple.com/<storefront>/album/<album id>?i=<song id>", or null when Apple
+ * answers no song, the call fails or it times out.
+ * Examples (checked in the Browser pane against Apple, 16 Dec 2026):
+ *   { storefront: "us", id: "617154366" } → "https://music.apple.com/us/album/617154241?i=617154366"
+ *   { storefront: "us", id: "1" }         → null
+ */
+async function albumOfSong(song: { storefront: string; id: string }): Promise<string | null> {
+  try {
+    const response = await fetch(`https://itunes.apple.com/lookup?id=${song.id}&country=${song.storefront}`, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(7000) });
+    const found = ((await response.json()) as { results?: { kind?: unknown; collectionId?: unknown; trackId?: unknown }[] }).results?.[0];
+    if (found?.kind !== "song" || !Number.isInteger(found.collectionId) || found.trackId !== Number(song.id)) return null;
+    return `https://music.apple.com/${song.storefront}/album/${found.collectionId}?i=${song.id}`;
+  } catch {
+    return null;
+  }
 }
 
 /** The player for a short link's target, or null when it is not a video (a dead TikTok link lands on the home page). */

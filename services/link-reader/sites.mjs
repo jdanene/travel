@@ -11,7 +11,13 @@ const SITES = [
   { site: "instagram", kind: "post", host: /^(?:(?:www|m)\.)?instagram\.com$/ },
   // vm. and vt. are the short links a phone's Share button gives.
   { site: "tiktok", kind: "post", host: /^(?:(?:www|m|vm|vt)\.)?tiktok\.com$/ },
+  // Spotify's short link (spotify.link) sends a phone to spotify.app.link, which sends it to open.spotify.com
+  // (design exception 76). Only resolved, never read.
+  { site: "spotify", kind: "music", host: /^(?:open\.spotify\.com|spotify\.(?:app\.)?link)$/ },
 ];
+
+// The hosts whose redirect may land on another short link of the same site, to be asked again.
+const RELAY_HOSTS = /^spotify\.(?:app\.)?link$/;
 
 /**
  * Says which allowed site an address belongs to, so the reader opens nothing
@@ -21,16 +27,17 @@ const SITES = [
  *   resolved to an absolute address.
  *
  * Output: { site, kind } when the address is https on an allowed host, where
- *   site is "airbnb", "booking", "instagram" or "tiktok" and kind is "listing"
- *   (a place to stay) or "post" (a social post). null for anything else: not
- *   an address, not https, a host off the list, or a user name or port in the
- *   address.
+ *   site is "airbnb", "booking", "instagram", "tiktok" or "spotify" and kind
+ *   is "listing" (a place to stay), "post" (a social post) or "music" (only
+ *   resolved). null for anything else: not an address, not https, a host off
+ *   the list, or a user name or port in the address.
  *
  * Examples:
  *   siteOf("https://www.airbnb.com/rooms/1041153373514809459")
  *     → { site: "airbnb", kind: "listing" }
  *   siteOf("https://vm.tiktok.com/ZMabc123/") → { site: "tiktok", kind: "post" }
  *   siteOf("https://vt.tiktok.com/ZS9bVfWa6/") → { site: "tiktok", kind: "post" }
+ *   siteOf("https://spotify.link/zLIDHxA0bKb") → { site: "spotify", kind: "music" }
  *   siteOf("http://www.booking.com/hotel/th/x.html") → null   (not https)
  *   siteOf("https://www.airbnb.com.evil.example/rooms/1") → null
  *   siteOf("https://www.booking.com@evil.example/") → null   (host is evil.example)
@@ -39,6 +46,22 @@ export function siteOf(address) {
   const url = plainHttps(address);
   const found = url && SITES.find((s) => s.host.test(url.hostname));
   return found ? { site: found.site, kind: found.kind } : null;
+}
+
+/**
+ * Whether a redirect's target is itself a short link to ask again: Spotify's
+ * spotify.link answers a phone with spotify.app.link, and only that answers
+ * with the track (checked 16 Dec 2026).
+ *
+ * Inputs: address, a redirect's target.
+ * Output: true for an https spotify.link or spotify.app.link address.
+ * Examples (tests in parse.test.mjs):
+ *   isRelay("https://spotify.app.link/zLIDHxA0bKb?_p=c6") → true
+ *   isRelay("https://open.spotify.com/playlist/7JmS9HKd8g6jNDqFnb1eMe") → false
+ */
+export function isRelay(address) {
+  const url = plainHttps(address);
+  return !!url && RELAY_HOSTS.test(url.hostname);
 }
 
 /**

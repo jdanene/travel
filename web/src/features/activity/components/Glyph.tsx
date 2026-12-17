@@ -42,8 +42,8 @@ const JUMBO = 27;
 /**
  * A message's text with every emoji and emote drawn as a picture, so it
  * reads the same on every phone. A message of emoji alone is drawn large.
- * An Instagram or TikTok address is a short link that opens the site in a
- * new tab (exception 36); other addresses stay plain text.
+ * An Instagram, TikTok, Spotify or Apple Music address is a short link that
+ * opens the site in a new tab (exceptions 36 and 76); other addresses stay plain text.
  *
  * Inputs: the stored text. Output: the text, as inline pieces.
  * Examples (checked on screen):

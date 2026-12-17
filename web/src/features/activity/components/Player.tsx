@@ -4,9 +4,10 @@ import { readMessage } from "../../../lib/players";
 import { RichText } from "./Glyph";
 
 /**
- * A message's or a reply's words with its Instagram or TikTok video playing
- * in place under them, in the site's own player (exception 36; the player
- * itself is shared, components/VideoPlayer.tsx). A message
+ * A message's or a reply's words with its Instagram or TikTok video, or its
+ * Spotify or Apple Music player, playing in place under them, in the site's
+ * own player (exceptions 36 and 76; the player itself is shared,
+ * components/VideoPlayer.tsx). A message
  * that is only the video's address shows the player alone. Nothing is
  * stored: the player comes from the words each time.
  *
@@ -16,6 +17,7 @@ import { RichText } from "./Glyph";
  * Examples (checked on the emulator at 390 px and 1650 px):
  *   "https://www.instagram.com/reel/C6HpUPegvtc/"   → Instagram's player alone; a tap on it plays the reel in place
  *   "this one 🔥 https://vt.tiktok.com/ZS9bVfWa6/" → the words with "vt.tiktok.com/ZS9bVfWa6" as a link, then TikTok's player
+ *   "pool day playlist 🌴 https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x1" → the words, then Spotify's 352 px playlist player
  *   a short link the reader cannot follow         → the words, the address a plain link that opens the site
  */
 export function MessageText({ text, className }: { text: string; className: "fp-t" | "rp-t" }) {
