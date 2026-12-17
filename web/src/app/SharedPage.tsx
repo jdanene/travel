@@ -83,13 +83,12 @@ interface SharedTrip {
 
 /**
  * What every shared page has: the trip's title, its one thing, and the join bar.
- * Inputs: the trip, this device, whether it is offline, what "Join the trip" also does, and the one thing.
+ * Inputs: the trip, this device, what "Join the trip" also does, and the one thing.
  * Output: the page. Examples (checked on the emulator): the three pages above
  */
-function SharedFrame({ tripId, trip, uid, offline, onJoin, children }: SharedTrip & { onJoin?: () => void; children: ReactNode }) {
+function SharedFrame({ tripId, trip, uid, onJoin, children }: SharedTrip & { onJoin?: () => void; children: ReactNode }) {
   return (
     <div className="shared">
-      {offline && <Notice>No connection</Notice>}
       <header className="shared-head">{trip.info && <FlyerTitle info={trip.info} dates={confirmedDates(trip.dates)} />}</header>
       {children}
       <JoinNudge tripId={tripId} nudge={nudgeFor(trip.crew, uid)} onJoin={onJoin} />

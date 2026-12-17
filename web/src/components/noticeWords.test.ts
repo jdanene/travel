@@ -9,8 +9,7 @@ test("failureWords", () => {
 });
 
 test("waitWords", () => {
-  expect(waitWords(true)).toBe("No connection");
-  expect(waitWords(false)).toBe("Still saving…");
+  expect(waitWords()).toBe("Still saving…");
 });
 
 test("tripFailureWords", () => {

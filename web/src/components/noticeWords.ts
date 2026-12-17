@@ -32,14 +32,15 @@ export function failureWords(reason: WriteFailure, refused = NOT_SAVED): string 
  * The words for a write still waiting for its answer after 5 seconds. It
  * lands when it can, so the line says why it waits, not that it failed.
  *
- * Inputs: offline — whether the page is offline now (lib/connection.ts).
+ * It never says "No connection" (owner, 16 Dec 2026: "just never show the
+ * banner, its always fake").
+ * Inputs: none (the page's offline state is not used any more).
  * Output: the line to show.
  * Examples:
- *   waitWords(true)  → "No connection"
- *   waitWords(false) → "Still saving…"
+ *   waitWords() → "Still saving…"
  */
-export function waitWords(offline: boolean): string {
-  return offline ? NO_CONNECTION : "Still saving…";
+export function waitWords(): string {
+  return "Still saving…";
 }
 
 /**

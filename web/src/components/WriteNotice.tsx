@@ -1,5 +1,4 @@
 import type { WriteFailure, WriteResult } from "../lib/db";
-import { useOffline } from "../lib/connection";
 import { Notice } from "./Notice";
 import { failureWords, waitWords } from "./noticeWords";
 
@@ -20,12 +19,10 @@ interface WriteNoticeProps {
  * Output: the notice, or nothing.
  * Examples (checked on the emulator):
  *   <WriteNotice failure="refused" />                    → "This was not saved."
- *   <WriteNotice slow />, the emulator stopped, 5 s more → "No connection"
- *   <WriteNotice slow />, the page connected             → "Still saving…"
+ *   <WriteNotice slow />                                 → "Still saving…" (never "No connection"; owner, 16 Dec 2026)
  */
 export function WriteNotice({ failure, slow = false }: WriteNoticeProps) {
-  const offline = useOffline();
   const reason = typeof failure === "string" ? failure : failure && !failure.ok ? failure.reason : null;
   if (reason) return <Notice>{failureWords(reason)}</Notice>;
-  return slow ? <Notice>{waitWords(offline)}</Notice> : null;
+  return slow ? <Notice>{waitWords()}</Notice> : null;
 }

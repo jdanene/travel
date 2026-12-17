@@ -151,7 +151,6 @@ function ReadyPage({
 
   return (
     <PhotosProvider photos={crew.photos} order={joinOrder(trip)}>
-      {offline && <Notice>No connection</Notice>}
       {organizerLink === "invalid" && (
         <Notice>This organizer link is not valid.</Notice>
       )}
