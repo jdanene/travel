@@ -90,6 +90,38 @@ export function introText(tripName, link) {
   return name + rest;
 }
 
+/** The gap between two texts: the toll-free number takes about one text a second, and back-to-back sends come back throttled. */
+export const SEND_GAP_MS = 1_100;
+/** How many times a throttled text is tried again: AWS sends nothing and charges nothing for a throttled one. */
+export const THROTTLE_TRIES = 3;
+
+/**
+ * Wraps a send so texts go out at most one per gap, and a text AWS
+ * throttled is tried again after a longer wait (a throttled text was not
+ * sent, so trying again can't send it twice). Anything else is returned as is.
+ * Inputs: send (e164, text → result); wait (ms → promise); gap — ms between sends.
+ * Output: a send with the same shape.
+ * Examples (blast.test.mjs): two texts → the second waits the gap; a ThrottlingException then "sent" → "sent"
+ */
+export function pacedSend(send, wait, gap = SEND_GAP_MS) {
+  let last = -Infinity;
+  let clock = 0;
+  return async (e164, text) => {
+    let result;
+    for (let attempt = 1; attempt <= THROTTLE_TRIES; attempt++) {
+      const due = last + gap * attempt - clock;
+      if (due > 0) {
+        await wait(due);
+        clock += due;
+      }
+      result = await send(e164, text);
+      last = clock;
+      if (!(result?.status === "refused" && result.reason === "ThrottlingException")) return result;
+    }
+    return result;
+  };
+}
+
 /**
  * Sends one person their text: first the header when they have not had
  * it, then, only once the header was sent, the message. A header that was
@@ -180,7 +212,9 @@ export async function markTexted(admin, tripId, activityId, results) {
  *   a device that has not joined                 → 403 not_member; nothing sent
  */
 export async function textCrew({ token, body }, deps) {
-  const { verify, fetchFn, send, now = Date.now, log = () => {}, onlyTo = [], admin = null } = deps;
+  const { verify, fetchFn, send: sendNow, now = Date.now, log = () => {}, onlyTo = [], admin = null, wait = (ms) => new Promise((done) => setTimeout(done, ms)) } = deps;
+  // One text at a time, about one a second, and a throttled text tried again (the number refused 5 of 6 back-to-back texts, 16 Dec 2026).
+  const send = pacedSend(sendNow, wait);
   const refuse = (status, reason) => ({ status, body: { ok: false, sent: false, reason } });
 
   const request = readRequest(body);

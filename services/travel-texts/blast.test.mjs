@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gsmName, introText, markTexted, readRequest, recipients, smsText, textCrew } from "./blast.mjs";
+import { gsmName, introText, markTexted, pacedSend, readRequest, recipients, smsText, textCrew } from "./blast.mjs";
 
 test("readRequest trims the message and refuses one over 300 characters", () => {
   assert.deepEqual(readRequest({ tripId: "t1", message: " Hi ", audience: "in" }), { ok: true, tripId: "t1", message: "Hi", audience: "in", memberIds: null, activityId: null });
@@ -105,4 +105,14 @@ test("markTexted marks the post once a text went, and only a post that is there"
   await markTexted(admin, "t1", "p2", [{ status: "sent" }]);
   await markTexted(admin, "t1", "p1", [{ status: "refused" }, { status: "sent" }]);
   assert.deepEqual(puts, ["trips/t1/activity/p1/texted"]);
+});
+
+test("pacedSend spaces texts out and tries a throttled one again", async () => {
+  const waits = [];
+  const answers = [{ status: "sent" }, { status: "refused", reason: "ThrottlingException" }, { status: "sent" }];
+  const send = pacedSend(async () => answers.shift(), async (ms) => void waits.push(ms), 1000);
+  assert.deepEqual(await send("+15555550100", "a"), { status: "sent" });
+  assert.deepEqual(await send("+15555550101", "b"), { status: "sent" });
+  assert.equal(answers.length, 0);
+  assert.deepEqual(waits, [1000, 2000]);
 });
